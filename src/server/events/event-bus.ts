@@ -81,6 +81,8 @@ const EVENT_TO_TRIGGER_MAP: Record<DomainEventType, string> = {
 	"invoice.paid": "INVOICE_PAID",
 	"inventory.low_stock": "INVENTORY_LOW_STOCK",
 	"quote.accepted": "QUOTE_ACCEPTED",
+	"subscription.active": "SUBSCRIPTION_ACTIVE",
+	"subscription.cancelled": "SUBSCRIPTION_CANCELLED",
 };
 
 /**

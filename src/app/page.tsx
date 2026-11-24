@@ -11,12 +11,56 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "~/components/ui/button";
+import { BRAND_CONFIG, CMS_CONTENT, type FeatureIconIdentifier } from "~/config";
 import { HydrateClient } from "~/trpc/server";
 
+const ICON_MAP: Record<FeatureIconIdentifier, typeof Layers> = {
+	Layers,
+	DollarSign,
+	BarChart3,
+	Shield,
+	Users,
+	Sparkles,
+};
+
+const COLOR_VARIANT_MAP: Record<
+	"primary" | "emerald" | "sky" | "amber" | "purple",
+	string
+> = {
+	primary: "border-primary/20 bg-primary/10 text-primary",
+	emerald: "border-emerald-500/20 bg-emerald-500/10 text-emerald-500",
+	sky: "border-sky-500/20 bg-sky-500/10 text-sky-500",
+	amber: "border-amber-500/20 bg-amber-500/10 text-amber-500",
+	purple: "border-purple-500/20 bg-purple-500/10 text-purple-500",
+};
+
 export default async function Home() {
+	const { hero, showcase, announcement } = CMS_CONTENT;
+
 	return (
 		<HydrateClient>
 			<div className="bg-background text-foreground flex min-h-dvh flex-col">
+				{/* Optional Announcement Banner */}
+				{announcement.isEnabled && (
+					<aside
+						aria-label="Announcement"
+						className="bg-primary/10 border-primary/20 text-foreground border-b px-4 py-2 text-center text-xs"
+					>
+						<span className="bg-primary text-primary-foreground mr-2 rounded-full px-2 py-0.5 font-semibold">
+							{announcement.badge}
+						</span>
+						<span>{announcement.message}</span>
+						{announcement.link && (
+							<Link
+								className="text-primary hover:underline ml-2 font-medium"
+								href={announcement.link.href}
+							>
+								{announcement.link.label} &rarr;
+							</Link>
+						)}
+					</aside>
+				)}
+
 				{/* Top Navigation Bar */}
 				<header className="border-border/70 bg-card/85 sticky top-0 z-30 border-b backdrop-blur-md">
 					<div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
@@ -26,11 +70,11 @@ export default async function Home() {
 						>
 							<div className="bg-card border-border/80 flex h-9 w-9 items-center justify-center rounded-xl border p-1 shadow-xs">
 								<Image
-									alt="Devfinity"
+									alt={BRAND_CONFIG.assets.alt}
 									className="h-full w-full object-contain"
 									height={32}
 									priority
-									src="/devfinity.png"
+									src={BRAND_CONFIG.assets.icon}
 									width={32}
 								/>
 							</div>
@@ -66,21 +110,19 @@ export default async function Home() {
 						<div className="mx-auto max-w-5xl space-y-6 text-center">
 							<div className="border-primary/20 bg-primary/10 text-primary inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold">
 								<Sparkles className="h-3.5 w-3.5" />
-								<span>Flagship B2B Revenue Operations Platform</span>
+								<span>{hero.badgeText}</span>
 							</div>
 
 							<h1 className="text-foreground text-4xl font-extrabold tracking-tight sm:text-6xl lg:text-7xl">
-								Grow pipeline. Manage quotes.{" "}
+								{hero.headlineMain}{" "}
 								<br className="hidden sm:inline" />
 								<span className="text-primary">
-									Collect receivables faster.
+									{hero.headlineHighlight}
 								</span>
 							</h1>
 
 							<p className="text-muted-foreground mx-auto max-w-2xl text-base leading-relaxed sm:text-xl">
-								DevCRM brings together modern sales deal pipelines, client
-								catalogs, PDF invoicing, customer statements, and multi-tenant
-								ledger control into one glassmorphic workspace.
+								{hero.description}
 							</p>
 
 							<div className="flex flex-col items-center justify-center gap-3 pt-4 sm:flex-row">
@@ -88,26 +130,23 @@ export default async function Home() {
 									asChild
 									className="min-h-[44px] w-full rounded-xl px-6 text-sm font-semibold shadow-md sm:w-auto"
 								>
-									<Link href="/dashboard">
-										Launch Client Workspace
+									<Link href={hero.primaryCta.href}>
+										{hero.primaryCta.label}
 										<ArrowRight className="ml-2 h-4 w-4" />
 									</Link>
 								</Button>
 							</div>
 
 							<div className="text-muted-foreground flex flex-wrap items-center justify-center gap-6 pt-8 text-xs">
-								<div className="flex items-center gap-1.5">
-									<CheckCircle2 className="h-4 w-4 text-emerald-500" />
-									<span>Multi-Tenant Architecture</span>
-								</div>
-								<div className="flex items-center gap-1.5">
-									<CheckCircle2 className="h-4 w-4 text-emerald-500" />
-									<span>Dodo Payments & Svix Ready</span>
-								</div>
-								<div className="flex items-center gap-1.5">
-									<CheckCircle2 className="h-4 w-4 text-emerald-500" />
-									<span>Zero-Lag tRPC Endpoints</span>
-								</div>
+								{hero.trustBadges.map((badge) => (
+									<div
+										className="flex items-center gap-1.5"
+										key={badge.label}
+									>
+										<CheckCircle2 className="h-4 w-4 text-emerald-500" />
+										<span>{badge.label}</span>
+									</div>
+								))}
 							</div>
 						</div>
 					</section>
@@ -117,56 +156,40 @@ export default async function Home() {
 						<div className="mx-auto max-w-7xl px-4 sm:px-6">
 							<div className="mb-12 space-y-2 text-center sm:mb-16">
 								<h2 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
-									Enterprise Revenue Infrastructure
+									{showcase.sectionTitle}
 								</h2>
 								<p className="text-muted-foreground mx-auto max-w-xl text-xs sm:text-sm">
-									Designed for modern B2B technology agencies, consultancies,
-									and SaaS operators.
+									{showcase.sectionSubtitle}
 								</p>
 							</div>
 
 							<div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-								<div className="border-border/70 bg-card/85 space-y-3 rounded-3xl border p-6 shadow-sm backdrop-blur-md">
-									<div className="border-primary/20 bg-primary/10 text-primary flex h-10 w-10 items-center justify-center rounded-2xl border">
-										<Layers className="h-5 w-5" />
-									</div>
-									<h3 className="text-foreground text-base font-bold">
-										Kanban Deal Pipeline
-									</h3>
-									<p className="text-muted-foreground text-xs leading-relaxed">
-										Smooth drag-and-drop opportunity tracking, probability
-										weighting, weighted forecast calculators, and client account
-										association.
-									</p>
-								</div>
+								{showcase.cards.map((card) => {
+									const IconComponent =
+										ICON_MAP[card.icon] ?? Layers;
+									const colorStyle =
+										COLOR_VARIANT_MAP[card.colorVariant] ??
+										COLOR_VARIANT_MAP.primary;
 
-								<div className="border-border/70 bg-card/85 space-y-3 rounded-3xl border p-6 shadow-sm backdrop-blur-md">
-									<div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
-										<DollarSign className="h-5 w-5" />
-									</div>
-									<h3 className="text-foreground text-base font-bold">
-										Invoicing & Retainers
-									</h3>
-									<p className="text-muted-foreground text-xs leading-relaxed">
-										Create itemized quotes, convert to invoices, capture
-										signatures, track overdue balances, and monitor recurring
-										client subscriptions.
-									</p>
-								</div>
-
-								<div className="border-border/70 bg-card/85 space-y-3 rounded-3xl border p-6 shadow-sm backdrop-blur-md">
-									<div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-sky-500/20 bg-sky-500/10 text-sky-500">
-										<BarChart3 className="h-5 w-5" />
-									</div>
-									<h3 className="text-foreground text-base font-bold">
-										Marketing & ROAS Attribution
-									</h3>
-									<p className="text-muted-foreground text-xs leading-relaxed">
-										Connect ad networks, log campaign spend, evaluate Cost Per
-										Lead (CPL), and calculate customer acquisition cost
-										automatically.
-									</p>
-								</div>
+									return (
+										<div
+											className="border-border/70 bg-card/85 space-y-3 rounded-3xl border p-6 shadow-sm backdrop-blur-md"
+											key={card.id}
+										>
+											<div
+												className={`flex h-10 w-10 items-center justify-center rounded-2xl border ${colorStyle}`}
+											>
+												<IconComponent className="h-5 w-5" />
+											</div>
+											<h3 className="text-foreground text-base font-bold">
+												{card.title}
+											</h3>
+											<p className="text-muted-foreground text-xs leading-relaxed">
+												{card.description}
+											</p>
+										</div>
+									);
+								})}
 							</div>
 						</div>
 					</section>
@@ -175,19 +198,17 @@ export default async function Home() {
 				{/* Footer */}
 				<footer className="border-border/70 bg-card/85 border-t py-8">
 					<div className="text-muted-foreground mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs sm:flex-row sm:px-6">
-						<p>
-							© {new Date().getFullYear()} DevCRM Platform. All rights reserved.
-						</p>
+						<p>{BRAND_CONFIG.getCopyrightText()}</p>
 						<div className="flex items-center gap-4">
-							<Link className="hover:text-foreground" href="/login">
-								Login
-							</Link>
-							<Link className="hover:text-foreground" href="/register">
-								Sign Up
-							</Link>
-							<Link className="hover:text-foreground" href="/dashboard">
-								Dashboard
-							</Link>
+							{BRAND_CONFIG.footerNav.map((nav) => (
+								<Link
+									className="hover:text-foreground"
+									href={nav.href}
+									key={nav.label}
+								>
+									{nav.label}
+								</Link>
+							))}
 						</div>
 					</div>
 				</footer>
