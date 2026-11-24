@@ -1,4 +1,8 @@
 import type { FeatureKey } from "~/server/api/services/entitlements";
+import {
+	evaluateFeatureFlagWithDetails,
+	type TenantTargetingContext,
+} from "~/lib/flags/configcat";
 
 export type FeatureCategory =
 	| "core"
@@ -10,6 +14,22 @@ export type FeatureCategory =
 	| "platform";
 
 export type OrgRole = "OWNER" | "ADMIN" | "MEMBER" | "VIEWER" | "SUPER_ADMIN";
+
+export interface FeatureResolutionContext {
+	readonly organizationId: string;
+	readonly userId?: string;
+	readonly userEmail?: string;
+	readonly userRole?: OrgRole | string | null;
+	readonly planCode?: string;
+	readonly dbOverrides?: Record<string, boolean>;
+}
+
+export interface FeatureResolutionResult {
+	readonly featureKey: string;
+	readonly isEnabled: boolean;
+	readonly source: "CONFIGCAT" | "TENANT_OVERRIDE" | "REGISTRY_DEFAULT";
+	readonly defaultEnabled: boolean;
+}
 
 export interface FeatureDefinition {
 	key: FeatureKey | string;
@@ -206,4 +226,92 @@ export function getAccessibleNavItems(
 ) {
 	const all = getAllFeatures();
 	return all.filter((feat) => isFeatureAvailable(feat.key, entitlements, userRole));
+}
+
+/**
+ * Resolves the effective active state of a feature flag across the 3-tier cascade:
+ * 1. Global / Tenant ConfigCat Remote Flag (`feature_<key>_enabled`), falling back to
+ * 2. Tenant-level DB override (`devcrm_tenant_override`), falling back to
+ * 3. Static registry `defaultEnabled`.
+ */
+export async function resolveFeatureActiveState(
+	featureKey: string,
+	context: FeatureResolutionContext,
+	configCatClientOverride?: any,
+): Promise<FeatureResolutionResult> {
+	const feature = FEATURE_REGISTRY[featureKey];
+	const defaultEnabled = feature ? feature.defaultEnabled : false;
+
+	// Super Admin always bypasses feature toggles
+	if (context.userRole === "SUPER_ADMIN") {
+		return {
+			featureKey,
+			isEnabled: true,
+			source: "CONFIGCAT",
+			defaultEnabled,
+		};
+	}
+
+	// 1. Tier 1: ConfigCat Remote Evaluation
+	const flagKey = `feature_${featureKey}_enabled`;
+	const configCatDetail = await evaluateFeatureFlagWithDetails(
+		flagKey,
+		defaultEnabled,
+		{
+			organizationId: context.organizationId,
+			userId: context.userId,
+			userEmail: context.userEmail,
+			userRole: context.userRole ?? undefined,
+			planCode: context.planCode,
+		},
+		configCatClientOverride,
+	);
+
+	if (configCatDetail.source === "CONFIGCAT" && !configCatDetail.isDefaultValue) {
+		return {
+			featureKey,
+			isEnabled: configCatDetail.value,
+			source: "CONFIGCAT",
+			defaultEnabled,
+		};
+	}
+
+	// 2. Tier 2: Tenant-level DB Override (from devcrm_tenant_override if provided)
+	if (context.dbOverrides && featureKey in context.dbOverrides) {
+		return {
+			featureKey,
+			isEnabled: !!context.dbOverrides[featureKey],
+			source: "TENANT_OVERRIDE",
+			defaultEnabled,
+		};
+	}
+
+	// 3. Tier 3: Static Registry Default
+	return {
+		featureKey,
+		isEnabled: defaultEnabled,
+		source: "REGISTRY_DEFAULT",
+		defaultEnabled,
+	};
+}
+
+/**
+ * Resolves active states for all registered platform features across the 3-tier cascade.
+ */
+export async function resolveAllFeatures(
+	context: FeatureResolutionContext,
+	configCatClientOverride?: any,
+): Promise<Record<string, FeatureResolutionResult>> {
+	const keys = Object.keys(FEATURE_REGISTRY);
+	const results: Record<string, FeatureResolutionResult> = {};
+	await Promise.all(
+		keys.map(async (key) => {
+			results[key] = await resolveFeatureActiveState(
+				key,
+				context,
+				configCatClientOverride,
+			);
+		}),
+	);
+	return results;
 }

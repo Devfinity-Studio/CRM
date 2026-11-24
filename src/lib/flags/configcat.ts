@@ -80,28 +80,66 @@ export function createConfigCatUser(
 	);
 }
 
+export interface FlagEvaluationDetail<T> {
+	readonly value: T;
+	readonly isDefaultValue: boolean;
+	readonly source: "CONFIGCAT" | "FALLBACK";
+}
+
+export async function evaluateFeatureFlagWithDetails(
+	flagKey: string,
+	defaultValue: boolean,
+	context?: TenantTargetingContext,
+	clientOverride?: configcat.IConfigCatClient | null,
+): Promise<FlagEvaluationDetail<boolean>> {
+	const client = clientOverride ?? getConfigCatClient();
+
+	if (!client) {
+		return {
+			value: defaultValue,
+			isDefaultValue: true,
+			source: "FALLBACK",
+		};
+	}
+
+	try {
+		const user = createConfigCatUser(context);
+		const details = await client.getValueDetailsAsync(
+			flagKey,
+			defaultValue,
+			user,
+		);
+		return {
+			value: details.value,
+			isDefaultValue: details.isDefaultValue,
+			source: details.isDefaultValue ? "FALLBACK" : "CONFIGCAT",
+		};
+	} catch (error) {
+		console.warn(
+			`[ConfigCat] Error evaluating flag "${flagKey}". Using default (${defaultValue}):`,
+			error,
+		);
+		return {
+			value: defaultValue,
+			isDefaultValue: true,
+			source: "FALLBACK",
+		};
+	}
+}
+
 export async function evaluateFeatureFlag(
 	flagKey: string,
 	defaultValue: boolean,
 	context?: TenantTargetingContext,
 	clientOverride?: configcat.IConfigCatClient | null,
 ): Promise<boolean> {
-	const client = clientOverride ?? getConfigCatClient();
-
-	if (!client) {
-		return defaultValue;
-	}
-
-	try {
-		const user = createConfigCatUser(context);
-		return await client.getValueAsync(flagKey, defaultValue, user);
-	} catch (error) {
-		console.warn(
-			`[ConfigCat] Error evaluating flag "${flagKey}". Using default (${defaultValue}):`,
-			error,
-		);
-		return defaultValue;
-	}
+	const details = await evaluateFeatureFlagWithDetails(
+		flagKey,
+		defaultValue,
+		context,
+		clientOverride,
+	);
+	return details.value;
 }
 
 export async function evaluateSetting<T>(
