@@ -49,19 +49,61 @@ export const tenantAttributions = createTable("tenant_attribution", (d) => ({
 ```
 
 ### 2.2 Payment Gateway Transactions & Subscriptions Audit Table (`payment_webhook_events`)
-Enforces idempotency for dual gateway webhook event deliveries:
+Enforces idempotency with a composite unique constraint `(gateway, eventId)`:
 ```typescript
-export const paymentWebhookEvents = createTable("payment_webhook_event", (d) => ({
-  id: d.varchar({ length: 255 }).notNull().primaryKey().$defaultFn(() => crypto.randomUUID()),
-  gateway: d.varchar({ length: 50 }).notNull(), // "DODO" | "RAZORPAY"
-  eventId: d.varchar({ length: 255 }).notNull().unique(), // provider event ID for idempotency
-  eventType: d.varchar({ length: 100 }).notNull(),
-  organizationId: d.varchar({ length: 255 }),
-  payload: d.text().notNull(), // JSON payload stringified
-  processedAt: d.timestamp({ withTimezone: true }).$defaultFn(() => new Date()).notNull(),
-  status: d.varchar({ length: 50 }).notNull().default("PROCESSED"),
-}));
+export const paymentWebhookEvents = createTable(
+  "payment_webhook_event",
+  (d) => ({
+    id: d.varchar({ length: 255 }).notNull().primaryKey().$defaultFn(() => crypto.randomUUID()),
+    gateway: d.varchar({ length: 50 }).notNull(), // "DODO" | "RAZORPAY"
+    eventId: d.varchar({ length: 255 }).notNull(), // provider event ID for idempotency
+    eventType: d.varchar({ length: 100 }).notNull(),
+    organizationId: d.varchar({ length: 255 }),
+    payload: d.text().notNull(), // JSON payload stringified
+    processedAt: d.timestamp({ withTimezone: true }).$defaultFn(() => new Date()).notNull(),
+    status: d.varchar({ length: 50 }).notNull().default("PROCESSED"),
+  }),
+  (t) => [
+    uniqueIndex("payment_webhook_event_gateway_event_idx").on(t.gateway, t.eventId),
+  ]
+);
 ```
+
+---
+
+## 3. Production-Hardening Guarantees
+
+### 3.1 Cookie-Backed Attribution Survival (`devfinity_attr`)
+- **Challenge**: Prospects clicking from `/solutions/[feature]/[vertical]` may register via Google OAuth or Email OTP. During OAuth / OTP redirection, external OAuth identity providers drop all incoming query parameters (`?source=seo&feature=...`).
+- **Guarantee**: On initial `/register` load (or landing route), capture attribution query parameters and write an `httpOnly`, `SameSite=Lax`, 24-hour TTL cookie (`devfinity_attr`).
+- **Lifecycle**:
+  1. Set cookie: `devfinity_attr` containing JSON `{ source, feature, vertical, campaign, medium, landingPath }`.
+  2. OAuth/OTP redirects proceed freely without URL parameter dependencies.
+  3. During `onboarding.completeOnboarding`, server extracts attribution from input params, or falls back to reading `devfinity_attr` from request cookies.
+  4. Once persisted to `tenantAttributions`, server immediately clears the cookie (`maxAge: 0`).
+
+### 3.2 Concurrency-Safe Quota Enforcement via PostgreSQL Advisory Locks
+- **Challenge**: High-concurrency automated invoice or quote creation calls could concurrently read usage counts below the limit and execute simultaneous inserts, exceeding plan quotas.
+- **Guarantee**: Guard `assertTenantQuota(organizationId, resourceKey)` using transaction-scoped PostgreSQL advisory locks:
+  ```sql
+  SELECT pg_advisory_xact_lock(hashtext('quota:' || $1 || ':' || $2));
+  ```
+  - Lock scope is strictly per-tenant, per-resource, and transaction-bound.
+  - Automatically released when transaction commits or rolls back, ensuring zero deadlock risk while guaranteeing sequential count-and-insert safety.
+
+### 3.3 Raw-Body Webhook Verification & Atomic Deduplication
+- **Challenge**: Next.js App Router body parsers that invoke `await request.json()` strip or reformat JSON whitespace, causing cryptographic HMAC-SHA256 signatures to fail. Gateway delivery retries can also produce duplicate billing records.
+- **Guarantee**:
+  - Read raw body via `const rawBody = await request.text();` before any parsing.
+  - Compute signature over `rawBody` using provider secret (`RAZORPAY_WEBHOOK_SECRET` or `DODO_PAYMENTS_WEBHOOK_KEY`).
+  - Execute event recording in `paymentWebhookEvents` and subscription tier upgrade in a single atomic Drizzle transaction.
+  - If a duplicate event arrives, the composite unique index `(gateway, eventId)` triggers a conflict, allowing the route to return `200 OK { received: true, duplicate: true }` without redundant DB writes.
+
+### 3.4 Immediate Cache & ConfigCat Context Invalidation
+- **Challenge**: Tenant subscription tier changes could remain stale in Next.js Server Component caches, leaving ConfigCat flag evaluation users with the old plan tier until session expiration.
+- **Guarantee**:
+  - Invalidate Next.js cache tags (`revalidateTag(`tenant-subscription:${organizationId}`)`) and paths (`revalidatePath("/dashboard")`) immediately inside the webhook upgrade handler.
+  - ConfigCat `User` builder in `src/lib/flags/configcat.ts` queries fresh tenant plan status on demand, ensuring newly upgraded feature flags take effect on the very next request.
 
 ---
 
