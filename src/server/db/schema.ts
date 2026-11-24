@@ -9,6 +9,7 @@ import {
 	primaryKey,
 	text,
 	timestamp,
+	uniqueIndex,
 	varchar,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccount } from "next-auth/adapters";
@@ -273,6 +274,30 @@ export const tenantAttributions = createTable("tenant_attribution", (d) => ({
 		.notNull(),
 }));
 
+// --- PAYMENT WEBHOOK EVENTS (DUAL GATEWAY AUDIT & IDEMPOTENCY) ---
+export const paymentWebhookEvents = createTable(
+	"payment_webhook_event",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		gateway: d.varchar({ length: 50 }).notNull(), // "DODO" | "RAZORPAY"
+		eventId: d.varchar({ length: 255 }).notNull(), // provider event ID for idempotency
+		eventType: d.varchar({ length: 100 }).notNull(),
+		organizationId: d.varchar({ length: 255 }),
+		payload: d.text().notNull(), // JSON payload stringified
+		status: d.varchar({ length: 50 }).default("PROCESSED").notNull(),
+		processedAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+	}),
+	(t) => [
+		uniqueIndex("payment_webhook_event_gateway_event_idx").on(t.gateway, t.eventId),
+	],
+);
 
 // --- CRM: COMPANIES & CONTACTS ---
 export const companies = createTable("company", (d) => ({

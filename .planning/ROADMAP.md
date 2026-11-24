@@ -2,16 +2,16 @@
 
 ## Milestones & Phases
 
-### Milestone 22: Self-Serve Tenant Onboarding, Acquisition Attribution & Dynamic Plan Quotas (Active)
+### Milestone 22: Self-Serve Tenant Onboarding, Acquisition Attribution & Dynamic Plan Quotas (Completed)
 
-- [ ] **Phase 63: Self-Serve Tenant Onboarding, Acquisition Attribution & Dynamic Quota Gating**
+- [x] **Phase 63: Self-Serve Tenant Onboarding, Acquisition Attribution & Dynamic Quota Gating**
   - **Goal**: Enable self-serve tenant workspace provisioning with acquisition attribution capture (`source`, `feature`, `vertical`, `utm_*`), automated Free-plan assignment and starter data seeding, deep-link routing into requested features, a unified Plan & Quota Entitlement Engine (`assertTenantQuota`, `<QuotaGuard />`), and dual payment gateway webhook reconciliation (Dodo Payments & Razorpay).
   - **Depends on**: Phase 62
   - **Requirements**: REQ-63-01 (Frictionless Workspace Provisioning & Attribution Persistence), REQ-63-02 (Unified Plan, Quota & Feature Entitlement Engine), REQ-63-03 (Billing & Dual Webhook Reconciliation - Dodo & Razorpay)
-  - **Plans**: 3 plans
-    - [ ] 63-01: Frictionless Workspace Provisioning, Attribution Persistence & Starter Seeding
-    - [ ] 63-02: Unified Plan, Quota & Feature Entitlement Engine with QuotaGuard
-    - [ ] 63-03: Dual Gateway Webhook Reconciliation (Dodo & Razorpay) and SuperAdmin Attribution Widget
+  - **Plans**: 3 plans (all completed)
+    - [x] 63-01: Frictionless Workspace Provisioning, Attribution Persistence & Starter Seeding
+    - [x] 63-02: Unified Plan, Quota & Feature Entitlement Engine with QuotaGuard
+    - [x] 63-03: Dual Gateway Webhook Reconciliation (Dodo & Razorpay) and SuperAdmin Attribution Widget
 
 ### Milestone 21: Programmatic SEO, AI Overview (AIO) & Organic Growth Engine (Completed)
 

@@ -36,6 +36,7 @@ import {
 	subscriptionPlans,
 	subscriptions,
 	systemAuditLogs,
+	tenantAttributions,
 	tenantOverrides,
 	users,
 } from "~/server/db/schema";
@@ -1291,4 +1292,58 @@ export const superadminRouter = createTRPCRouter({
 				isActive: newUser?.isActive,
 			};
 		}),
+
+	getAttributionMetrics: superAdminProcedure.query(async ({ ctx }) => {
+		const attributions = await ctx.db.select().from(tenantAttributions);
+		const orgs = await ctx.db.select().from(organizations);
+		const subs = await ctx.db.select().from(subscriptions);
+		const plans = await ctx.db.select().from(subscriptionPlans);
+
+		const orgPlanMap = new Map<string, string>();
+		for (const org of orgs) {
+			const sub = subs.find((s) => s.organizationId === org.id && s.status === "ACTIVE");
+			const plan = sub ? plans.find((p) => p.id === sub.planId) : null;
+			orgPlanMap.set(org.id, plan?.code || org.planId || "FREE");
+		}
+
+		const totalSignups = attributions.length;
+		let totalPaid = 0;
+
+		const byFeature: Record<string, { total: number; paid: number }> = {};
+		const byVertical: Record<string, { total: number; paid: number }> = {};
+		const bySolution: Record<string, { feature: string; vertical: string; total: number; paid: number }> = {};
+
+		for (const attr of attributions) {
+			const planCode = orgPlanMap.get(attr.organizationId) || "FREE";
+			const isPaid = planCode !== "FREE";
+			if (isPaid) totalPaid++;
+
+			const feat = attr.feature || "unspecified";
+			const vert = attr.vertical || "unspecified";
+
+			if (!byFeature[feat]) byFeature[feat] = { total: 0, paid: 0 };
+			byFeature[feat].total++;
+			if (isPaid) byFeature[feat].paid++;
+
+			if (!byVertical[vert]) byVertical[vert] = { total: 0, paid: 0 };
+			byVertical[vert].total++;
+			if (isPaid) byVertical[vert].paid++;
+
+			const solKey = `${feat}:${vert}`;
+			if (!bySolution[solKey]) bySolution[solKey] = { feature: feat, vertical: vert, total: 0, paid: 0 };
+			bySolution[solKey].total++;
+			if (isPaid) bySolution[solKey].paid++;
+		}
+
+		const overallConversionRate = totalSignups > 0 ? (totalPaid / totalSignups) * 100 : 0;
+
+		return {
+			totalSignups,
+			totalPaid,
+			conversionRatePercent: Number(overallConversionRate.toFixed(1)),
+			byFeature,
+			byVertical,
+			topSolutions: Object.values(bySolution).sort((a, b) => b.total - a.total).slice(0, 5),
+		};
+	}),
 });

@@ -1,10 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { Webhook } from "svix";
 import {
 	handlePlatformBillingWebhook,
 	type PlatformBillingWebhookEvent,
 } from "~/server/api/services/platform-billing";
 import { db } from "~/server/db";
+import { paymentWebhookEvents } from "~/server/db/schema";
 
 // In-memory bounded cache for webhook idempotency
 const processedWebhookIds = new Set<string>();
@@ -94,6 +96,34 @@ export async function POST(req: NextRequest) {
 
 		// 4. Handle Platform Billing & Quota Upgrade
 		const result = await handlePlatformBillingWebhook(db, event);
+
+		// 5. Record event in paymentWebhookEvents for audit & idempotency
+		if (webhookId) {
+			try {
+				await db.insert(paymentWebhookEvents).values({
+					gateway: "DODO",
+					eventId: webhookId,
+					eventType,
+					organizationId: payload.data?.customer?.metadata?.organizationId || null,
+					payload: rawBody,
+					status: "PROCESSED",
+				});
+			} catch {
+				// Idempotency constraint gracefully handled
+			}
+		}
+
+		// 6. Invalidate tenant cache if plan was updated
+		const orgId = payload.data?.customer?.metadata?.organizationId;
+		if (result.handled && orgId) {
+			try {
+				revalidateTag(`tenant:${orgId}`);
+				revalidateTag(`tenant-subscription:${orgId}`);
+				revalidatePath("/dashboard");
+			} catch {
+				// Cache revalidation ignored in non-edge contexts
+			}
+		}
 
 		return NextResponse.json(
 			{
