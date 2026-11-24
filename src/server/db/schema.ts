@@ -248,6 +248,31 @@ export const tenantOverrides = createTable("tenant_override", (d) => ({
 	updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
 }));
 
+// --- TENANT ACQUISITION ATTRIBUTION ---
+export const tenantAttributions = createTable("tenant_attribution", (d) => ({
+	id: d
+		.varchar({ length: 255 })
+		.notNull()
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	organizationId: d
+		.varchar({ length: 255 })
+		.notNull()
+		.unique()
+		.references(() => organizations.id, { onDelete: "cascade" }),
+	source: d.varchar({ length: 100 }).notNull().default("direct"),
+	feature: d.varchar({ length: 100 }),
+	vertical: d.varchar({ length: 100 }),
+	campaign: d.varchar({ length: 100 }),
+	medium: d.varchar({ length: 100 }),
+	referrer: d.text(),
+	landingPath: d.text(),
+	createdAt: d
+		.timestamp({ withTimezone: true })
+		.$defaultFn(() => new Date())
+		.notNull(),
+}));
+
 
 // --- CRM: COMPANIES & CONTACTS ---
 export const companies = createTable("company", (d) => ({

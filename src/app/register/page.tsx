@@ -5,17 +5,32 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import type * as React from "react";
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { api } from "~/trpc/react";
 import { parseSignupAttribution, formatAttributionLabel } from "~/lib/seo/attribution";
+import { saveAttributionCookieAction } from "~/app/actions/attribution";
 
 function AttributionBadge() {
 	const searchParams = useSearchParams();
 	const attribution = parseSignupAttribution(searchParams);
 	const label = formatAttributionLabel(attribution);
+
+	useEffect(() => {
+		if (attribution.feature || attribution.vertical || attribution.source !== "direct") {
+			void saveAttributionCookieAction({
+				source: attribution.source,
+				feature: attribution.feature,
+				vertical: attribution.vertical,
+				campaign: attribution.campaign,
+				medium: attribution.medium,
+				landingPath: typeof window !== "undefined" ? window.location.pathname : undefined,
+				referrer: typeof document !== "undefined" ? document.referrer : undefined,
+			});
+		}
+	}, [attribution]);
 
 	if (!label) return null;
 

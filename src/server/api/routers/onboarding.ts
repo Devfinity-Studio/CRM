@@ -1,7 +1,21 @@
 import { eq } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { z } from "zod";
+import { FEATURE_REGISTRY } from "~/lib/features/registry";
+import {
+	ATTRIBUTION_COOKIE_NAME,
+	parseAttributionCookie,
+} from "~/lib/seo/attribution-cookie";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import { organizationMembers, organizations, users } from "~/server/db/schema";
+import { seedStarterWorkspaceData } from "~/server/api/services/starter-seeder";
+import {
+	contacts,
+	organizationMembers,
+	organizations,
+	products,
+	tenantAttributions,
+	users,
+} from "~/server/db/schema";
 
 export const onboardingRouter = createTRPCRouter({
 	getStatus: protectedProcedure.query(async ({ ctx }) => {
@@ -42,12 +56,12 @@ export const onboardingRouter = createTRPCRouter({
 			});
 			hasProducts = productsList.length > 0;
 
-			// Check if they have created any leads
-			const leadsList = await ctx.db.query.crmLeads.findMany({
-				where: eq(crmLeads.organizationId, member.organizationId),
+			// Check if they have created any contacts
+			const contactsList = await ctx.db.query.contacts.findMany({
+				where: eq(contacts.organizationId, member.organizationId),
 				limit: 1,
 			});
-			hasLeads = leadsList.length > 0;
+			hasLeads = contactsList.length > 0;
 		}
 
 		const hasProfile = !!(user?.name && user?.phone);
@@ -83,6 +97,17 @@ export const onboardingRouter = createTRPCRouter({
 				addressCity: z.string().min(1),
 				addressState: z.string().min(1),
 				addressPincode: z.string().min(1),
+				attribution: z
+					.object({
+						source: z.string().optional(),
+						feature: z.string().optional(),
+						vertical: z.string().optional(),
+						campaign: z.string().optional(),
+						medium: z.string().optional(),
+						referrer: z.string().optional(),
+						landingPath: z.string().optional(),
+					})
+					.optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -90,6 +115,22 @@ export const onboardingRouter = createTRPCRouter({
 				input.name.toLowerCase().replace(/[^a-z0-9]/g, "-") +
 				"-" +
 				Date.now().toString().slice(-4);
+
+			// 1. Resolve attribution from input or fallback to devfinity_attr cookie
+			let resolvedAttribution = input.attribution;
+			let cookieStore: Awaited<ReturnType<typeof cookies>> | null = null;
+			try {
+				cookieStore = await cookies();
+				if (!resolvedAttribution?.feature && !resolvedAttribution?.vertical) {
+					const cookieVal = cookieStore.get(ATTRIBUTION_COOKIE_NAME)?.value;
+					const parsed = parseAttributionCookie(cookieVal);
+					if (parsed) {
+						resolvedAttribution = parsed;
+					}
+				}
+			} catch {
+				// Cookies context unavailable (e.g. in standalone test runner)
+			}
 
 			const [org] = await ctx.db
 				.insert(organizations)
@@ -122,19 +163,70 @@ export const onboardingRouter = createTRPCRouter({
 
 			const orgId = org.id;
 
-			// Link user to organization
+			// 2. Link user to organization as OWNER
 			await ctx.db.insert(organizationMembers).values({
 				organizationId: orgId,
 				userId: ctx.session.user.id,
 				role: "OWNER",
 			});
 
-			// Mark user as onboarded
+			// 3. Persist tenant acquisition attribution if present
+			if (resolvedAttribution) {
+				await ctx.db.insert(tenantAttributions).values({
+					organizationId: orgId,
+					source: resolvedAttribution.source || "direct",
+					feature: resolvedAttribution.feature,
+					vertical: resolvedAttribution.vertical,
+					campaign: resolvedAttribution.campaign,
+					medium: resolvedAttribution.medium,
+					referrer: resolvedAttribution.referrer,
+					landingPath: resolvedAttribution.landingPath,
+				});
+			}
+
+			// 4. Provision default Free subscription & seed starter workspace records
+			await seedStarterWorkspaceData(ctx.db, orgId, {
+				vertical: resolvedAttribution?.vertical,
+				feature: resolvedAttribution?.feature,
+				userEmail: ctx.session.user.email ?? undefined,
+				userName: ctx.session.user.name ?? undefined,
+			});
+
+			// 5. Clear devfinity_attr cookie once persisted
+			if (cookieStore) {
+				try {
+					cookieStore.set({
+						name: ATTRIBUTION_COOKIE_NAME,
+						value: "",
+						httpOnly: true,
+						sameSite: "lax",
+						secure: process.env.NODE_ENV === "production",
+						path: "/",
+						maxAge: 0,
+					});
+				} catch {
+					// Ignore cookie clear errors
+				}
+			}
+
+			// 6. Mark user as onboarded
 			await ctx.db
 				.update(users)
 				.set({ onboardingComplete: true })
 				.where(eq(users.id, ctx.session.user.id));
 
-			return { success: true, organizationId: orgId };
+			// 7. Calculate deep-link redirect target
+			let requestedFeature = resolvedAttribution?.feature;
+			if (requestedFeature === "quotations") {
+				requestedFeature = "quotes";
+			}
+			const isFeatureValid =
+				requestedFeature &&
+				FEATURE_REGISTRY[requestedFeature]?.defaultEnabled;
+			const redirectUrl = isFeatureValid
+				? `/dashboard/${requestedFeature}`
+				: "/dashboard";
+
+			return { success: true, organizationId: orgId, redirectUrl };
 		}),
 });
