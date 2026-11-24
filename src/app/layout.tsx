@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { TRPCReactProvider } from "@/trpc/react";
 
 export const metadata: Metadata = {
+	metadataBase: new URL(process.env.NEXTAUTH_URL ?? "https://devcrm.com"),
 	title: "DevCRM - Flagship B2B CRM & Revenue Platform",
 	description:
 		"Modern B2B CRM, Sales Pipeline Kanban, Multi-currency Invoicing, and Workflow Automations.",

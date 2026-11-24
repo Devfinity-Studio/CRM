@@ -2,14 +2,30 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import type * as React from "react";
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { api } from "~/trpc/react";
+import { parseSignupAttribution, formatAttributionLabel } from "~/lib/seo/attribution";
+
+function AttributionBadge() {
+	const searchParams = useSearchParams();
+	const attribution = parseSignupAttribution(searchParams);
+	const label = formatAttributionLabel(attribution);
+
+	if (!label) return null;
+
+	return (
+		<div className="border-primary/20 bg-primary/10 text-primary flex items-center justify-center gap-2 rounded-2xl border px-3.5 py-2 text-xs font-medium">
+			<span>🎯</span>
+			<span>{label}</span>
+		</div>
+	);
+}
 
 export default function RegisterPage() {
 	const router = useRouter();
@@ -78,6 +94,10 @@ export default function RegisterPage() {
 						Start managing client pipelines and receivables today.
 					</p>
 				</div>
+
+				<Suspense fallback={null}>
+					<AttributionBadge />
+				</Suspense>
 
 				{error && (
 					<div className="border-destructive/20 bg-destructive/10 rounded-2xl border p-3.5">

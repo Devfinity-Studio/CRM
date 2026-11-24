@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import type { Metadata } from "next";
 import {
 	ArrowRight,
 	CheckCircle2,
@@ -14,11 +15,13 @@ import { Button } from "~/components/ui/button";
 import { BRAND_CONFIG } from "~/config";
 import { FEATURE_REGISTRY } from "~/lib/features/registry";
 import {
+	buildSolutionMetadata,
 	getAllSolutionParams,
 	getSolutionContent,
 	getVerticalBySlug,
 } from "~/lib/seo/solutions-data";
 import { buildSolutionJsonLd } from "~/lib/seo/json-ld";
+import { buildAttributedRegisterUrl } from "~/lib/seo/attribution";
 
 export const revalidate = 3600;
 
@@ -31,6 +34,11 @@ interface PageProps {
 
 export async function generateStaticParams() {
 	return getAllSolutionParams();
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+	const { feature, vertical } = await params;
+	return buildSolutionMetadata(feature, vertical);
 }
 
 export default async function ProgrammaticSolutionPage({ params }: PageProps) {
@@ -50,9 +58,7 @@ export default async function ProgrammaticSolutionPage({ params }: PageProps) {
 
 	const jsonLd = buildSolutionJsonLd(feature, vertical, content);
 
-	const registerUrl = `/register?source=seo&feature=${encodeURIComponent(
-		featureKey,
-	)}&vertical=${encodeURIComponent(verticalSlug)}`;
+	const registerUrl = buildAttributedRegisterUrl(featureKey, verticalSlug);
 
 	return (
 		<div className="bg-background text-foreground flex min-h-dvh flex-col">

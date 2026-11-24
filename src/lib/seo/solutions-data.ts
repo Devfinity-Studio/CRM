@@ -4,6 +4,7 @@
  * by crossing core features with target buyer verticals.
  */
 
+import { BRAND_CONFIG } from "~/config";
 import { FEATURE_REGISTRY, getAllFeatures, type FeatureDefinition } from "~/lib/features/registry";
 
 export interface IndustryVertical {
@@ -251,5 +252,48 @@ export function getSolutionContent(
 		faqItems,
 		howToSteps,
 		ctaText: `Launch ${vertical.name} Workspace`,
+	};
+}
+
+/**
+ * Generates OpenGraph and canonical SEO metadata for a solution route.
+ */
+export function buildSolutionMetadata(featureKey: string, verticalSlug: string) {
+	const feature = FEATURE_REGISTRY[featureKey];
+	const vertical = getVerticalBySlug(verticalSlug);
+	if (!feature || !vertical || !feature.defaultEnabled) {
+		return {
+			title: `Solution Not Found | ${BRAND_CONFIG.name}`,
+		};
+	}
+	const content = getSolutionContent(featureKey, verticalSlug);
+	if (!content) {
+		return {
+			title: `Solution Not Found | ${BRAND_CONFIG.name}`,
+		};
+	}
+
+	const title = `${content.title} | ${BRAND_CONFIG.name}`;
+	const description = content.definitionBlock;
+	const canonicalUrl = `${BRAND_CONFIG.websiteUrl}/solutions/${featureKey}/${verticalSlug}`;
+
+	return {
+		title,
+		description,
+		alternates: {
+			canonical: canonicalUrl,
+		},
+		openGraph: {
+			title,
+			description,
+			url: canonicalUrl,
+			siteName: BRAND_CONFIG.name,
+			type: "website" as const,
+		},
+		twitter: {
+			card: "summary_large_image" as const,
+			title,
+			description,
+		},
 	};
 }
