@@ -22,6 +22,7 @@ export const env = createEnv({
 		DODO_PAYMENTS_API_KEY: z.string().optional(),
 		DODO_PAYMENTS_WEBHOOK_KEY: z.string().optional(),
 		DODO_PAYMENTS_ENVIRONMENT: z.enum(["test_mode", "live_mode"]).default("test_mode"),
+		CONFIGCAT_SDK_KEY: z.string().optional(),
 	},
 
 	/**
@@ -51,6 +52,7 @@ export const env = createEnv({
 		DODO_PAYMENTS_API_KEY: process.env.DODO_PAYMENTS_API_KEY,
 		DODO_PAYMENTS_WEBHOOK_KEY: process.env.DODO_PAYMENTS_WEBHOOK_KEY,
 		DODO_PAYMENTS_ENVIRONMENT: process.env.DODO_PAYMENTS_ENVIRONMENT,
+		CONFIGCAT_SDK_KEY: process.env.CONFIGCAT_SDK_KEY,
 		// NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,
 	},
 	/**
