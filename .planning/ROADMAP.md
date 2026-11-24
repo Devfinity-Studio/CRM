@@ -13,7 +13,10 @@
   - **Goal**: Integrate ConfigCat feature flags and a tenant-aware remote configuration/content layer into `src/lib/features/registry.ts` to enable/disable features globally or per tenant, gate routes and UI components safely with `<FeatureGate/>`, and update dynamic banners/CMS blocks live without redeploying.
   - **Depends on**: Phase 60
   - **Requirements**: REQ-61-01 (ConfigCat SDK & Server/Client Evaluation Wrapper), REQ-61-02 (Tenant-Level Feature Gate & Route Guard), REQ-61-03 (Dynamic Remote Content / Banner Layer), REQ-61-04 (Admin/Debug Visibility & Verification)
-  - **Plans**: 0 plans (run /gsd-plan-phase 61 to break down)
+  - **Plans**: 3 plans
+    - [ ] 61-01: ConfigCat SDK Installation & Evaluation Wrapper
+    - [ ] 61-02: Tenant-Level Feature Cascade, <FeatureGate /> & Route Guards
+    - [ ] 61-03: Dynamic Remote Content Layer, Admin Visibility & Verification
 
 ### Milestone 19: Super Admin Platform Engine: Feature Management, Integrations Hub & System Governance (Completed)
 
