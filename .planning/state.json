@@ -1,0 +1,12 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "20 — Modular Architecture, Dynamic Feature Registry & Data Access Layer (DAL) (Completed)",
+  "phases": [],
+  "next": {
+    "command": "/gsd:discuss-phase",
+    "label": "Discuss the first phase",
+    "reason": "Project initialized — plan your first phase"
+  },
+  "updated_at": "2026-11-24T17:57:59.995Z"
+}

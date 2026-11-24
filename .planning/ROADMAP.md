@@ -2,14 +2,21 @@
 
 ## Milestones & Phases
 
-### Milestone 20: Modular Architecture, Dynamic Feature Registry & Data Access Layer (DAL) (Completed)
+### Milestone 20: Modular Architecture, Dynamic Feature Registry & Data Access Layer (DAL) (Active)
+
 - [x] **Phase 60: Modular Feature Architecture, Data Access Layer (DAL) & Dynamic Registry Baseline**
   - **Goal**: Refactor application into a decoupled architectural baseline: strict tenant-isolated Data Access Layer (DAL), modular feature boundaries (`src/features/<feature-name>/`), centralized feature registry (`src/lib/features/registry.ts`) with dynamic imports, and decoupled CMS/content configuration layer.
   - **Depends on**: Phase 59
   - **Requirements**: REQ-60-01, REQ-60-02, REQ-60-03, REQ-60-04
   - **Plans**: 3 plans (all completed)
+- [ ] **Phase 61: ConfigCat Feature Flags & Tenant Remote Content Layer**
+  - **Goal**: Integrate ConfigCat feature flags and a tenant-aware remote configuration/content layer into `src/lib/features/registry.ts` to enable/disable features globally or per tenant, gate routes and UI components safely with `<FeatureGate/>`, and update dynamic banners/CMS blocks live without redeploying.
+  - **Depends on**: Phase 60
+  - **Requirements**: REQ-61-01 (ConfigCat SDK & Server/Client Evaluation Wrapper), REQ-61-02 (Tenant-Level Feature Gate & Route Guard), REQ-61-03 (Dynamic Remote Content / Banner Layer), REQ-61-04 (Admin/Debug Visibility & Verification)
+  - **Plans**: 0 plans (run /gsd-plan-phase 61 to break down)
 
 ### Milestone 19: Super Admin Platform Engine: Feature Management, Integrations Hub & System Governance (Completed)
+
 - [x] **Phase 56: Dynamic Feature Flags & Cascading Module Toggles**
   - **Goal**: Implement hierarchical feature flag resolution (Global -> Plan -> Tenant) and UI controls in `/superadmin/features`.
   - **Depends on**: Phase 55
@@ -37,57 +44,75 @@
   - **Plans**: 2 plans (completed)
 
 ### Milestone 18: Platform SaaS Payment & Subscription Gateway Integration (Completed)
+
 - [x] [Archived in v18-ROADMAP.md](./milestones/v18-ROADMAP.md)
 
 ### Milestone 17: Enterprise Multi-Tenant SaaS Platform & Deep Module Interconnection (Completed)
+
 - [x] [Archived in v17-ROADMAP.md](./milestones/v17-ROADMAP.md)
 
 ### Milestone 16: Test Expansion, Dev/Prod DB Segregation & Staged Deployment (Completed)
+
 - [x] [Archived in v16-ROADMAP.md](./milestones/v16-ROADMAP.md)
 
 ### Milestone 15: Production Sync & Neon Object Storage Migration (Completed)
+
 - [x] [Archived in v15-ROADMAP.md](./milestones/v15-ROADMAP.md)
 
 ### Milestone 14: Stitch UI Implementation & Production Integration (Completed)
+
 - [x] [Archived in v14-ROADMAP.md](./milestones/v14-ROADMAP.md)
 
 ### Milestone 13: UI Overhaul via Stitch MCP (Completed)
+
 - [x] [Archived in v13-ROADMAP.md](./milestones/v13-ROADMAP.md)
 
 ### Milestone 12: Expanded CRM Workflows & Sales Pipelines (Completed)
+
 - [x] [Archived in v12-ROADMAP.md](./milestones/v12-ROADMAP.md)
 
 ### Milestone 11: User Onboarding & Experience Polish (Completed)
+
 - [x] [Archived in v11-ROADMAP.md](./milestones/v11-ROADMAP.md)
 
 ### Milestone 10: Finalization & Deployment (Completed)
+
 - [x] [Archived in v10-ROADMAP.md](./milestones/v10-ROADMAP.md)
 
 ### Milestone 9: Platform Administration & Tenant Management (Completed)
+
 - [x] [Archived in v9-ROADMAP.md](./milestones/v9-ROADMAP.md)
 
 ### Milestone 8: Marketing, Automations & Analytics (Completed)
+
 - [x] [Archived in v8-ROADMAP.md](./milestones/v8-ROADMAP.md)
 
 ### Milestone 7: Catalog, Inventory & Subscriptions (Completed)
+
 - [x] **Phase 20: Products & Services Catalog**
 - [x] **Phase 21: Inventory Management (Merged with Phase 20)**
 - [x] **Phase 22: Recurring Subscriptions (Completed as Phase 21)**
 
 ### Milestone 6: Core Billing & Financial Operations (Completed)
+
 - [x] [Archived in v6-ROADMAP.md](./milestones/v6-ROADMAP.md)
 
 ### Milestone 5: Public API & Webhooks (Completed)
+
 - [x] [Archived in v5-ROADMAP.md](./milestones/v5-ROADMAP.md)
 
 ### Milestone 4: Lead Scoring & Pipeline Customization (Completed)
+
 - [x] [Archived in v4-ROADMAP.md](./milestones/v4-ROADMAP.md)
 
 ### Milestone 3: Multi-Tenancy & Data Isolation (Completed)
+
 - [x] [Archived in v3-ROADMAP.md](./milestones/v3-ROADMAP.md)
 
 ### Milestone 2: Core CRM Entities & Pipelines (Completed)
+
 - [x] [Archived in v2-ROADMAP.md](./milestones/v2-ROADMAP.md)
 
 ### Milestone 1: Foundation & Authentication (Completed)
+
 - [x] [Archived in v1-ROADMAP.md](./milestones/v1-ROADMAP.md)
