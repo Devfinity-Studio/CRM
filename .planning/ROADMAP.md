@@ -2,6 +2,17 @@
 
 ## Milestones & Phases
 
+### Milestone 21: Programmatic SEO, AI Overview (AIO) & Organic Growth Engine (Active)
+
+- [ ] **Phase 62: Programmatic SEO, AI Overview (AIO) & Dynamic Landing Engine**
+  - **Goal**: Build a feature-driven programmatic SEO, AI Overview (AIO), and dynamic landing page engine driven directly by `src/lib/features/registry.ts` and remote content configuration, generating static/ISR solution routes, type-safe JSON-LD structured data, dynamic sitemap/robots, edge Open Graph cards, and signup attribution.
+  - **Depends on**: Phase 61
+  - **Requirements**: REQ-62-01 (Feature-Driven Programmatic Landing Pages), REQ-62-02 (JSON-LD Structured Data & AIO Optimization), REQ-62-03 (Dynamic Sitemap, Robots & Edge OG Images), REQ-62-04 (Self-Serve Conversion Funnel Hook)
+  - **Plans**: 3 plans
+    - [ ] 62-01: Programmatic Route Generator & Feature-Driven Landing Engine
+    - [ ] 62-02: Structured JSON-LD Data, AIO Content Matrices & Dynamic Sitemap/Robots
+    - [ ] 62-03: Dynamic Edge Open Graph Image Generation & Signup Attribution Hook
+
 ### Milestone 20: Modular Architecture, Dynamic Feature Registry & Data Access Layer (DAL) (Completed)
 
 - [x] **Phase 60: Modular Feature Architecture, Data Access Layer (DAL) & Dynamic Registry Baseline**
