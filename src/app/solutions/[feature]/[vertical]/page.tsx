@@ -18,6 +18,7 @@ import {
 	getSolutionContent,
 	getVerticalBySlug,
 } from "~/lib/seo/solutions-data";
+import { buildSolutionJsonLd } from "~/lib/seo/json-ld";
 
 export const revalidate = 3600;
 
@@ -47,12 +48,19 @@ export default async function ProgrammaticSolutionPage({ params }: PageProps) {
 		notFound();
 	}
 
+	const jsonLd = buildSolutionJsonLd(feature, vertical, content);
+
 	const registerUrl = `/register?source=seo&feature=${encodeURIComponent(
 		featureKey,
 	)}&vertical=${encodeURIComponent(verticalSlug)}`;
 
 	return (
 		<div className="bg-background text-foreground flex min-h-dvh flex-col">
+			{/* Structured Data for Search & AI Overviews */}
+			<script
+				dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+				type="application/ld+json"
+			/>
 			{/* Top Navigation */}
 			<header className="border-border/70 bg-card/85 sticky top-0 z-30 border-b backdrop-blur-md">
 				<div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
