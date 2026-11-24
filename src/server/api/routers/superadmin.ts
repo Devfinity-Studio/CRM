@@ -22,6 +22,7 @@ import {
 	createPlatformCheckoutSession,
 } from "~/server/api/services/platform-billing";
 import { createTRPCRouter, superAdminProcedure } from "~/server/api/trpc";
+import { resolveAllFeatures } from "~/lib/features/registry";
 import {
 	companies,
 	contacts,
@@ -498,6 +499,37 @@ export const superadminRouter = createTRPCRouter({
 			});
 
 			return { success: true };
+		}),
+
+	getTenantFeatureDebugState: superAdminProcedure
+		.input(z.object({ organizationId: z.string() }))
+		.query(async ({ ctx, input }) => {
+			const overridesRecord = await ctx.db.query.tenantOverrides.findFirst({
+				where: eq(tenantOverrides.organizationId, input.organizationId),
+			});
+
+			let dbOverrides: Record<string, boolean> = {};
+			if (overridesRecord?.featureOverrides) {
+				try {
+					dbOverrides = JSON.parse(overridesRecord.featureOverrides);
+				} catch {}
+			}
+
+			const org = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, input.organizationId),
+			});
+
+			const features = await resolveAllFeatures({
+				organizationId: input.organizationId,
+				planCode: org?.planId ?? "FREE",
+				dbOverrides,
+			});
+
+			return {
+				organizationId: input.organizationId,
+				plan: org?.planId ?? "FREE",
+				features,
+			};
 		}),
 
 	getGlobalSettings: superAdminProcedure.query(async ({ ctx }) => {

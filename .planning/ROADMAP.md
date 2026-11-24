@@ -2,21 +2,21 @@
 
 ## Milestones & Phases
 
-### Milestone 20: Modular Architecture, Dynamic Feature Registry & Data Access Layer (DAL) (Active)
+### Milestone 20: Modular Architecture, Dynamic Feature Registry & Data Access Layer (DAL) (Completed)
 
 - [x] **Phase 60: Modular Feature Architecture, Data Access Layer (DAL) & Dynamic Registry Baseline**
   - **Goal**: Refactor application into a decoupled architectural baseline: strict tenant-isolated Data Access Layer (DAL), modular feature boundaries (`src/features/<feature-name>/`), centralized feature registry (`src/lib/features/registry.ts`) with dynamic imports, and decoupled CMS/content configuration layer.
   - **Depends on**: Phase 59
   - **Requirements**: REQ-60-01, REQ-60-02, REQ-60-03, REQ-60-04
   - **Plans**: 3 plans (all completed)
-- [ ] **Phase 61: ConfigCat Feature Flags & Tenant Remote Content Layer**
+- [x] **Phase 61: ConfigCat Feature Flags & Tenant Remote Content Layer**
   - **Goal**: Integrate ConfigCat feature flags and a tenant-aware remote configuration/content layer into `src/lib/features/registry.ts` to enable/disable features globally or per tenant, gate routes and UI components safely with `<FeatureGate/>`, and update dynamic banners/CMS blocks live without redeploying.
   - **Depends on**: Phase 60
   - **Requirements**: REQ-61-01 (ConfigCat SDK & Server/Client Evaluation Wrapper), REQ-61-02 (Tenant-Level Feature Gate & Route Guard), REQ-61-03 (Dynamic Remote Content / Banner Layer), REQ-61-04 (Admin/Debug Visibility & Verification)
-  - **Plans**: 3 plans
-    - [ ] 61-01: ConfigCat SDK Installation & Evaluation Wrapper
-    - [ ] 61-02: Tenant-Level Feature Cascade, <FeatureGate /> & Route Guards
-    - [ ] 61-03: Dynamic Remote Content Layer, Admin Visibility & Verification
+  - **Plans**: 3 plans (all completed)
+    - [x] 61-01: ConfigCat SDK Installation & Evaluation Wrapper
+    - [x] 61-02: Tenant-Level Feature Cascade, <FeatureGate /> & Route Guards
+    - [x] 61-03: Dynamic Remote Content Layer, Admin Visibility & Verification
 
 ### Milestone 19: Super Admin Platform Engine: Feature Management, Integrations Hub & System Governance (Completed)
 

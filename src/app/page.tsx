@@ -11,8 +11,32 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "~/components/ui/button";
-import { BRAND_CONFIG, CMS_CONTENT, type FeatureIconIdentifier } from "~/config";
+import {
+	BRAND_CONFIG,
+	CMS_CONTENT,
+	getRemoteBannerConfig,
+	type FeatureIconIdentifier,
+} from "~/config";
 import { HydrateClient } from "~/trpc/server";
+
+const BANNER_VARIANT_STYLES = {
+	primary: {
+		banner: "bg-primary/10 border-primary/20 text-foreground border-b",
+		badge: "bg-primary text-primary-foreground",
+	},
+	warning: {
+		banner: "bg-amber-500/10 border-amber-500/20 text-foreground border-b",
+		badge: "bg-amber-500 text-white",
+	},
+	success: {
+		banner: "bg-emerald-500/10 border-emerald-500/20 text-foreground border-b",
+		badge: "bg-emerald-600 text-white",
+	},
+	info: {
+		banner: "bg-sky-500/10 border-sky-500/20 text-foreground border-b",
+		badge: "bg-sky-600 text-white",
+	},
+} as const;
 
 const ICON_MAP: Record<FeatureIconIdentifier, typeof Layers> = {
 	Layers,
@@ -35,27 +59,32 @@ const COLOR_VARIANT_MAP: Record<
 };
 
 export default async function Home() {
-	const { hero, showcase, announcement } = CMS_CONTENT;
+	const { hero, showcase } = CMS_CONTENT;
+	const banner = await getRemoteBannerConfig();
+	const bannerStyle =
+		BANNER_VARIANT_STYLES[banner.variant] ?? BANNER_VARIANT_STYLES.primary;
 
 	return (
 		<HydrateClient>
 			<div className="bg-background text-foreground flex min-h-dvh flex-col">
-				{/* Optional Announcement Banner */}
-				{announcement.isEnabled && (
+				{/* Dynamic Remote Announcement Banner */}
+				{banner.isEnabled && (
 					<aside
 						aria-label="Announcement"
-						className="bg-primary/10 border-primary/20 text-foreground border-b px-4 py-2 text-center text-xs"
+						className={`${bannerStyle.banner} px-4 py-2 text-center text-xs`}
 					>
-						<span className="bg-primary text-primary-foreground mr-2 rounded-full px-2 py-0.5 font-semibold">
-							{announcement.badge}
+						<span
+							className={`${bannerStyle.badge} mr-2 rounded-full px-2 py-0.5 font-semibold`}
+						>
+							{banner.badge}
 						</span>
-						<span>{announcement.message}</span>
-						{announcement.link && (
+						<span>{banner.message}</span>
+						{banner.link && (
 							<Link
 								className="text-primary hover:underline ml-2 font-medium"
-								href={announcement.link.href}
+								href={banner.link.href}
 							>
-								{announcement.link.label} &rarr;
+								{banner.link.label} &rarr;
 							</Link>
 						)}
 					</aside>

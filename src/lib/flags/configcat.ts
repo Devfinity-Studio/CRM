@@ -76,7 +76,7 @@ export function createConfigCatUser(
 		context.organizationId,
 		context.userEmail,
 		undefined,
-		custom,
+		custom as Record<string, any>,
 	);
 }
 
@@ -156,7 +156,11 @@ export async function evaluateSetting<T>(
 
 	try {
 		const user = createConfigCatUser(context);
-		return (await client.getValueAsync(settingKey, defaultValue, user)) as T;
+		return (await client.getValueAsync(
+			settingKey,
+			defaultValue as any,
+			user,
+		)) as T;
 	} catch (error) {
 		console.warn(
 			`[ConfigCat] Error evaluating setting "${settingKey}". Using default:`,
