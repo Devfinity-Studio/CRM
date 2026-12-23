@@ -1,6 +1,10 @@
-import { and, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { createTRPCRouter, protectedProcedure, resolveTenantContext } from "~/server/api/trpc";
+import {
+	createTRPCRouter,
+	protectedProcedure,
+	resolveTenantContext,
+} from "~/server/api/trpc";
 import {
 	activityNotes,
 	assignmentHistory,
@@ -22,30 +26,54 @@ import {
 import { dispatchWebhook } from "~/server/webhooks/dispatch";
 export const crmRouter = createTRPCRouter({
 	// Contacts / POC Procedures
-	getContacts: protectedProcedure.query(async ({ ctx }) => {
-		const tenant = await resolveTenantContext(ctx);
+	getContacts: protectedProcedure
+		.input(
+			z
+				.object({
+					cursor: z.string().optional(),
+					limit: z.number().int().min(1).max(100).optional(),
+				})
+				.optional(),
+		)
+		.query(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			const limit = input?.limit ?? 100;
 
-		const rows = await ctx.db
-			.select()
-			.from(contacts)
-			.where(eq(contacts.organizationId, tenant.organizationId))
-			.orderBy(desc(contacts.createdAt));
+			const conditions = [eq(contacts.organizationId, tenant.organizationId)];
+			if (input?.cursor) {
+				conditions.push(lt(contacts.id, input.cursor));
+			}
 
-		return rows.map((c) => {
-			const panDec = c.pan ? decryptPII(c.pan) : null;
-			const aadhaarDec = c.aadhaar ? decryptPII(c.aadhaar) : null;
-			const passportDec = c.passport ? decryptPII(c.passport) : null;
-			return {
-				...c,
-				pan: panDec,
-				aadhaar: aadhaarDec,
-				passport: passportDec,
-				panMasked: maskPan(panDec),
-				aadhaarMasked: maskAadhaar(aadhaarDec),
-				passportMasked: maskPassport(passportDec),
-			};
-		});
-	}),
+			const baseQuery = ctx.db
+				.select()
+				.from(contacts)
+				.where(and(...conditions))
+				.orderBy(desc(contacts.createdAt), desc(contacts.id));
+
+			const rows =
+				typeof (
+					baseQuery as {
+						limit?: (n: number) => Promise<(typeof contacts.$inferSelect)[]>;
+					}
+				).limit === "function"
+					? await baseQuery.limit(limit)
+					: await baseQuery;
+
+			return rows.map((c) => {
+				const panDec = c.pan ? decryptPII(c.pan) : null;
+				const aadhaarDec = c.aadhaar ? decryptPII(c.aadhaar) : null;
+				const passportDec = c.passport ? decryptPII(c.passport) : null;
+				return {
+					...c,
+					pan: panDec,
+					aadhaar: aadhaarDec,
+					passport: passportDec,
+					panMasked: maskPan(panDec),
+					aadhaarMasked: maskAadhaar(aadhaarDec),
+					passportMasked: maskPassport(passportDec),
+				};
+			});
+		}),
 
 	getPOCsByCompanyId: protectedProcedure
 		.input(z.object({ companyId: z.string() }))
@@ -125,7 +153,9 @@ export const crmRouter = createTRPCRouter({
 					...input,
 					pan: input.pan ? encryptPII(input.pan) : input.pan,
 					aadhaar: input.aadhaar ? encryptPII(input.aadhaar) : input.aadhaar,
-					passport: input.passport ? encryptPII(input.passport) : input.passport,
+					passport: input.passport
+						? encryptPII(input.passport)
+						: input.passport,
 					organizationId: tenant.organizationId,
 					uid,
 				})
@@ -137,24 +167,48 @@ export const crmRouter = createTRPCRouter({
 			return contact;
 		}),
 
-	getCompanies: protectedProcedure.query(async ({ ctx }) => {
-		const tenant = await resolveTenantContext(ctx);
+	getCompanies: protectedProcedure
+		.input(
+			z
+				.object({
+					cursor: z.string().optional(),
+					limit: z.number().int().min(1).max(100).optional(),
+				})
+				.optional(),
+		)
+		.query(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			const limit = input?.limit ?? 100;
 
-		const rows = await ctx.db
-			.select()
-			.from(companies)
-			.where(eq(companies.organizationId, tenant.organizationId))
-			.orderBy(desc(companies.createdAt));
+			const conditions = [eq(companies.organizationId, tenant.organizationId)];
+			if (input?.cursor) {
+				conditions.push(lt(companies.id, input.cursor));
+			}
 
-		return rows.map((comp) => {
-			const decPan = comp.businessPan ? decryptPII(comp.businessPan) : null;
-			return {
-				...comp,
-				businessPan: decPan,
-				businessPanMasked: maskPan(decPan),
-			};
-		});
-	}),
+			const baseQuery = ctx.db
+				.select()
+				.from(companies)
+				.where(and(...conditions))
+				.orderBy(desc(companies.createdAt), desc(companies.id));
+
+			const rows =
+				typeof (
+					baseQuery as {
+						limit?: (n: number) => Promise<(typeof companies.$inferSelect)[]>;
+					}
+				).limit === "function"
+					? await baseQuery.limit(limit)
+					: await baseQuery;
+
+			return rows.map((comp) => {
+				const decPan = comp.businessPan ? decryptPII(comp.businessPan) : null;
+				return {
+					...comp,
+					businessPan: decPan,
+					businessPanMasked: maskPan(decPan),
+				};
+			});
+		}),
 
 	getCompanyByName: protectedProcedure
 		.input(z.object({ name: z.string() }))
@@ -176,7 +230,9 @@ export const crmRouter = createTRPCRouter({
 				.limit(1);
 
 			if (!company) return null;
-			const decPan = company.businessPan ? decryptPII(company.businessPan) : null;
+			const decPan = company.businessPan
+				? decryptPII(company.businessPan)
+				: null;
 			return {
 				...company,
 				businessPan: decPan,
@@ -201,7 +257,9 @@ export const crmRouter = createTRPCRouter({
 				.limit(1);
 
 			if (!company) return null;
-			const decPan = company.businessPan ? decryptPII(company.businessPan) : null;
+			const decPan = company.businessPan
+				? decryptPII(company.businessPan)
+				: null;
 			return {
 				...company,
 				businessPan: decPan,
@@ -331,23 +389,36 @@ export const crmRouter = createTRPCRouter({
 			z.object({
 				companyId: z.string().optional(),
 				contactId: z.string().optional(),
+				cursor: z.string().optional(),
+				limit: z.number().int().min(1).max(100).optional(),
 			}),
 		)
 		.query(async ({ ctx, input }) => {
 			const tenant = await resolveTenantContext(ctx);
 			const orgId = tenant.organizationId;
+			const limit = input.limit ?? 50;
 
 			// 1. Fetch Notes
 			const noteConditions = [eq(activityNotes.organizationId, orgId)];
-			if (input.companyId) noteConditions.push(eq(activityNotes.companyId, input.companyId));
-			if (input.contactId) noteConditions.push(eq(activityNotes.contactId, input.contactId));
-			const notes = await ctx.db.select().from(activityNotes).where(and(...noteConditions));
+			if (input.companyId)
+				noteConditions.push(eq(activityNotes.companyId, input.companyId));
+			if (input.contactId)
+				noteConditions.push(eq(activityNotes.contactId, input.contactId));
+			const notes = await ctx.db
+				.select()
+				.from(activityNotes)
+				.where(and(...noteConditions));
 
 			// 2. Fetch Deals
 			const dealConditions = [eq(deals.organizationId, orgId)];
-			if (input.companyId) dealConditions.push(eq(deals.companyId, input.companyId));
-			if (input.contactId) dealConditions.push(eq(deals.contactId, input.contactId));
-			const companyDeals = await ctx.db.select().from(deals).where(and(...dealConditions));
+			if (input.companyId)
+				dealConditions.push(eq(deals.companyId, input.companyId));
+			if (input.contactId)
+				dealConditions.push(eq(deals.contactId, input.contactId));
+			const companyDeals = await ctx.db
+				.select()
+				.from(deals)
+				.where(and(...dealConditions));
 
 			// 3. Fetch Quotes
 			let companyQuotes: any[] = [];
@@ -355,7 +426,12 @@ export const crmRouter = createTRPCRouter({
 				companyQuotes = await ctx.db
 					.select()
 					.from(quotes)
-					.where(and(eq(quotes.organizationId, orgId), eq(quotes.companyId, input.companyId)));
+					.where(
+						and(
+							eq(quotes.organizationId, orgId),
+							eq(quotes.companyId, input.companyId),
+						),
+					);
 			}
 
 			// 4. Fetch Invoices
@@ -364,13 +440,21 @@ export const crmRouter = createTRPCRouter({
 				companyInvoices = await ctx.db
 					.select()
 					.from(invoices)
-					.where(and(eq(invoices.organizationId, orgId), eq(invoices.companyId, input.companyId)));
+					.where(
+						and(
+							eq(invoices.organizationId, orgId),
+							eq(invoices.companyId, input.companyId),
+						),
+					);
 			}
 
 			// Calculate Real-Time LTV & Metrics
 			const totalPaidRevenue = companyInvoices
 				.filter((inv) => inv.status === "PAID" || inv.amountPaid > 0)
-				.reduce((acc, inv) => acc + (inv.amountPaid || inv.totalAmount || 0), 0);
+				.reduce(
+					(acc, inv) => acc + (inv.amountPaid || inv.totalAmount || 0),
+					0,
+				);
 
 			const wonDealsValue = companyDeals
 				.filter((d) => d.status === "WON")
@@ -419,10 +503,23 @@ export const crmRouter = createTRPCRouter({
 					amount: inv.totalAmount,
 					createdAt: inv.createdAt,
 				})),
-			].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+			].sort(
+				(a, b) =>
+					new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+			);
+
+			const startIdx = input.cursor
+				? Math.max(0, events.findIndex((e) => e.id === input.cursor) + 1)
+				: 0;
+			const pagedEvents = events.slice(startIdx, startIdx + limit);
+			const nextCursor =
+				startIdx + limit < events.length
+					? (pagedEvents[pagedEvents.length - 1]?.id ?? null)
+					: null;
 
 			return {
-				events,
+				events: pagedEvents,
+				nextCursor,
 				ltv: {
 					totalPaidRevenue,
 					wonDealsValue,

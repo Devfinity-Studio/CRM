@@ -1,12 +1,19 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
 	automationLogs,
 	automationRules,
-	communications,
 	crmTasks,
 	notifications,
+	organizationMembers,
 } from "~/server/db/schema";
+import { enqueueOutboxJob } from "~/server/outbox/outbox";
 import { dispatchWebhook } from "~/server/webhooks/dispatch";
+
+export interface ExecutionContext {
+	correlationId: string;
+	depth: number;
+	visitedRuleIds: Set<string>;
+}
 
 export type DomainEventType =
 	| "deal.stage_changed"
@@ -92,13 +99,35 @@ const EVENT_TO_TRIGGER_MAP: Record<DomainEventType, string> = {
  * 3. Executes actions (Tasks, Notifications, Emails, Webhooks, Inventory adjustments).
  * 4. Logs audit trail in automationLogs.
  */
-export async function emitDomainEvent(db: any, event: DomainEvent) {
+export async function emitDomainEvent(
+	db: any,
+	event: DomainEvent,
+	execCtx?: ExecutionContext,
+) {
 	const timestamp = event.timestamp ?? new Date();
+	const context: ExecutionContext = execCtx ?? {
+		correlationId: crypto.randomUUID(),
+		depth: 0,
+		visitedRuleIds: new Set<string>(),
+	};
 
-	// 1. Dispatch outbound tenant webhook via Svix
+	// Hard-stop recursion guard at depth > 3
+	if (context.depth > 3) {
+		console.warn(
+			`[EventBus] Recursion depth ${context.depth} exceeded max (3) for correlationId=${context.correlationId}`,
+		);
+		return {
+			rulesEvaluated: 0,
+			actionsExecuted: 0,
+			stoppedReason: "MAX_DEPTH_EXCEEDED" as const,
+		};
+	}
+
+	// 1. Dispatch outbound tenant webhook via Durable Outbox
 	try {
 		await dispatchWebhook(event.organizationId, event.type, {
 			targetEntityId: event.targetEntityId,
+			correlationId: context.correlationId,
 			...event.payload,
 			emittedAt: timestamp,
 		});
@@ -124,12 +153,37 @@ export async function emitDomainEvent(db: any, event: DomainEvent) {
 	let actionsExecuted = 0;
 
 	for (const rule of activeRules) {
+		const cycleKey = `${context.correlationId}:${rule.id}:${event.targetEntityId}`;
+		if (
+			context.visitedRuleIds.has(rule.id) ||
+			context.visitedRuleIds.has(cycleKey)
+		) {
+			await db.insert(automationLogs).values({
+				organizationId: event.organizationId,
+				ruleId: rule.id,
+				targetEntityId: event.targetEntityId,
+				status: "SKIPPED_CYCLE",
+				details: {
+					event: event.type,
+					correlationId: context.correlationId,
+					depth: context.depth,
+					reason: "Cycle detected in visitedRuleIds",
+					timestamp,
+				},
+				executedAt: timestamp,
+			});
+			continue;
+		}
+
 		const isMatch = evaluateConditions(
 			event.payload,
 			rule.conditions as RuleConditionsConfig,
 		);
 
 		if (!isMatch) continue;
+
+		context.visitedRuleIds.add(rule.id);
+		context.visitedRuleIds.add(cycleKey);
 
 		try {
 			const actionType = rule.actionType;
@@ -148,32 +202,51 @@ export async function emitDomainEvent(db: any, event: DomainEvent) {
 				});
 				actionsExecuted++;
 			} else if (actionType === "CREATE_NOTIFICATION") {
-				await db.insert(notifications).values({
-					organizationId: event.organizationId,
-					userId: payload.userId || event.payload?.assignedUserId || "system",
-					title: payload.title || `Automation: ${rule.name}`,
-					message:
-						payload.message || `Event ${event.type} processed successfully.`,
-					type: "AUTOMATION",
-					link: payload.link || `/deals/${event.targetEntityId}`,
-				});
-				actionsExecuted++;
+				let recipientUserId: string | null =
+					payload.userId || event.payload?.assignedUserId || null;
+
+				if (!recipientUserId && db?.query?.organizationMembers?.findFirst) {
+					const ownerOrAdmin = await db.query.organizationMembers.findFirst({
+						where: and(
+							eq(organizationMembers.organizationId, event.organizationId),
+							inArray(organizationMembers.role, ["OWNER", "ADMIN"]),
+						),
+					});
+					recipientUserId = ownerOrAdmin?.userId ?? null;
+				}
+
+				if (recipientUserId) {
+					await db.insert(notifications).values({
+						organizationId: event.organizationId,
+						userId: recipientUserId,
+						title: payload.title || `Automation: ${rule.name}`,
+						message:
+							payload.message || `Event ${event.type} processed successfully.`,
+						type: "AUTOMATION",
+						link: payload.link || `/deals/${event.targetEntityId}`,
+					});
+					actionsExecuted++;
+				}
 			} else if (actionType === "SEND_EMAIL") {
-				await db.insert(communications).values({
+				await enqueueOutboxJob(db, {
 					organizationId: event.organizationId,
-					companyId: event.payload?.companyId ?? null,
-					targetEntityId: event.targetEntityId,
-					type: "EMAIL",
-					subject: payload.subject || `Notification regarding ${event.type}`,
-					body:
-						payload.body ||
-						`Automated notification triggered by rule ${rule.name}`,
+					jobType: "EMAIL",
+					payload: {
+						to: payload.to || event.payload?.contactEmail || null,
+						subject: payload.subject || `Notification regarding ${event.type}`,
+						body:
+							payload.body ||
+							`Automated notification triggered by rule ${rule.name}`,
+						companyId: event.payload?.companyId ?? null,
+						targetEntityId: event.targetEntityId,
+					},
 				});
 				actionsExecuted++;
 			} else if (actionType === "DISPATCH_WEBHOOK") {
 				await dispatchWebhook(event.organizationId, `custom.${rule.name}`, {
 					event: event.type,
 					targetId: event.targetEntityId,
+					correlationId: context.correlationId,
 					...event.payload,
 				});
 				actionsExecuted++;
@@ -188,6 +261,8 @@ export async function emitDomainEvent(db: any, event: DomainEvent) {
 				details: {
 					event: event.type,
 					action: rule.actionType,
+					correlationId: context.correlationId,
+					depth: context.depth,
 					timestamp,
 				},
 				executedAt: timestamp,

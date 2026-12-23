@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { syncDealInventoryHolds } from "~/server/api/services/deal-inventory";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import {
 	companies,
@@ -13,7 +14,6 @@ import {
 	products,
 	users,
 } from "~/server/db/schema";
-import { syncDealInventoryHolds } from "~/server/api/services/deal-inventory";
 import { emitDomainEvent } from "~/server/events/event-bus";
 
 async function verifyOrgMembership(ctx: any, organizationId: string) {
@@ -90,10 +90,27 @@ export const dealsRouter = createTRPCRouter({
 
 	// Get deals for a pipeline with enriched company, contact, and user rep details
 	getDeals: protectedProcedure
-		.input(z.object({ organizationId: z.string(), pipelineId: z.string() }))
+		.input(
+			z.object({
+				organizationId: z.string(),
+				pipelineId: z.string(),
+				status: z.enum(["OPEN", "WON", "LOST"]).optional(),
+				cursor: z.string().optional(),
+				limit: z.number().int().min(1).max(100).optional(),
+			}),
+		)
 		.query(async ({ ctx, input }) => {
 			await verifyOrgMembership(ctx, input.organizationId);
-			const allDeals = await ctx.db
+			const conditions = [
+				eq(deals.organizationId, input.organizationId),
+				eq(deals.pipelineId, input.pipelineId),
+			];
+			if (input.status) {
+				conditions.push(eq(deals.status, input.status));
+			}
+			const limit = input.limit ?? 100;
+
+			const baseQuery = ctx.db
 				.select({
 					deal: deals,
 					contact: {
@@ -117,13 +134,14 @@ export const dealsRouter = createTRPCRouter({
 				.leftJoin(contacts, eq(deals.contactId, contacts.id))
 				.leftJoin(companies, eq(deals.companyId, companies.id))
 				.leftJoin(users, eq(deals.assignedUserId, users.id))
-				.where(
-					and(
-						eq(deals.organizationId, input.organizationId),
-						eq(deals.pipelineId, input.pipelineId),
-					),
-				)
+				.where(and(...conditions))
 				.orderBy(asc(deals.orderIndex));
+
+			const allDeals =
+				typeof (baseQuery as { limit?: (n: number) => Promise<any[]> })
+					.limit === "function"
+					? await baseQuery.limit(limit)
+					: await baseQuery;
 
 			return allDeals.map(({ deal, contact, company, assignedUser }) => ({
 				...deal,

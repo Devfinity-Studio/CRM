@@ -12,9 +12,13 @@ import {
 	sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import { calculateMRRAndARR } from "~/server/api/services/subscription-engine";
 import { getTenantEntitlements } from "~/server/api/services/entitlements";
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import { calculateMRRAndARR } from "~/server/api/services/subscription-engine";
+import {
+	createTRPCRouter,
+	protectedProcedure,
+	tenantProcedure,
+} from "~/server/api/trpc";
 import {
 	clientSubscriptions,
 	companies,
@@ -123,7 +127,7 @@ export const dashboardRouter = createTRPCRouter({
 		};
 	}),
 
-	getMetrics: protectedProcedure
+	getMetrics: tenantProcedure
 		.input(
 			z
 				.object({
@@ -133,25 +137,7 @@ export const dashboardRouter = createTRPCRouter({
 		)
 		.query(async ({ ctx, input }) => {
 			const period = input?.period ?? "month";
-
-			const member = await ctx.db.query.organizationMembers.findFirst({
-				where: eq(organizationMembers.userId, ctx.session.user.id),
-			});
-			const organizationId =
-				ctx.session.user.organizationId || member?.organizationId;
-
-			if (!organizationId) {
-				return {
-					totalRevenue: 0,
-					revenueTrend: 0,
-					activeDealsCount: 0,
-					pipelineValue: 0,
-					overdueInvoicesCount: 0,
-					overdueAmount: 0,
-					totalContacts: 0,
-					period,
-				};
-			}
+			const organizationId = ctx.tenant.id;
 
 			const now = new Date();
 			let startDate: Date | null = null;

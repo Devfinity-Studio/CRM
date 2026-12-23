@@ -1,77 +1,102 @@
-import { and, eq, sql } from "drizzle-orm";
-import { z } from "zod";
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import {
-	adCampaigns,
-	contacts,
-	deals,
-	invoices,
-	organizationMembers,
-	payments,
-} from "~/server/db/schema";
+import { subMonths } from "date-fns";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { createTRPCRouter, tenantProcedure } from "~/server/api/trpc";
+import { adCampaigns, deals, invoices, payments } from "~/server/db/schema";
 
 export const reportingRouter = createTRPCRouter({
-	getDashboardMetrics: protectedProcedure.query(async ({ ctx }) => {
-		const member = await ctx.db.query.organizationMembers.findFirst({
-			where: eq(organizationMembers.userId, ctx.session.user.id),
-		});
-		if (!member?.organizationId) throw new Error("Unauthorized");
-		const orgId = member.organizationId;
+	getDashboardMetrics: tenantProcedure.query(async ({ ctx }) => {
+		const orgId = ctx.tenant.id;
 
-		// 1. Financial Metrics
-		const allInvoices = await ctx.db
-			.select()
-			.from(invoices)
-			.where(eq(invoices.organizationId, orgId));
-		let totalRevenue = 0; // Total from PAID invoices
-		const outstandingBalance = 0; // Total from SENT/OVERDUE invoices
-
-		// Wait, we need to check invoices table to see if it has totalAmount.
-		// Actually, we can just fetch all invoices and sum them in JS for this scale.
-		// Wait, schema might have totalAmount inside invoices. Let's assume we do this in JS to be safe against schema changes right now.
-
-		const allPayments = await ctx.db
-			.select()
+		// 1. Financial Metrics via SQL aggregations
+		const [paymentAgg] = await ctx.db
+			.select({
+				totalRevenue: sql<number>`cast(coalesce(sum(${payments.amount}), 0) as integer)`,
+			})
 			.from(payments)
 			.where(eq(payments.organizationId, orgId));
-		totalRevenue = allPayments.reduce(
-			(acc, curr) => acc + (curr.amount || 0),
-			0,
-		);
 
-		// 2. Sales Pipeline
-		const allDeals = await ctx.db
-			.select()
+		const [outstandingAgg] = await ctx.db
+			.select({
+				outstandingBalance: sql<number>`cast(coalesce(sum(${invoices.balanceDue}), 0) as integer)`,
+			})
+			.from(invoices)
+			.where(
+				and(
+					eq(invoices.organizationId, orgId),
+					inArray(invoices.status, ["SENT", "OVERDUE", "PARTIALLY_PAID"]),
+				),
+			);
+
+		const totalRevenue = Number(paymentAgg?.totalRevenue ?? 0);
+		const outstandingBalance = Number(outstandingAgg?.outstandingBalance ?? 0);
+
+		// 2. Sales Pipeline via SQL aggregations
+		const [dealAgg] = await ctx.db
+			.select({
+				totalDeals: sql<number>`cast(count(${deals.id}) as integer)`,
+				closedWon: sql<number>`cast(coalesce(sum(case when ${deals.status} = 'WON' then 1 else 0 end), 0) as integer)`,
+			})
 			.from(deals)
 			.where(eq(deals.organizationId, orgId));
-		const closedWon = allDeals.filter((d) => d.status === "WON").length;
-		const winRate =
-			allDeals.length > 0 ? (closedWon / allDeals.length) * 100 : 0;
 
-		// 3. Marketing ROI
-		const campaigns = await ctx.db
-			.select()
+		const totalDeals = Number(dealAgg?.totalDeals ?? 0);
+		const closedWon = Number(dealAgg?.closedWon ?? 0);
+		const winRate = totalDeals > 0 ? (closedWon / totalDeals) * 100 : 0;
+
+		// 3. Marketing ROI via SQL aggregations
+		const [adAgg] = await ctx.db
+			.select({
+				totalAdSpend: sql<number>`cast(coalesce(sum(${adCampaigns.spend}), 0) as integer)`,
+				totalLeads: sql<number>`cast(coalesce(sum(${adCampaigns.conversions}), 0) as integer)`,
+			})
 			.from(adCampaigns)
 			.where(eq(adCampaigns.organizationId, orgId));
-		const totalAdSpend = campaigns.reduce(
-			(acc, curr) => acc + (curr.spend || 0),
-			0,
-		);
-		const totalLeads = campaigns.reduce(
-			(acc, curr) => acc + (curr.conversions || 0),
-			0,
-		);
+
+		const totalAdSpend = Number(adAgg?.totalAdSpend ?? 0);
+		const totalLeads = Number(adAgg?.totalLeads ?? 0);
 		const cpl = totalLeads > 0 ? totalAdSpend / totalLeads : 0;
 
-		// 4. Mock Chart Data (Revenue over time)
-		const chartData = [
-			{ month: "Jan", revenue: 4000, expected: 5000 },
-			{ month: "Feb", revenue: 3000, expected: 5200 },
-			{ month: "Mar", revenue: 5000, expected: 5500 },
-			{ month: "Apr", revenue: 4500, expected: 6000 },
-			{ month: "May", revenue: 6000, expected: 6500 },
-			{ month: "Jun", revenue: totalRevenue / 100, expected: 7000 },
-		];
+		// 4. Real Monthly Revenue & Expected Pipeline Chart Data (last 6 months via SQL GROUP BY)
+		const sixMonthsAgo = subMonths(new Date(), 6);
+		const monthlyRevenueRows = await ctx.db
+			.select({
+				month: sql<string>`to_char(date_trunc('month', ${payments.paymentDate}), 'Mon')`,
+				monthKey: sql<string>`to_char(date_trunc('month', ${payments.paymentDate}), 'YYYY-MM')`,
+				revenue: sql<number>`cast(coalesce(sum(${payments.amount}), 0) as integer)`,
+			})
+			.from(payments)
+			.where(
+				and(
+					eq(payments.organizationId, orgId),
+					gte(payments.paymentDate, sixMonthsAgo),
+				),
+			)
+			.groupBy(sql`date_trunc('month', ${payments.paymentDate})`)
+			.orderBy(sql`date_trunc('month', ${payments.paymentDate})`);
+
+		const monthlyExpectedRows = await ctx.db
+			.select({
+				monthKey: sql<string>`to_char(date_trunc('month', ${invoices.dueDate}), 'YYYY-MM')`,
+				expected: sql<number>`cast(coalesce(sum(${invoices.totalAmount}), 0) as integer)`,
+			})
+			.from(invoices)
+			.where(
+				and(
+					eq(invoices.organizationId, orgId),
+					gte(invoices.dueDate, sixMonthsAgo),
+				),
+			)
+			.groupBy(sql`date_trunc('month', ${invoices.dueDate})`);
+
+		const expectedByMonth = new Map(
+			monthlyExpectedRows.map((r) => [r.monthKey, Number(r.expected ?? 0)]),
+		);
+
+		const chartData = monthlyRevenueRows.map((r) => ({
+			month: r.month,
+			revenue: Math.round(Number(r.revenue ?? 0) / 100),
+			expected: Math.round((expectedByMonth.get(r.monthKey) ?? 0) / 100),
+		}));
 
 		return {
 			financials: {
@@ -79,7 +104,7 @@ export const reportingRouter = createTRPCRouter({
 				outstandingBalance,
 			},
 			sales: {
-				totalDeals: allDeals.length,
+				totalDeals,
 				winRate,
 			},
 			marketing: {

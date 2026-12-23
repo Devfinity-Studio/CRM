@@ -10,6 +10,12 @@
   - **Requirements**: REQ-64-01 (Baseline Typecheck), REQ-64-02 (Env & Timing-Safe Secrets), REQ-64-03 (Atomic Dodo Webhook Idempotency), REQ-64-04 (Tenant Suspension & API Key Scopes/Expiry), REQ-64-05 (Edge Maintenance Mode & Rate Limiting)
   - **Plans**: 1 plan (completed)
     - [x] 64-01: Security Hardening, Runtime Guardrails & Baseline Typecheck
+- [x] **Phase 65: Loops, Scale, Reliability & Durable Transactional Outbox**
+  - **Goal**: Add event-bus recursion/cycle guards and notification FK resolution, batch/lock cron and subscription renewal workers with 45s time budget, migrate reporting/dashboard to SQL aggregations with composite indexes and cursor pagination, and implement a durable transactional outbox for Svix webhooks and Resend emails.
+  - **Depends on**: Phase 64
+  - **Requirements**: REQ-65-01 (Event Bus Guards & FK Fix), REQ-65-02 (Batched Locked Cron & Renewals), REQ-65-03 (SQL Aggregations, Indexes & Cursor Pagination), REQ-65-04 (Durable Outbox & Resend Mailer)
+  - **Plans**: 1 plan (completed)
+    - [x] 65-01: Loops, Scale, Reliability & Durable Transactional Outbox
 
 ### Milestone 22: Self-Serve Tenant Onboarding, Acquisition Attribution & Dynamic Plan Quotas (Completed)
 

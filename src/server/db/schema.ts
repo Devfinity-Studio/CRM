@@ -415,7 +415,9 @@ export const contacts = createTable("contact", (d) => ({
 		.$defaultFn(() => new Date())
 		.notNull(),
 	updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
-}));
+	}),
+	(t) => [index("contact_org_created_idx").on(t.organizationId, t.createdAt)],
+);
 
 export const tags = createTable("tag", (d) => ({
 	id: d
@@ -561,7 +563,16 @@ export const deals = createTable("deal", (d) => ({
 		.$defaultFn(() => new Date())
 		.notNull(),
 	updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
-}));
+	}),
+	(t) => [
+		index("deal_org_status_created_idx").on(
+			t.organizationId,
+			t.status,
+			t.createdAt,
+		),
+		index("deal_org_stage_idx").on(t.organizationId, t.stageId),
+	],
+);
 
 export const invoiceStatusEnum = pgEnum("devcrm_invoice_status", [
 	"DRAFT",
@@ -758,7 +769,16 @@ export const quotes = createTable("quote", (d) => ({
 		.timestamp({ withTimezone: true })
 		.$defaultFn(() => new Date())
 		.notNull(),
-}));
+	}),
+	(t) => [
+		index("quote_org_status_created_idx").on(
+			t.organizationId,
+			t.status,
+			t.createdAt,
+		),
+		index("quote_org_due_idx").on(t.organizationId, t.dueDate),
+	],
+);
 
 export const invoices = createTable("invoice", (d) => ({
 	id: d
@@ -813,7 +833,16 @@ export const invoices = createTable("invoice", (d) => ({
 		.timestamp({ withTimezone: true })
 		.$defaultFn(() => new Date())
 		.notNull(),
-}));
+	}),
+	(t) => [
+		index("invoice_org_status_created_idx").on(
+			t.organizationId,
+			t.status,
+			t.createdAt,
+		),
+		index("invoice_org_due_idx").on(t.organizationId, t.dueDate),
+	],
+);
 
 export const quoteRelations = relations(quotes, ({ one }) => ({
 	company: one(companies, {
@@ -1277,4 +1306,47 @@ export const systemAuditLogsRelations = relations(
 			references: [users.id],
 		}),
 	}),
+);
+
+// --- DURABLE TRANSACTIONAL OUTBOX ---
+export const outboxJobs = createTable(
+	"outbox_job",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		jobType: d.varchar({ length: 50 }).$type<"WEBHOOK" | "EMAIL">().notNull(),
+		payload: d.jsonb().$type<Record<string, unknown>>().notNull(),
+		status: d
+			.varchar({ length: 50 })
+			.$type<"PENDING" | "PROCESSING" | "COMPLETED" | "DEAD_LETTER">()
+			.default("PENDING")
+			.notNull(),
+		attempts: d.integer().default(0).notNull(),
+		maxAttempts: d.integer().default(5).notNull(),
+		nextRetryAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		lastError: d.text(),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.$onUpdate(() => new Date())
+			.notNull(),
+	}),
+	(t) => [
+		index("outbox_status_retry_idx").on(t.status, t.nextRetryAt),
+		index("outbox_org_status_idx").on(t.organizationId, t.status),
+	],
 );

@@ -1,5 +1,5 @@
 import { addDays, addMonths, addWeeks, addYears } from "date-fns";
-import { and, eq, lte } from "drizzle-orm";
+import { and, asc, eq, gt, lte } from "drizzle-orm";
 import { clientSubscriptions, invoices, products } from "~/server/db/schema";
 
 export interface MRRCalculation {
@@ -61,77 +61,108 @@ export function computeNextRenewalDate(
 }
 
 /**
- * Iterates through due client subscriptions and automatically generates recurring invoices.
+ * Cursor-paginates due client subscriptions in batches of 100 and wraps each
+ * renewal's invoice creation + nextRenewalDate update inside a Drizzle transaction.
  */
 export async function processSubscriptionRenewals(
 	db: any,
 	organizationId: string,
+	batchSize = 100,
 ) {
 	const now = new Date();
+	const generatedInvoices: any[] = [];
+	let totalProcessed = 0;
+	let cursor: string | null = null;
 
-	const dueSubscriptions = await db.query.clientSubscriptions.findMany({
-		where: and(
+	while (true) {
+		const conditions = [
 			eq(clientSubscriptions.organizationId, organizationId),
 			eq(clientSubscriptions.status, "ACTIVE"),
 			lte(clientSubscriptions.nextRenewalDate, now),
-		),
-		with: {
-			company: true,
-			product: true,
-		},
-	});
+		];
+		if (cursor) {
+			conditions.push(gt(clientSubscriptions.id, cursor));
+		}
 
-	const generatedInvoices = [];
+		const dueSubscriptions = await db.query.clientSubscriptions.findMany({
+			where: and(...conditions),
+			orderBy: [asc(clientSubscriptions.id)],
+			limit: batchSize,
+			with: {
+				company: true,
+				product: true,
+			},
+		});
 
-	for (const sub of dueSubscriptions) {
-		const invoiceNumber = `INV-REC-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 100)}`;
-		const dueDate = addDays(now, 7);
+		if (!dueSubscriptions || dueSubscriptions.length === 0) {
+			break;
+		}
 
-		const lineItem = {
-			id: sub.productId,
-			productId: sub.productId,
-			name: sub.product?.name || "Subscription Service",
-			quantity: 1,
-			unitPrice: sub.price,
-			amount: sub.price,
-		};
+		for (const sub of dueSubscriptions) {
+			const runRenewal = async (tx: any) => {
+				const invoiceNumber = `INV-REC-${Date.now().toString().slice(-6)}-${Math.floor(Math.random() * 100)}`;
+				const dueDate = addDays(now, 7);
 
-		// 1. Create recurring invoice
-		const [inv] = await db
-			.insert(invoices)
-			.values({
-				organizationId,
-				companyId: sub.companyId,
-				invoiceNumber,
-				status: "SENT",
-				subtotal: sub.price,
-				taxAmount: 0,
-				totalAmount: sub.price,
-				balanceDue: sub.price,
-				dueDate,
-				lineItems: [lineItem],
-				notes: `Automated recurring renewal for ${sub.product?.name || "service"} (${sub.billingCycle})`,
-			})
-			.returning();
+				const lineItem = {
+					id: sub.productId,
+					productId: sub.productId,
+					name: sub.product?.name || "Subscription Service",
+					quantity: 1,
+					unitPrice: sub.price,
+					amount: sub.price,
+				};
 
-		// 2. Advance subscription renewal date
-		const nextDate = computeNextRenewalDate(now, sub.billingCycle);
+				// 1. Create recurring invoice
+				const [inv] = await tx
+					.insert(invoices)
+					.values({
+						organizationId,
+						companyId: sub.companyId,
+						invoiceNumber,
+						status: "SENT",
+						subtotal: sub.price,
+						taxAmount: 0,
+						totalAmount: sub.price,
+						balanceDue: sub.price,
+						dueDate,
+						lineItems: [lineItem],
+						notes: `Automated recurring renewal for ${sub.product?.name || "service"} (${sub.billingCycle})`,
+					})
+					.returning();
 
-		await db
-			.update(clientSubscriptions)
-			.set({
-				lastRenewalDate: now,
-				nextRenewalDate: nextDate,
-				failedAttempts: 0,
-				dunningStatus: "NONE",
-			})
-			.where(eq(clientSubscriptions.id, sub.id));
+				// 2. Advance subscription renewal date
+				const nextDate = computeNextRenewalDate(now, sub.billingCycle);
 
-		generatedInvoices.push(inv);
+				await tx
+					.update(clientSubscriptions)
+					.set({
+						lastRenewalDate: now,
+						nextRenewalDate: nextDate,
+						failedAttempts: 0,
+						dunningStatus: "NONE",
+					})
+					.where(eq(clientSubscriptions.id, sub.id));
+
+				return inv;
+			};
+
+			const inv =
+				typeof db.transaction === "function"
+					? await db.transaction(runRenewal)
+					: await runRenewal(db);
+
+			generatedInvoices.push(inv);
+			totalProcessed++;
+		}
+
+		cursor = dueSubscriptions[dueSubscriptions.length - 1]?.id ?? null;
+		if (dueSubscriptions.length < batchSize || !cursor) {
+			break;
+		}
 	}
 
 	return {
-		processedCount: dueSubscriptions.length,
+		processedCount: totalProcessed,
 		generatedInvoices,
 	};
 }
@@ -174,4 +205,3 @@ export async function recordSubscriptionPaymentFailure(
 
 	return updated;
 }
-

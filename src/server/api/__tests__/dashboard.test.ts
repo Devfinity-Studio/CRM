@@ -101,6 +101,14 @@ describe("Dashboard Router", () => {
 		(db.query.organizationMembers.findFirst as any).mockResolvedValue({
 			organizationId: "org-1",
 			userId: "user-123",
+			role: "OWNER",
+		});
+		// biome-ignore lint/suspicious/noExplicitAny: test mock
+		(db.query.organizations.findFirst as any).mockResolvedValue({
+			id: "org-1",
+			name: "Acme Corp",
+			slug: "acme",
+			isActive: true,
 		});
 
 		// Mock sequential db.select queries for:

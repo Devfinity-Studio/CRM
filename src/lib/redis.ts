@@ -6,6 +6,7 @@ const MAINTENANCE_KEY = "devcrm:global:maintenance_mode";
 // Dev/test-only in-memory fallback state (never used in production)
 let devMaintenanceMode = false;
 const devRateLimitStore = new Map<string, number[]>();
+const devLocks = new Set<string>();
 
 let redisClient: Redis | null = null;
 const rateLimiters = new Map<string, Ratelimit>();
@@ -155,7 +156,47 @@ export async function checkRateLimit(
 
 export function resetDevRateLimitStore(): void {
 	devRateLimitStore.clear();
+	devLocks.clear();
 	devMaintenanceMode = false;
+}
+
+/**
+ * Acquires a distributed lock with TTL using Upstash Redis SET NX EX
+ * (with in-memory dev/test fallback).
+ */
+export async function acquireDistributedLock(
+	key: string,
+	ttlSeconds = 60,
+): Promise<boolean> {
+	const lockKey = `devcrm:lock:${key}`;
+	const redis = getRedisClient();
+
+	if (redis) {
+		const result = await redis.set(lockKey, "1", { nx: true, ex: ttlSeconds });
+		return result === "OK";
+	}
+
+	if (process.env.NODE_ENV !== "production") {
+		if (devLocks.has(lockKey)) return false;
+		devLocks.add(lockKey);
+		return true;
+	}
+
+	return false;
+}
+
+export async function releaseDistributedLock(key: string): Promise<void> {
+	const lockKey = `devcrm:lock:${key}`;
+	const redis = getRedisClient();
+
+	if (redis) {
+		await redis.del(lockKey);
+		return;
+	}
+
+	if (process.env.NODE_ENV !== "production") {
+		devLocks.delete(lockKey);
+	}
 }
 
 export function getClientIp(headers: Headers): string {
