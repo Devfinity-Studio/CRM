@@ -52,6 +52,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { ALLOWED_UNONBOARDED_ROUTES } from "~/config/routes";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
@@ -75,6 +76,7 @@ export function DashboardLayout({
 
 	const { data: layoutData, isLoading } =
 		api.dashboard.getLayoutData.useQuery();
+	const { data: clientFlagsData } = api.config.getClientFlags.useQuery();
 	const isSuperAdmin =
 		layoutData?.user?.systemRole === "SUPER_ADMIN" ||
 		userRole === "SUPER_ADMIN";
@@ -82,10 +84,9 @@ export function DashboardLayout({
 		layoutData?.tenantRole === "OWNER" || layoutData?.tenantRole === "ADMIN";
 	const isOnboardingIncomplete =
 		!isLoading && layoutData && !layoutData.onboardingComplete && !isSuperAdmin;
-	const isAllowedUnonboardedRoute =
-		pathname === "/dashboard" ||
-		pathname === "/settings/profile" ||
-		pathname.startsWith("/settings/profile");
+	const isAllowedUnonboardedRoute = ALLOWED_UNONBOARDED_ROUTES.some((route) =>
+		pathname.startsWith(route),
+	);
 
 	const shouldBlockWholePage =
 		isOnboardingIncomplete && !isAllowedUnonboardedRoute;
@@ -109,15 +110,29 @@ export function DashboardLayout({
 		{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
 		{ label: "Deals", href: "/deals", icon: Building2 },
 		{ label: "Contacts", href: "/clients", icon: Users },
-		...(features && features.hasInvoicing === false && features.hasQuotes === false
+		...(features &&
+		features.hasInvoicing === false &&
+		features.hasQuotes === false
 			? []
-			: [{ label: "Invoices & Quotes", href: "/billing/invoices", icon: CreditCard }]),
+			: [
+					{
+						label: "Invoices & Quotes",
+						href: "/billing/invoices",
+						icon: CreditCard,
+					},
+				]),
 		...(features && features.hasInventory === false
 			? []
 			: [{ label: "Inventory", href: "/inventory/products", icon: Package }]),
 		...(features && features.hasSubscriptions === false
 			? []
-			: [{ label: "Subscriptions", href: "/billing/subscriptions", icon: Repeat }]),
+			: [
+					{
+						label: "Subscriptions",
+						href: "/billing/subscriptions",
+						icon: Repeat,
+					},
+				]),
 		...(features && features.hasAutomations === false
 			? []
 			: [{ label: "Automations", href: "/automations", icon: Zap }]),
@@ -132,7 +147,9 @@ export function DashboardLayout({
 		{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
 		{ label: "Deals", href: "/deals", icon: Building2 },
 		{ label: "Contacts", href: "/clients", icon: Users },
-		...(features && features.hasInvoicing === false && features.hasQuotes === false
+		...(features &&
+		features.hasInvoicing === false &&
+		features.hasQuotes === false
 			? []
 			: [{ label: "Invoices", href: "/billing/invoices", icon: CreditCard }]),
 	];
@@ -493,6 +510,21 @@ export function DashboardLayout({
 
 					{/* Main View Canvas (Bottom padded on mobile for bottom bar) */}
 					<main className="bg-background flex-1 overflow-x-hidden p-4 pb-24 sm:p-6 sm:pb-24 md:p-8 md:pb-8">
+						{/* Global Dynamic Announcement Banner */}
+						{clientFlagsData?.announcementBanner && (
+							<div
+								className={cn(
+									"mb-6 flex items-center justify-between gap-4 rounded-2xl border px-4 py-3 text-xs font-medium shadow-xs sm:text-sm",
+									clientFlagsData.announcementBanner.variant === "warning"
+										? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+										: "border-primary/30 bg-primary/10 text-foreground",
+								)}
+								role="status"
+							>
+								<span>{clientFlagsData.announcementBanner.message}</span>
+							</div>
+						)}
+
 						{/* Top Warning Banner for Dashboard & Profile when onboarding is incomplete */}
 						{shouldShowTopWarning && (
 							<div

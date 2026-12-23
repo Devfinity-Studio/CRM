@@ -20,7 +20,8 @@ import {
 	Sparkles,
 	Zap,
 } from "lucide-react";
-import React, { useMemo, useState } from "react";
+import type React from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -157,6 +158,19 @@ export default function FeaturesManagementPage() {
 		refetch: refetchMatrix,
 	} = api.superadmin.getTenantFeatureMatrix.useQuery();
 
+	const { data: rollouts } = api.superadmin.getFeatureRollouts.useQuery();
+
+	const updateRolloutMutation = api.superadmin.updateFeatureRollout.useMutation(
+		{
+			onSuccess: () => {
+				toast.success("Feature rollout & plan targeting updated.");
+				utils.superadmin.getFeatureRollouts.invalidate();
+				utils.config.getClientFlags.invalidate();
+			},
+			onError: (err) => toast.error(err.message),
+		},
+	);
+
 	// Mutations
 	const updateGlobalMutation =
 		api.superadmin.updateGlobalFeatureFlags.useMutation({
@@ -207,7 +221,9 @@ export default function FeaturesManagementPage() {
 	};
 
 	// Filtered tenants for Matrix
-	const tenantsList = (tenantMatrix as any)?.tenants ?? (Array.isArray(tenantMatrix) ? tenantMatrix : []);
+	const tenantsList =
+		(tenantMatrix as any)?.tenants ??
+		(Array.isArray(tenantMatrix) ? tenantMatrix : []);
 	const filteredTenants = useMemo(() => {
 		return tenantsList.filter((tenant: any) => {
 			const matchesQuery =
@@ -231,7 +247,8 @@ export default function FeaturesManagementPage() {
 
 	// Live Impact Stats
 	const impactStats = useMemo(() => {
-		if (!tenantsList.length) return {} as Record<FeatureKey, { activeCount: number }>;
+		if (!tenantsList.length)
+			return {} as Record<FeatureKey, { activeCount: number }>;
 		const stats: Partial<Record<FeatureKey, { activeCount: number }>> = {};
 		for (const feat of FEATURE_CATALOG) {
 			const activeCount = tenantsList.filter(
@@ -248,17 +265,17 @@ export default function FeaturesManagementPage() {
 			<div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 				<div>
 					<div className="flex items-center gap-2">
-						<span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary text-xs">
+						<span className="border-primary/25 bg-primary/10 text-primary rounded-full border px-2.5 py-0.5 text-xs font-semibold">
 							System Governance
 						</span>
-						<span className="text-muted-foreground text-xs font-mono">
+						<span className="text-muted-foreground font-mono text-xs">
 							3-Tier Resolution
 						</span>
 					</div>
-					<h1 className="mt-1 font-bold text-3xl tracking-tight text-foreground">
+					<h1 className="text-foreground mt-1 text-3xl font-bold tracking-tight">
 						Feature Flags &amp; Cascading Toggles
 					</h1>
-					<p className="mt-1 text-muted-foreground text-sm">
+					<p className="text-muted-foreground mt-1 text-sm">
 						Control global platform kill-switches, plan entitlements, and tenant
 						VIP overrides.
 					</p>
@@ -280,7 +297,11 @@ export default function FeaturesManagementPage() {
 			</div>
 
 			{/* Main Tabs */}
-			<Tabs className="space-y-6" onValueChange={setActiveTab} value={activeTab}>
+			<Tabs
+				className="space-y-6"
+				onValueChange={setActiveTab}
+				value={activeTab}
+			>
 				<TabsList className="bg-muted/70 p-1">
 					<TabsTrigger className="gap-2 px-4 py-2" value="global">
 						<SlidersHorizontal className="h-4 w-4" />
@@ -290,7 +311,10 @@ export default function FeaturesManagementPage() {
 						<Building2 className="h-4 w-4" />
 						<span>Tenant VIP Overrides</span>
 						{tenantsList.length > 0 && (
-							<Badge className="ml-1 px-1.5 py-0 text-[10px]" variant="secondary">
+							<Badge
+								className="ml-1 px-1.5 py-0 text-[10px]"
+								variant="secondary"
+							>
 								{tenantsList.length}
 							</Badge>
 						)}
@@ -301,12 +325,12 @@ export default function FeaturesManagementPage() {
 				<TabsContent className="space-y-6" value="global">
 					{/* Explanatory Banner */}
 					<div className="flex items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-700 dark:text-amber-300">
-						<AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+						<AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
 						<div className="text-xs sm:text-sm">
 							<span className="font-semibold">Kill-Switch Precedence: </span>
-							Disabling a feature here globally disables it for all standard tenants.
-							However, explicit tenant VIP overrides (configured in the Overrides tab)
-							will take highest precedence and remain active.
+							Disabling a feature here globally disables it for all standard
+							tenants. However, explicit tenant VIP overrides (configured in the
+							Overrides tab) will take highest precedence and remain active.
 						</div>
 					</div>
 
@@ -314,7 +338,9 @@ export default function FeaturesManagementPage() {
 					<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 						{FEATURE_CATALOG.map((feat) => {
 							const Icon = feat.icon;
-							const isEnabled = globalFlags ? globalFlags[feat.key] !== false : true;
+							const isEnabled = globalFlags
+								? globalFlags[feat.key] !== false
+								: true;
 							const activeTenants = impactStats[feat.key]?.activeCount ?? 0;
 							const totalTenants = tenantsList.length;
 
@@ -345,7 +371,9 @@ export default function FeaturesManagementPage() {
 											</div>
 											<Switch
 												checked={isEnabled}
-												disabled={isGlobalLoading || updateGlobalMutation.isPending}
+												disabled={
+													isGlobalLoading || updateGlobalMutation.isPending
+												}
 												onCheckedChange={() =>
 													handleToggleGlobal(feat.key, isEnabled)
 												}
@@ -354,11 +382,11 @@ export default function FeaturesManagementPage() {
 										<CardTitle className="mt-3 text-base font-semibold">
 											{feat.label}
 										</CardTitle>
-										<CardDescription className="text-xs line-clamp-2">
+										<CardDescription className="line-clamp-2 text-xs">
 											{feat.description}
 										</CardDescription>
 									</CardHeader>
-									<CardContent className="pt-0 border-t border-border/40 mt-2">
+									<CardContent className="border-border/40 mt-2 border-t pt-0">
 										<div className="mt-3 flex items-center justify-between text-xs">
 											<span className="text-muted-foreground">Status:</span>
 											{isEnabled ? (
@@ -366,17 +394,89 @@ export default function FeaturesManagementPage() {
 													<Check className="h-3.5 w-3.5" /> Globally Enabled
 												</span>
 											) : (
-												<span className="flex items-center gap-1 font-semibold text-destructive">
-													<ShieldAlert className="h-3.5 w-3.5" /> Killed Globally
+												<span className="text-destructive flex items-center gap-1 font-semibold">
+													<ShieldAlert className="h-3.5 w-3.5" /> Killed
+													Globally
 												</span>
 											)}
 										</div>
 										<div className="mt-1.5 flex items-center justify-between text-xs">
-											<span className="text-muted-foreground">Active Workspaces:</span>
+											<span className="text-muted-foreground">
+												Active Workspaces:
+											</span>
 											<span className="font-mono font-medium">
 												{activeTenants} / {totalTenants}
 											</span>
 										</div>
+
+										{/* Percentage Rollout & Plan Cohort Targeting */}
+										{(() => {
+											const rCfg = rollouts?.[feat.key] ?? {
+												rolloutPercentage: 100,
+												targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+											};
+											return (
+												<div className="border-border/40 mt-3 space-y-2 border-t pt-3">
+													<div className="flex items-center justify-between text-[11px]">
+														<span className="text-muted-foreground">
+															Rollout %
+														</span>
+														<span className="font-mono font-semibold">
+															{rCfg.rolloutPercentage}%
+														</span>
+													</div>
+													<input
+														aria-label={`${feat.label} rollout percentage`}
+														className="accent-primary w-full"
+														max={100}
+														min={0}
+														onChange={(e) =>
+															updateRolloutMutation.mutate({
+																featureKey: feat.key,
+																rolloutPercentage: Number(e.target.value),
+																targetPlans: rCfg.targetPlans,
+															})
+														}
+														step={5}
+														type="range"
+														value={rCfg.rolloutPercentage}
+													/>
+													<div className="flex items-center gap-1.5 pt-1">
+														{(["FREE", "PRO", "ENTERPRISE"] as const).map(
+															(tier) => {
+																const active = rCfg.targetPlans.includes(tier);
+																return (
+																	<button
+																		className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+																			active
+																				? "border-primary bg-primary/15 text-primary"
+																				: "border-border bg-background text-muted-foreground"
+																		}`}
+																		key={tier}
+																		onClick={() => {
+																			const nextPlans = active
+																				? rCfg.targetPlans.filter(
+																						(p) => p !== tier,
+																					)
+																				: [...rCfg.targetPlans, tier];
+																			updateRolloutMutation.mutate({
+																				featureKey: feat.key,
+																				rolloutPercentage:
+																					rCfg.rolloutPercentage,
+																				targetPlans: nextPlans,
+																			});
+																		}}
+																		type="button"
+																	>
+																		{tier}
+																	</button>
+																);
+															},
+														)}
+													</div>
+												</div>
+											);
+										})()}
 									</CardContent>
 								</Card>
 							);
@@ -387,9 +487,9 @@ export default function FeaturesManagementPage() {
 				{/* TAB 2: TENANT VIP OVERRIDES */}
 				<TabsContent className="space-y-6" value="overrides">
 					{/* Search & Filter Bar */}
-					<div className="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card/60 p-4 sm:flex-row sm:items-center">
-						<div className="relative flex-1 max-w-md">
-							<Search className="text-muted-foreground absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+					<div className="border-border/70 bg-card/60 flex flex-col justify-between gap-4 rounded-2xl border p-4 sm:flex-row sm:items-center">
+						<div className="relative max-w-md flex-1">
+							<Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
 							<Input
 								className="pl-9"
 								onChange={(e) => setSearchQuery(e.target.value)}
@@ -399,8 +499,10 @@ export default function FeaturesManagementPage() {
 						</div>
 						<div className="flex items-center gap-3">
 							<Button
-								className="text-xs gap-1.5"
-								onClick={() => setFilterHasOverridesOnly(!filterHasOverridesOnly)}
+								className="gap-1.5 text-xs"
+								onClick={() =>
+									setFilterHasOverridesOnly(!filterHasOverridesOnly)
+								}
 								size="sm"
 								variant={filterHasOverridesOnly ? "default" : "outline"}
 							>
@@ -427,7 +529,7 @@ export default function FeaturesManagementPage() {
 								{isMatrixLoading ? (
 									<TableRow>
 										<TableCell
-											className="h-32 text-center text-muted-foreground text-sm"
+											className="text-muted-foreground h-32 text-center text-sm"
 											colSpan={6}
 										>
 											Loading tenant feature matrix...
@@ -436,7 +538,7 @@ export default function FeaturesManagementPage() {
 								) : filteredTenants.length === 0 ? (
 									<TableRow>
 										<TableCell
-											className="h-32 text-center text-muted-foreground text-sm"
+											className="text-muted-foreground h-32 text-center text-sm"
 											colSpan={6}
 										>
 											No matching organizations found.
@@ -451,10 +553,10 @@ export default function FeaturesManagementPage() {
 											<TableRow key={t.organizationId}>
 												<TableCell>
 													<div className="flex flex-col">
-														<span className="font-semibold text-foreground text-sm">
+														<span className="text-foreground text-sm font-semibold">
 															{t.organizationName}
 														</span>
-														<span className="font-mono text-muted-foreground text-xs">
+														<span className="text-muted-foreground font-mono text-xs">
 															/{t.organizationSlug}
 														</span>
 													</div>
@@ -475,7 +577,7 @@ export default function FeaturesManagementPage() {
 												</TableCell>
 												{/* Commerce features (Inventory, Subscriptions) */}
 												<TableCell>
-													<div className="flex items-center gap-1.5 flex-wrap">
+													<div className="flex flex-wrap items-center gap-1.5">
 														<Badge
 															className="text-[10px]"
 															variant={
@@ -484,7 +586,8 @@ export default function FeaturesManagementPage() {
 																	: "secondary"
 															}
 														>
-															Inv: {t.effectiveFeatures.hasInventory ? "ON" : "OFF"}
+															Inv:{" "}
+															{t.effectiveFeatures.hasInventory ? "ON" : "OFF"}
 														</Badge>
 														<Badge
 															className="text-[10px]"
@@ -495,13 +598,15 @@ export default function FeaturesManagementPage() {
 															}
 														>
 															Sub:{" "}
-															{t.effectiveFeatures.hasSubscriptions ? "ON" : "OFF"}
+															{t.effectiveFeatures.hasSubscriptions
+																? "ON"
+																: "OFF"}
 														</Badge>
 													</div>
 												</TableCell>
 												{/* Sales features (Quotes, Invoicing, Automations) */}
 												<TableCell>
-													<div className="flex items-center gap-1.5 flex-wrap">
+													<div className="flex flex-wrap items-center gap-1.5">
 														<Badge
 															className="text-[10px]"
 															variant={
@@ -510,7 +615,8 @@ export default function FeaturesManagementPage() {
 																	: "secondary"
 															}
 														>
-															Inv: {t.effectiveFeatures.hasInvoicing ? "ON" : "OFF"}
+															Inv:{" "}
+															{t.effectiveFeatures.hasInvoicing ? "ON" : "OFF"}
 														</Badge>
 														<Badge
 															className="text-[10px]"
@@ -521,13 +627,15 @@ export default function FeaturesManagementPage() {
 															}
 														>
 															Auto:{" "}
-															{t.effectiveFeatures.hasAutomations ? "ON" : "OFF"}
+															{t.effectiveFeatures.hasAutomations
+																? "ON"
+																: "OFF"}
 														</Badge>
 													</div>
 												</TableCell>
 												{/* Developer & Infra (CustomDomains, Webhooks, API, AI) */}
 												<TableCell>
-													<div className="flex items-center gap-1.5 flex-wrap">
+													<div className="flex flex-wrap items-center gap-1.5">
 														<Badge
 															className="text-[10px]"
 															variant={
@@ -536,7 +644,8 @@ export default function FeaturesManagementPage() {
 																	: "secondary"
 															}
 														>
-															AI: {t.effectiveFeatures.hasAiInsights ? "ON" : "OFF"}
+															AI:{" "}
+															{t.effectiveFeatures.hasAiInsights ? "ON" : "OFF"}
 														</Badge>
 														<Badge
 															className="text-[10px]"
@@ -546,14 +655,15 @@ export default function FeaturesManagementPage() {
 																	: "secondary"
 															}
 														>
-															Hooks: {t.effectiveFeatures.hasWebhooks ? "ON" : "OFF"}
+															Hooks:{" "}
+															{t.effectiveFeatures.hasWebhooks ? "ON" : "OFF"}
 														</Badge>
 													</div>
 												</TableCell>
 												{/* Actions */}
 												<TableCell className="text-right">
 													<Button
-														className="text-xs rounded-xl"
+														className="rounded-xl text-xs"
 														onClick={() => {
 															setSelectedTenant(t);
 															setIsOverrideModalOpen(true);
@@ -582,15 +692,15 @@ export default function FeaturesManagementPage() {
 				}}
 				open={isOverrideModalOpen}
 			>
-				<DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+				<DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle className="flex items-center gap-2">
-							<Building2 className="h-5 w-5 text-primary" />
+							<Building2 className="text-primary h-5 w-5" />
 							<span>Configure Feature Overrides</span>
 						</DialogTitle>
 						<DialogDescription>
 							Fine-tune per-feature overrides for{" "}
-							<span className="font-semibold text-foreground">
+							<span className="text-foreground font-semibold">
 								{selectedTenant?.organizationName}
 							</span>{" "}
 							(Plan: {selectedTenant?.planName}). Custom overrides bypass plan
@@ -605,15 +715,14 @@ export default function FeaturesManagementPage() {
 									const Icon = feat.icon;
 									const planDefault =
 										selectedTenant.planFeatures?.[feat.key] ?? false;
-									const overrideVal =
-										selectedTenant.overrides?.[feat.key];
+									const overrideVal = selectedTenant.overrides?.[feat.key];
 									const effectiveVal =
 										selectedTenant.effectiveFeatures?.[feat.key] ?? false;
 									const isExplicitlyOverridden = overrideVal !== undefined;
 
 									return (
 										<div
-											className={`flex items-center justify-between p-3 rounded-xl border transition-colors ${
+											className={`flex items-center justify-between rounded-xl border p-3 transition-colors ${
 												isExplicitlyOverridden
 													? "border-primary/40 bg-primary/5"
 													: "border-border/60 bg-card/50"
@@ -621,12 +730,12 @@ export default function FeaturesManagementPage() {
 											key={feat.key}
 										>
 											<div className="flex items-center gap-3">
-												<div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+												<div className="bg-muted text-muted-foreground flex h-8 w-8 items-center justify-center rounded-lg">
 													<Icon className="h-4 w-4" />
 												</div>
 												<div>
 													<div className="flex items-center gap-2">
-														<span className="font-medium text-sm text-foreground">
+														<span className="text-foreground text-sm font-medium">
 															{feat.label}
 														</span>
 														<Badge className="text-[10px]" variant="outline">
@@ -635,18 +744,21 @@ export default function FeaturesManagementPage() {
 														{isExplicitlyOverridden && (
 															<Badge
 																className="text-[10px]"
-																variant={overrideVal ? "success" : "destructive"}
+																variant={
+																	overrideVal ? "success" : "destructive"
+																}
 															>
-																Override: {overrideVal ? "FORCED ON" : "FORCED OFF"}
+																Override:{" "}
+																{overrideVal ? "FORCED ON" : "FORCED OFF"}
 															</Badge>
 														)}
 													</div>
-													<p className="text-xs text-muted-foreground">
+													<p className="text-muted-foreground text-xs">
 														Effective:{" "}
 														<span
 															className={
 																effectiveVal
-																	? "text-emerald-500 font-semibold"
+																	? "font-semibold text-emerald-500"
 																	: "text-muted-foreground font-semibold"
 															}
 														>
@@ -659,9 +771,9 @@ export default function FeaturesManagementPage() {
 											{/* 3-State Controls: Force ON, Force OFF, Reset to Plan Default */}
 											<div className="flex items-center gap-1.5">
 												<Button
-													className={`h-7 px-2.5 text-xs rounded-lg ${
+													className={`h-7 rounded-lg px-2.5 text-xs ${
 														overrideVal === true
-															? "bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+															? "bg-emerald-600 font-semibold text-white hover:bg-emerald-700"
 															: "text-muted-foreground hover:text-foreground"
 													}`}
 													disabled={setOverrideMutation.isPending}
@@ -690,7 +802,7 @@ export default function FeaturesManagementPage() {
 													Force ON
 												</Button>
 												<Button
-													className={`h-7 px-2.5 text-xs rounded-lg ${
+													className={`h-7 rounded-lg px-2.5 text-xs ${
 														overrideVal === false
 															? "bg-destructive text-destructive-foreground font-semibold"
 															: "text-muted-foreground hover:text-foreground"
@@ -715,13 +827,15 @@ export default function FeaturesManagementPage() {
 														}));
 													}}
 													size="sm"
-													variant={overrideVal === false ? "destructive" : "outline"}
+													variant={
+														overrideVal === false ? "destructive" : "outline"
+													}
 												>
 													Force OFF
 												</Button>
 												{isExplicitlyOverridden && (
 													<Button
-														className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+														className="text-muted-foreground hover:text-foreground h-7 px-2 text-xs"
 														disabled={setOverrideMutation.isPending}
 														onClick={() => {
 															handleSetOverride(
@@ -771,4 +885,3 @@ export default function FeaturesManagementPage() {
 		</div>
 	);
 }
-

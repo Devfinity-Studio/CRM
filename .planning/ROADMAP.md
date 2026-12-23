@@ -16,6 +16,12 @@
   - **Requirements**: REQ-65-01 (Event Bus Guards & FK Fix), REQ-65-02 (Batched Locked Cron & Renewals), REQ-65-03 (SQL Aggregations, Indexes & Cursor Pagination), REQ-65-04 (Durable Outbox & Resend Mailer)
   - **Plans**: 1 plan (completed)
     - [x] 65-01: Loops, Scale, Reliability & Durable Transactional Outbox
+- [x] **Phase 66: Admin-Handled Dynamic Control Plane & Config Registry**
+  - **Goal**: Centralize typed config modules in `src/config/`, add DB-backed `system_config`, `tax_rules`, `email_templates`, and rollout configs, build a 5-layer Redis-cached runtime resolver, and extend `/superadmin/*` with live controls for features, settings, taxes, templates, and outbox jobs.
+  - **Depends on**: Phase 65
+  - **Requirements**: REQ-66-01 (Typed Config Registry), REQ-66-02 (DB Config/Tax/Template Tables), REQ-66-03 (5-Layer Cached Runtime Resolver), REQ-66-04 (SuperAdmin Control Plane UI)
+  - **Plans**: 1 plan (completed)
+    - [x] 66-01: Admin-Handled Dynamic Control Plane & Config Registry
 
 ### Milestone 22: Self-Serve Tenant Onboarding, Acquisition Attribution & Dynamic Plan Quotas (Completed)
 

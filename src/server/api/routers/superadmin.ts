@@ -4,6 +4,8 @@ import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { env } from "~/env";
+import { resolveAllFeatures } from "~/lib/features/registry";
+import { setMaintenanceMode } from "~/lib/redis";
 import { svix } from "~/lib/svix";
 import {
 	DEFAULT_GLOBAL_FEATURE_FLAGS,
@@ -18,29 +20,31 @@ import {
 	checkSvixHealth,
 	getAllIntegrationsHealth,
 } from "~/server/api/services/integrations-health";
-import {
-	createPlatformCheckoutSession,
-} from "~/server/api/services/platform-billing";
+import { createPlatformCheckoutSession } from "~/server/api/services/platform-billing";
 import { createTRPCRouter, superAdminProcedure } from "~/server/api/trpc";
-import { setMaintenanceMode } from "~/lib/redis";
-import { resolveAllFeatures } from "~/lib/features/registry";
+import { invalidateSystemConfigCache } from "~/server/config/runtime-config";
 import {
 	companies,
 	contacts,
 	deals,
+	emailTemplates,
 	globalSettings,
 	invoices,
 	organizationMembers,
 	organizations,
+	outboxJobs,
 	payments,
 	sessions,
 	subscriptionPlans,
 	subscriptions,
 	systemAuditLogs,
+	systemConfig,
+	taxRules,
 	tenantAttributions,
 	tenantOverrides,
 	users,
 } from "~/server/db/schema";
+import { sendTransactionalEmail } from "~/server/notifications/mailer";
 import { logSuperAdminAction } from "~/server/security/audit";
 
 export const superadminRouter = createTRPCRouter({
@@ -364,9 +368,7 @@ export const superadminRouter = createTRPCRouter({
 	}),
 
 	updateGlobalFeatureFlags: superAdminProcedure
-		.input(
-			z.record(z.boolean()),
-		)
+		.input(z.record(z.boolean()))
 		.mutation(async ({ ctx, input }) => {
 			const currentFlags = await getGlobalFeatureFlags(ctx.db);
 			const updated = {
@@ -374,7 +376,7 @@ export const superadminRouter = createTRPCRouter({
 				...input,
 			};
 
-			let settings = await ctx.db.query.globalSettings.findFirst({
+			const settings = await ctx.db.query.globalSettings.findFirst({
 				where: eq(globalSettings.id, "default"),
 			});
 
@@ -600,7 +602,10 @@ export const superadminRouter = createTRPCRouter({
 
 	getSvixApplications: superAdminProcedure.query(async () => {
 		try {
-			if (env.SVIX_TOKEN === "test_sk_fake_token_for_devcrm" || !env.SVIX_TOKEN) {
+			if (
+				env.SVIX_TOKEN === "test_sk_fake_token_for_devcrm" ||
+				!env.SVIX_TOKEN
+			) {
 				return {
 					data: [],
 					isMock: true,
@@ -628,7 +633,10 @@ export const superadminRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			if (env.SVIX_TOKEN === "test_sk_fake_token_for_devcrm" || !env.SVIX_TOKEN) {
+			if (
+				env.SVIX_TOKEN === "test_sk_fake_token_for_devcrm" ||
+				!env.SVIX_TOKEN
+			) {
 				return {
 					success: true,
 					mock: true,
@@ -688,13 +696,16 @@ export const superadminRouter = createTRPCRouter({
 		const totalOrgs = await ctx.db.query.organizations.findMany({
 			columns: { id: true, name: true, logoUrl: true },
 		});
-		const orgsWithCustomLogos = totalOrgs.filter((o) => Boolean(o.logoUrl)).length;
+		const orgsWithCustomLogos = totalOrgs.filter((o) =>
+			Boolean(o.logoUrl),
+		).length;
 
 		return {
 			bucket: env.S3_BUCKET_NAME,
 			region: env.S3_REGION,
 			endpoint: env.S3_ENDPOINT_URL,
-			publicUrl: env.S3_PUBLIC_URL || `${env.S3_ENDPOINT_URL}/${env.S3_BUCKET_NAME}`,
+			publicUrl:
+				env.S3_PUBLIC_URL || `${env.S3_ENDPOINT_URL}/${env.S3_BUCKET_NAME}`,
 			pathStyleAddressing: true,
 			totalTenants: totalOrgs.length,
 			tenantsWithUploadedAssets: orgsWithCustomLogos,
@@ -729,9 +740,7 @@ export const superadminRouter = createTRPCRouter({
 				conditions.push(eq(systemAuditLogs.targetId, input.targetId.trim()));
 			}
 
-			const query = ctx.db
-				.select()
-				.from(systemAuditLogs);
+			const query = ctx.db.select().from(systemAuditLogs);
 
 			if (conditions.length > 0) {
 				return query
@@ -829,7 +838,7 @@ export const superadminRouter = createTRPCRouter({
 				where: eq(tenantOverrides.organizationId, input.orgId),
 			});
 
-			let parsedOverrides = { features: {}, quotas: {} };
+			const parsedOverrides = { features: {}, quotas: {} };
 			if (overridesRecord) {
 				try {
 					if (overridesRecord.featureOverrides) {
@@ -838,9 +847,7 @@ export const superadminRouter = createTRPCRouter({
 						);
 					}
 					if (overridesRecord.quotaOverrides) {
-						parsedOverrides.quotas = JSON.parse(
-							overridesRecord.quotaOverrides,
-						);
+						parsedOverrides.quotas = JSON.parse(overridesRecord.quotaOverrides);
 					}
 				} catch {}
 			}
@@ -1133,9 +1140,7 @@ export const superadminRouter = createTRPCRouter({
 
 			// If suspended, terminate all active sessions immediately
 			if (!input.isActive) {
-				await ctx.db
-					.delete(sessions)
-					.where(eq(sessions.userId, input.userId));
+				await ctx.db.delete(sessions).where(eq(sessions.userId, input.userId));
 			}
 
 			await logSuperAdminAction(ctx.db, {
@@ -1187,9 +1192,7 @@ export const superadminRouter = createTRPCRouter({
 				.where(eq(users.id, input.userId));
 
 			// Invalidate all existing sessions so user is forced to re-authenticate
-			await ctx.db
-				.delete(sessions)
-				.where(eq(sessions.userId, input.userId));
+			await ctx.db.delete(sessions).where(eq(sessions.userId, input.userId));
 
 			await logSuperAdminAction(ctx.db, {
 				actorId: ctx.session.user.id,
@@ -1224,9 +1227,7 @@ export const superadminRouter = createTRPCRouter({
 				});
 			}
 
-			await ctx.db
-				.delete(sessions)
-				.where(eq(sessions.userId, input.userId));
+			await ctx.db.delete(sessions).where(eq(sessions.userId, input.userId));
 
 			await logSuperAdminAction(ctx.db, {
 				actorId: ctx.session.user.id,
@@ -1247,9 +1248,7 @@ export const superadminRouter = createTRPCRouter({
 			z.object({
 				name: z.string().min(1, "Name is required"),
 				email: z.string().email("Invalid email address"),
-				password: z
-					.string()
-					.min(8, "Password must be at least 8 characters"),
+				password: z.string().min(8, "Password must be at least 8 characters"),
 				systemRole: z.enum(["SUPER_ADMIN", "USER"]).default("USER"),
 			}),
 		)
@@ -1311,7 +1310,9 @@ export const superadminRouter = createTRPCRouter({
 
 		const orgPlanMap = new Map<string, string>();
 		for (const org of orgs) {
-			const sub = subs.find((s) => s.organizationId === org.id && s.status === "ACTIVE");
+			const sub = subs.find(
+				(s) => s.organizationId === org.id && s.status === "ACTIVE",
+			);
 			const plan = sub ? plans.find((p) => p.id === sub.planId) : null;
 			orgPlanMap.set(org.id, plan?.code || org.planId || "FREE");
 		}
@@ -1321,7 +1322,10 @@ export const superadminRouter = createTRPCRouter({
 
 		const byFeature: Record<string, { total: number; paid: number }> = {};
 		const byVertical: Record<string, { total: number; paid: number }> = {};
-		const bySolution: Record<string, { feature: string; vertical: string; total: number; paid: number }> = {};
+		const bySolution: Record<
+			string,
+			{ feature: string; vertical: string; total: number; paid: number }
+		> = {};
 
 		for (const attr of attributions) {
 			const planCode = orgPlanMap.get(attr.organizationId) || "FREE";
@@ -1340,12 +1344,19 @@ export const superadminRouter = createTRPCRouter({
 			if (isPaid) byVertical[vert].paid++;
 
 			const solKey = `${feat}:${vert}`;
-			if (!bySolution[solKey]) bySolution[solKey] = { feature: feat, vertical: vert, total: 0, paid: 0 };
+			if (!bySolution[solKey])
+				bySolution[solKey] = {
+					feature: feat,
+					vertical: vert,
+					total: 0,
+					paid: 0,
+				};
 			bySolution[solKey].total++;
 			if (isPaid) bySolution[solKey].paid++;
 		}
 
-		const overallConversionRate = totalSignups > 0 ? (totalPaid / totalSignups) * 100 : 0;
+		const overallConversionRate =
+			totalSignups > 0 ? (totalPaid / totalSignups) * 100 : 0;
 
 		return {
 			totalSignups,
@@ -1353,7 +1364,389 @@ export const superadminRouter = createTRPCRouter({
 			conversionRatePercent: Number(overallConversionRate.toFixed(1)),
 			byFeature,
 			byVertical,
-			topSolutions: Object.values(bySolution).sort((a, b) => b.total - a.total).slice(0, 5),
+			topSolutions: Object.values(bySolution)
+				.sort((a, b) => b.total - a.total)
+				.slice(0, 5),
 		};
 	}),
+
+	// --- PHASE 66: DYNAMIC CONTROL PLANE (ROLLOUTS, SYSTEM CONFIG, TAXES, TEMPLATES, OUTBOX) ---
+	getFeatureRollouts: superAdminProcedure.query(async ({ ctx }) => {
+		const settings = await ctx.db.query.globalSettings.findFirst();
+		return (
+			(settings?.rolloutConfig as Record<
+				string,
+				{ rolloutPercentage: number; targetPlans: string[] }
+			>) ?? {}
+		);
+	}),
+
+	updateFeatureRollout: superAdminProcedure
+		.input(
+			z.object({
+				featureKey: z.string().min(1),
+				rolloutPercentage: z.number().int().min(0).max(100),
+				targetPlans: z.array(z.string()),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			let settings = await ctx.db.query.globalSettings.findFirst();
+			if (!settings) {
+				const [created] = await ctx.db
+					.insert(globalSettings)
+					.values({ id: "default" })
+					.returning();
+				settings = created;
+			}
+
+			const beforeRollout =
+				(settings?.rolloutConfig as Record<string, unknown>) ?? {};
+			const afterRollout = {
+				...beforeRollout,
+				[input.featureKey]: {
+					rolloutPercentage: input.rolloutPercentage,
+					targetPlans: input.targetPlans,
+				},
+			};
+
+			await ctx.db
+				.update(globalSettings)
+				.set({ rolloutConfig: afterRollout as any })
+				.where(eq(globalSettings.id, "default"));
+
+			await invalidateSystemConfigCache();
+
+			await logSuperAdminAction(ctx.db, {
+				actorId: ctx.session.user.id,
+				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+				action: "UPDATE_FEATURE_ROLLOUT",
+				targetType: "FEATURE_FLAG",
+				targetId: input.featureKey,
+				metadata: {
+					beforeState: beforeRollout[input.featureKey] ?? null,
+					afterState: afterRollout[input.featureKey],
+				},
+			});
+
+			return afterRollout;
+		}),
+
+	getSystemConfigs: superAdminProcedure.query(async ({ ctx }) => {
+		return ctx.db.select().from(systemConfig).orderBy(systemConfig.key);
+	}),
+
+	upsertSystemConfig: superAdminProcedure
+		.input(
+			z.object({
+				key: z.string().min(1),
+				value: z.unknown(),
+				valueType: z
+					.enum(["string", "number", "boolean", "json"])
+					.default("string"),
+				category: z.string().default("general"),
+				description: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const existing = await ctx.db.query.systemConfig.findFirst({
+				where: eq(systemConfig.key, input.key),
+			});
+
+			const beforeState = existing ? { value: existing.value } : null;
+
+			if (existing) {
+				await ctx.db
+					.update(systemConfig)
+					.set({
+						value: input.value,
+						valueType: input.valueType,
+						category: input.category,
+						description: input.description ?? existing.description,
+						updatedBy: ctx.session.user.email || ctx.session.user.id,
+					})
+					.where(eq(systemConfig.key, input.key));
+			} else {
+				await ctx.db.insert(systemConfig).values({
+					key: input.key,
+					value: input.value,
+					valueType: input.valueType,
+					category: input.category,
+					description: input.description ?? null,
+					updatedBy: ctx.session.user.email || ctx.session.user.id,
+				});
+			}
+
+			await invalidateSystemConfigCache([input.key]);
+
+			await logSuperAdminAction(ctx.db, {
+				actorId: ctx.session.user.id,
+				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+				action: "UPSERT_SYSTEM_CONFIG",
+				targetType: "SYSTEM_CONFIG",
+				targetId: input.key,
+				metadata: {
+					beforeState,
+					afterState: { value: input.value },
+				},
+			});
+
+			return { success: true, key: input.key };
+		}),
+
+	getTaxRules: superAdminProcedure.query(async ({ ctx }) => {
+		return ctx.db.select().from(taxRules).orderBy(taxRules.countryCode);
+	}),
+
+	upsertTaxRule: superAdminProcedure
+		.input(
+			z.object({
+				id: z.string().optional(),
+				countryCode: z.string().min(2).max(10),
+				stateCode: z.string().optional().nullable(),
+				taxType: z.string().min(1),
+				ratePercent: z.number().min(0).max(100),
+				splitConfig: z
+					.array(z.object({ name: z.string(), sharePercent: z.number() }))
+					.optional()
+					.nullable(),
+				isActive: z.boolean().default(true),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const countryCode = input.countryCode.toUpperCase().trim();
+			const stateCode = input.stateCode
+				? input.stateCode.toUpperCase().trim()
+				: null;
+
+			let beforeState: unknown = null;
+			let savedRule: typeof taxRules.$inferSelect | undefined;
+
+			if (input.id) {
+				const existing = await ctx.db.query.taxRules.findFirst({
+					where: eq(taxRules.id, input.id),
+				});
+				beforeState = existing ?? null;
+				const [updated] = await ctx.db
+					.update(taxRules)
+					.set({
+						countryCode,
+						stateCode,
+						taxType: input.taxType,
+						ratePercent: input.ratePercent,
+						splitConfig: input.splitConfig ?? null,
+						isActive: input.isActive,
+					})
+					.where(eq(taxRules.id, input.id))
+					.returning();
+				savedRule = updated;
+			} else {
+				const [created] = await ctx.db
+					.insert(taxRules)
+					.values({
+						countryCode,
+						stateCode,
+						taxType: input.taxType,
+						ratePercent: input.ratePercent,
+						splitConfig: input.splitConfig ?? null,
+						isActive: input.isActive,
+					})
+					.returning();
+				savedRule = created;
+			}
+
+			await logSuperAdminAction(ctx.db, {
+				actorId: ctx.session.user.id,
+				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+				action: input.id ? "UPDATE_TAX_RULE" : "CREATE_TAX_RULE",
+				targetType: "TAX_RULE",
+				targetId: savedRule?.id ?? "unknown",
+				metadata: { beforeState, afterState: savedRule },
+			});
+
+			return savedRule;
+		}),
+
+	deleteTaxRule: superAdminProcedure
+		.input(z.object({ id: z.string() }))
+		.mutation(async ({ ctx, input }) => {
+			const existing = await ctx.db.query.taxRules.findFirst({
+				where: eq(taxRules.id, input.id),
+			});
+			await ctx.db.delete(taxRules).where(eq(taxRules.id, input.id));
+
+			await logSuperAdminAction(ctx.db, {
+				actorId: ctx.session.user.id,
+				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+				action: "DELETE_TAX_RULE",
+				targetType: "TAX_RULE",
+				targetId: input.id,
+				metadata: { beforeState: existing ?? null, afterState: null },
+			});
+			return { success: true };
+		}),
+
+	seedDefaultTaxRules: superAdminProcedure.mutation(async ({ ctx }) => {
+		const defaults = [
+			{
+				countryCode: "IN",
+				stateCode: null,
+				taxType: "GST",
+				ratePercent: 18,
+				splitConfig: [
+					{ name: "CGST (9%)", sharePercent: 50 },
+					{ name: "SGST (9%)", sharePercent: 50 },
+				],
+			},
+			{
+				countryCode: "DE",
+				stateCode: null,
+				taxType: "VAT",
+				ratePercent: 19,
+				splitConfig: null,
+			},
+			{
+				countryCode: "GB",
+				stateCode: null,
+				taxType: "VAT",
+				ratePercent: 20,
+				splitConfig: null,
+			},
+			{
+				countryCode: "US",
+				stateCode: "CA",
+				taxType: "SALES_TAX",
+				ratePercent: 7.25,
+				splitConfig: null,
+			},
+		];
+
+		const existing = await ctx.db.select().from(taxRules);
+		if (existing.length === 0) {
+			await ctx.db.insert(taxRules).values(defaults);
+		}
+
+		await logSuperAdminAction(ctx.db, {
+			actorId: ctx.session.user.id,
+			actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+			action: "SEED_TAX_RULES",
+			targetType: "TAX_RULE",
+			metadata: { seededCount: existing.length === 0 ? defaults.length : 0 },
+		});
+
+		return { seeded: existing.length === 0 ? defaults.length : 0 };
+	}),
+
+	getEmailTemplates: superAdminProcedure.query(async ({ ctx }) => {
+		return ctx.db.select().from(emailTemplates).orderBy(emailTemplates.key);
+	}),
+
+	upsertEmailTemplate: superAdminProcedure
+		.input(
+			z.object({
+				key: z.string().min(1),
+				name: z.string().min(1),
+				subject: z.string().min(1),
+				bodyHtml: z.string().min(1),
+				variables: z.array(z.string()).default([]),
+				isActive: z.boolean().default(true),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const existing = await ctx.db.query.emailTemplates.findFirst({
+				where: eq(emailTemplates.key, input.key),
+			});
+
+			if (existing) {
+				await ctx.db
+					.update(emailTemplates)
+					.set({
+						name: input.name,
+						subject: input.subject,
+						bodyHtml: input.bodyHtml,
+						variables: input.variables,
+						isActive: input.isActive,
+					})
+					.where(eq(emailTemplates.key, input.key));
+			} else {
+				await ctx.db.insert(emailTemplates).values(input);
+			}
+
+			await logSuperAdminAction(ctx.db, {
+				actorId: ctx.session.user.id,
+				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+				action: "UPSERT_EMAIL_TEMPLATE",
+				targetType: "EMAIL_TEMPLATE",
+				targetId: input.key,
+				metadata: { beforeState: existing ?? null, afterState: input },
+			});
+
+			return { success: true };
+		}),
+
+	sendTestTemplateEmail: superAdminProcedure
+		.input(
+			z.object({
+				to: z.string().email(),
+				subject: z.string().min(1),
+				bodyHtml: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const orgId = ctx.session.user.organizationId;
+			if (!orgId) {
+				return { sent: false, skippedReason: "No active organization context" };
+			}
+			return sendTransactionalEmail(ctx.db, {
+				organizationId: orgId,
+				to: input.to,
+				subject: input.subject,
+				body: input.bodyHtml,
+			});
+		}),
+
+	getOutboxJobs: superAdminProcedure.query(async ({ ctx }) => {
+		return ctx.db
+			.select()
+			.from(outboxJobs)
+			.orderBy(desc(outboxJobs.createdAt))
+			.limit(100);
+	}),
+
+	replayOutboxJob: superAdminProcedure
+		.input(z.object({ id: z.string() }))
+		.mutation(async ({ ctx, input }) => {
+			const existing = await ctx.db.query.outboxJobs.findFirst({
+				where: eq(outboxJobs.id, input.id),
+			});
+			if (!existing) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Outbox job not found",
+				});
+			}
+
+			await ctx.db
+				.update(outboxJobs)
+				.set({
+					status: "PENDING",
+					attempts: 0,
+					nextRetryAt: new Date(),
+					lastError: null,
+				})
+				.where(eq(outboxJobs.id, input.id));
+
+			await logSuperAdminAction(ctx.db, {
+				actorId: ctx.session.user.id,
+				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+				action: "REPLAY_OUTBOX_JOB",
+				targetType: "OUTBOX_JOB",
+				targetId: input.id,
+				metadata: {
+					beforeState: { status: existing.status, attempts: existing.attempts },
+					afterState: { status: "PENDING", attempts: 0 },
+				},
+			});
+
+			return { success: true };
+		}),
 });

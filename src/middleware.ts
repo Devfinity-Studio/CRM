@@ -1,32 +1,11 @@
 import { NextResponse } from "next/server";
+import {
+	AUTH_ROUTES,
+	MAINTENANCE_BYPASS_ROUTES,
+	PROTECTED_ROUTES,
+} from "~/config/routes";
 import { checkRateLimit, getClientIp, getMaintenanceMode } from "~/lib/redis";
 import { auth } from "~/server/auth";
-
-const protectedRoutes = [
-	"/dashboard",
-	"/admin",
-	"/superadmin",
-	"/deals",
-	"/clients",
-	"/pipeline",
-	"/billing",
-	"/products",
-	"/inventory",
-	"/automations",
-	"/marketing",
-	"/tasks",
-	"/settings",
-	"/onboarding",
-];
-
-const authRoutes = ["/login", "/register"];
-const maintenanceBypassRoutes = [
-	"/superadmin",
-	"/admin",
-	"/api/auth",
-	"/maintenance",
-	"/login",
-];
 
 export default auth(async (req) => {
 	const isLoggedIn = !!req.auth;
@@ -71,7 +50,7 @@ export default auth(async (req) => {
 	// 2. Edge-compatible Maintenance Mode enforcement
 	const inMaintenance = await getMaintenanceMode();
 	if (inMaintenance && !isSuperAdmin) {
-		const isBypassed = maintenanceBypassRoutes.some((route) =>
+		const isBypassed = MAINTENANCE_BYPASS_ROUTES.some((route) =>
 			nextUrl.pathname.startsWith(route),
 		);
 		if (!isBypassed) {
@@ -83,11 +62,11 @@ export default auth(async (req) => {
 		nextUrl.pathname.startsWith("/superadmin") ||
 		nextUrl.pathname.startsWith("/admin");
 
-	const isProtectedRoute = protectedRoutes.some((route) =>
+	const isProtectedRoute = PROTECTED_ROUTES.some((route) =>
 		nextUrl.pathname.startsWith(route),
 	);
 
-	const isAuthRoute = authRoutes.some((route) =>
+	const isAuthRoute = AUTH_ROUTES.some((route) =>
 		nextUrl.pathname.startsWith(route),
 	);
 

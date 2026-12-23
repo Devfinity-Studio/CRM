@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
 	boolean,
+	doublePrecision,
 	index,
 	integer,
 	jsonb,
@@ -1263,7 +1264,81 @@ export const globalSettings = createTable("global_settings", (d) => ({
 	maintenanceMode: d.boolean().default(false).notNull(),
 	enableBetaFeatures: d.boolean().default(false).notNull(),
 	featureFlags: d.text(), // JSON serialized Record<FeatureKey, boolean>
+	rolloutConfig: d
+		.jsonb()
+		.$type<Record<string, { rolloutPercentage: number; targetPlans: string[] }>>(),
 	updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+}));
+
+// --- SYSTEM DYNAMIC CONFIG ---
+export const systemConfig = createTable("system_config", (d) => ({
+	id: d
+		.varchar({ length: 255 })
+		.notNull()
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	key: d.varchar({ length: 120 }).notNull().unique(),
+	value: d.jsonb().$type<unknown>().notNull(),
+	valueType: d
+		.varchar({ length: 30 })
+		.$type<"string" | "number" | "boolean" | "json">()
+		.default("string")
+		.notNull(),
+	category: d.varchar({ length: 60 }).default("general").notNull(),
+	description: d.text(),
+	updatedAt: d
+		.timestamp({ withTimezone: true })
+		.$defaultFn(() => new Date())
+		.$onUpdate(() => new Date())
+		.notNull(),
+	updatedBy: d.varchar({ length: 255 }),
+}));
+
+// --- DYNAMIC REGIONAL TAX RULES ---
+export const taxRules = createTable(
+	"tax_rule",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		countryCode: d.varchar({ length: 10 }).notNull(),
+		stateCode: d.varchar({ length: 20 }),
+		taxType: d.varchar({ length: 40 }).notNull(), // GST | VAT | SALES_TAX | CUSTOM
+		ratePercent: doublePrecision("rate_percent").notNull(),
+		splitConfig: d.jsonb().$type<Array<{ name: string; sharePercent: number }>>(),
+		isActive: d.boolean().default(true).notNull(),
+		effectiveFrom: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+	}),
+	(t) => [index("tax_rule_country_state_idx").on(t.countryCode, t.stateCode)],
+);
+
+// --- DYNAMIC EMAIL TEMPLATES ---
+export const emailTemplates = createTable("email_template", (d) => ({
+	id: d
+		.varchar({ length: 255 })
+		.notNull()
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	key: d.varchar({ length: 120 }).notNull().unique(),
+	name: d.varchar({ length: 255 }).notNull(),
+	subject: d.varchar({ length: 500 }).notNull(),
+	bodyHtml: d.text().notNull(),
+	variables: d.jsonb().$type<string[]>().default([]).notNull(),
+	isActive: d.boolean().default(true).notNull(),
+	updatedAt: d
+		.timestamp({ withTimezone: true })
+		.$defaultFn(() => new Date())
+		.$onUpdate(() => new Date())
+		.notNull(),
 }));
 
 // --- SYSTEM AUDIT LOG ---

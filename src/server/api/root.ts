@@ -4,6 +4,7 @@ import { authRouter } from "~/server/api/routers/auth";
 import { automationsRouter } from "~/server/api/routers/automations";
 import { billingRouter } from "~/server/api/routers/billing";
 import { clientSubscriptionsRouter } from "~/server/api/routers/client-subscriptions";
+import { configRouter } from "~/server/api/routers/config";
 import { crmRouter } from "~/server/api/routers/crm";
 import { dashboardRouter } from "~/server/api/routers/dashboard";
 import { dealsRouter } from "~/server/api/routers/deals";
@@ -39,6 +40,7 @@ export const appRouter = createTRPCRouter({
 	apiKeys: apiKeysRouter,
 	webhooks: webhooksRouter,
 	reporting: reportingRouter,
+	config: configRouter,
 });
 
 export type AppRouter = typeof appRouter;
