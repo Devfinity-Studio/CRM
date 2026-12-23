@@ -83,7 +83,11 @@ export function RecordPaymentDialog({
 			invoiceId,
 			amount: amountInCents,
 			paymentDate: new Date(paymentDate),
-			paymentMethod,
+			paymentMethod: paymentMethod as
+				| "BANK_TRANSFER"
+				| "CREDIT_CARD"
+				| "CASH"
+				| "CHECK",
 			referenceNumber: referenceNumber || undefined,
 			notes: notes || undefined,
 		});

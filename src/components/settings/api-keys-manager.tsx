@@ -27,9 +27,25 @@ import {
 } from "~/components/ui/table";
 import { api } from "~/trpc/react";
 
+const AVAILABLE_SCOPES = [
+	{ id: "leads:write", label: "Leads (Write)" },
+	{ id: "contacts:read", label: "Contacts (Read)" },
+	{ id: "contacts:write", label: "Contacts (Write)" },
+	{ id: "invoices:read", label: "Invoices (Read)" },
+	{ id: "invoices:write", label: "Invoices (Write)" },
+	{ id: "deals:read", label: "Deals (Read)" },
+] as const;
+
+type ApiKeyScope = (typeof AVAILABLE_SCOPES)[number]["id"];
+
 export function ApiKeysManager() {
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [keyName, setKeyName] = useState("");
+	const [selectedScopes, setSelectedScopes] = useState<ApiKeyScope[]>([
+		"leads:write",
+		"contacts:read",
+		"invoices:read",
+	]);
 	const [newKey, setNewKey] = useState<{ rawKey: string; name: string } | null>(
 		null,
 	);
@@ -58,10 +74,16 @@ export function ApiKeysManager() {
 		},
 	});
 
+	const toggleScope = (scope: ApiKeyScope) => {
+		setSelectedScopes((prev) =>
+			prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope],
+		);
+	};
+
 	const handleCreate = (e: React.FormEvent) => {
 		e.preventDefault();
-		if (!keyName.trim()) return;
-		createKeyMutation.mutate({ name: keyName });
+		if (!keyName.trim() || selectedScopes.length === 0) return;
+		createKeyMutation.mutate({ name: keyName, scopes: selectedScopes });
 	};
 
 	const copyToClipboard = async (text: string) => {
@@ -82,7 +104,7 @@ export function ApiKeysManager() {
 		<div className="space-y-6">
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<div>
-					<h3 className="font-bold text-foreground text-xl tracking-tight">
+					<h3 className="text-foreground text-xl font-bold tracking-tight">
 						API Keys
 					</h3>
 					<p className="text-muted-foreground text-sm">
@@ -118,6 +140,28 @@ export function ApiKeysManager() {
 											value={keyName}
 										/>
 									</div>
+									<div className="grid gap-2">
+										<Label>Permissions / Scopes</Label>
+										<div className="grid grid-cols-2 gap-2">
+											{AVAILABLE_SCOPES.map((scope) => {
+												const active = selectedScopes.includes(scope.id);
+												return (
+													<button
+														className={`rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+															active
+																? "border-primary bg-primary/10 text-primary font-medium"
+																: "border-border bg-background text-muted-foreground hover:bg-accent"
+														}`}
+														key={scope.id}
+														onClick={() => toggleScope(scope.id)}
+														type="button"
+													>
+														{scope.label}
+													</button>
+												);
+											})}
+										</div>
+									</div>
 								</div>
 								<DialogFooter>
 									<Button
@@ -128,7 +172,11 @@ export function ApiKeysManager() {
 										Cancel
 									</Button>
 									<Button
-										disabled={!keyName.trim() || createKeyMutation.isPending}
+										disabled={
+											!keyName.trim() ||
+											selectedScopes.length === 0 ||
+											createKeyMutation.isPending
+										}
 										type="submit"
 									>
 										{createKeyMutation.isPending ? "Generating..." : "Generate"}
@@ -139,7 +187,7 @@ export function ApiKeysManager() {
 							<div>
 								<DialogHeader>
 									<DialogTitle>API Key Generated</DialogTitle>
-									<DialogDescription className="font-semibold text-destructive">
+									<DialogDescription className="text-destructive font-semibold">
 										Please copy this key now. You won&apos;t be able to see it
 										again!
 									</DialogDescription>
@@ -172,11 +220,12 @@ export function ApiKeysManager() {
 				</Dialog>
 			</div>
 
-			<div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+			<div className="border-border bg-card overflow-hidden rounded-2xl border shadow-sm">
 				<Table>
 					<TableHeader>
 						<TableRow>
 							<TableHead>Name</TableHead>
+							<TableHead>Scopes</TableHead>
 							<TableHead>Created</TableHead>
 							<TableHead className="text-right">Actions</TableHead>
 						</TableRow>
@@ -185,8 +234,8 @@ export function ApiKeysManager() {
 						{isLoading ? (
 							<TableRow>
 								<TableCell
-									className="h-24 text-center text-muted-foreground"
-									colSpan={3}
+									className="text-muted-foreground h-24 text-center"
+									colSpan={4}
 								>
 									Loading API keys...
 								</TableCell>
@@ -194,8 +243,8 @@ export function ApiKeysManager() {
 						) : apiKeys?.length === 0 ? (
 							<TableRow>
 								<TableCell
-									className="h-24 text-center text-muted-foreground"
-									colSpan={3}
+									className="text-muted-foreground h-24 text-center"
+									colSpan={4}
 								>
 									No API keys generated yet.
 								</TableCell>
@@ -203,8 +252,13 @@ export function ApiKeysManager() {
 						) : (
 							apiKeys?.map((apiKey) => (
 								<TableRow key={apiKey.id}>
-									<TableCell className="font-medium text-foreground">
+									<TableCell className="text-foreground font-medium">
 										{apiKey.name}
+									</TableCell>
+									<TableCell className="text-muted-foreground text-xs">
+										{Array.isArray(apiKey.scopes) && apiKey.scopes.length > 0
+											? apiKey.scopes.join(", ")
+											: "default"}
 									</TableCell>
 									<TableCell className="text-muted-foreground text-xs sm:text-sm">
 										{format(new Date(apiKey.createdAt), "MMM d, yyyy")}

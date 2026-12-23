@@ -344,7 +344,7 @@ export const dealsRouter = createTRPCRouter({
 				.returning();
 
 			await syncDealInventoryHolds(ctx.db, ctx.session.user.organizationId);
-			if (input.status === "WON") {
+			if (updated && input.status === "WON") {
 				await emitDomainEvent(ctx.db, {
 					type: "deal.won",
 					organizationId: ctx.session.user.organizationId,

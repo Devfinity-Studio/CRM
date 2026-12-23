@@ -332,13 +332,14 @@ export default function SettingsBillingPage() {
 
 				<div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
 					{availablePlans?.map((plan) => {
+						const planAny = plan as Record<string, any>;
 						const isCurrent =
-							currentPlan?.id === plan.id || org?.planId === plan.id;
+							currentPlan?.id === plan.id || (org as Record<string, any>)?.planId === plan.id;
 						const price =
 							billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
 						const formattedPrice = new Intl.NumberFormat("en-US", {
 							style: "currency",
-							currency: plan.currency || "USD",
+							currency: planAny.currency || "USD",
 							maximumFractionDigits: 0,
 						}).format(price / 100);
 
@@ -348,7 +349,7 @@ export default function SettingsBillingPage() {
 						return (
 							<Card
 								className={`flex flex-col justify-between rounded-3xl border transition-all ${
-									plan.isPopular
+									planAny.isPopular
 										? "border-primary/50 shadow-md ring-1 ring-primary/30"
 										: "border-border/70 hover:border-border"
 								}`}
@@ -359,7 +360,7 @@ export default function SettingsBillingPage() {
 										<CardTitle className="font-bold text-foreground text-xl">
 											{plan.name}
 										</CardTitle>
-										{plan.isPopular && (
+										{planAny.isPopular && (
 											<Badge className="rounded-lg bg-primary font-semibold text-primary-foreground text-xs">
 												Most Popular
 											</Badge>
@@ -397,21 +398,21 @@ export default function SettingsBillingPage() {
 											<Check className="h-4 w-4 shrink-0 text-primary" />
 											<span>
 												Up to{" "}
-												<strong>{plan.maxInvoices.toLocaleString()}</strong>{" "}
+												<strong>{(planAny.maxInvoices ?? 100).toLocaleString()}</strong>{" "}
 												invoices
 											</span>
 										</li>
 										<li className="flex items-center gap-2">
 											<Check className="h-4 w-4 shrink-0 text-primary" />
 											<span>
-												<strong>{plan.maxTeamSeats}</strong> team seats included
+												<strong>{planAny.maxTeamSeats ?? plan.maxUsers}</strong> team seats included
 											</span>
 										</li>
 										<li className="flex items-center gap-2">
 											<Check className="h-4 w-4 shrink-0 text-primary" />
 											<span>
 												<strong>
-													{plan.maxAutomationsMonthly.toLocaleString()}
+													{(planAny.maxAutomationsMonthly ?? 500).toLocaleString()}
 												</strong>{" "}
 												monthly automations
 											</span>
@@ -432,7 +433,7 @@ export default function SettingsBillingPage() {
 										variant={
 											isCurrent
 												? "outline"
-												: plan.isPopular
+												: planAny.isPopular
 													? "default"
 													: "secondary"
 										}

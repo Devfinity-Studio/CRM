@@ -882,79 +882,6 @@ export const billingRouter = createTRPCRouter({
 			});
 		}),
 
-	recordPayment: protectedProcedure
-		.input(
-			z.object({
-				invoiceId: z.string(),
-				amount: z.number().positive(),
-				paymentDate: z.date(),
-				paymentMethod: z.enum([
-					"BANK_TRANSFER",
-					"CREDIT_CARD",
-					"CASH",
-					"CHECK",
-				]),
-				referenceNumber: z.string().optional(),
-				notes: z.string().optional(),
-			}),
-		)
-		.mutation(async ({ ctx, input }) => {
-			const tenant = await resolveTenantContext(ctx);
-
-			const invoice = await ctx.db.query.invoices.findFirst({
-				where: and(
-					eq(invoices.id, input.invoiceId),
-					eq(invoices.organizationId, tenant.organizationId),
-				),
-			});
-
-			if (!invoice) throw new Error("Invoice not found");
-			if (invoice.status === "DRAFT")
-				throw new Error("Cannot record payment for a draft invoice");
-
-			// 1. Record payment
-			const [payment] = await ctx.db
-				.insert(payments)
-				.values({
-					organizationId: tenant.organizationId,
-					invoiceId: input.invoiceId,
-					amount: input.amount,
-					paymentDate: input.paymentDate,
-					paymentMethod: input.paymentMethod,
-					referenceNumber: input.referenceNumber,
-					notes: input.notes,
-				})
-				.returning();
-
-			// 2. Update invoice balance and status
-			const newBalance = Math.max(0, (invoice.balanceDue || 0) - input.amount);
-			const newStatus = newBalance === 0 ? "PAID" : invoice.status;
-
-			await ctx.db
-				.update(invoices)
-				.set({
-					balanceDue: newBalance,
-					status: newStatus,
-				})
-				.where(eq(invoices.id, invoice.id));
-
-			// 3. Send email receipt (simulated for now, webhook/email trigger)
-			await dispatchWebhook(
-				ctx.db,
-				tenant.organizationId,
-				"invoice.payment_recorded",
-				{
-					invoiceId: invoice.id,
-					paymentId: payment.id,
-					amount: input.amount,
-					balanceDue: newBalance,
-				},
-			).catch(console.error);
-			// NOTE: Actual email delivery would hook into this webhook or be sent directly here
-
-			return payment;
-		}),
-
 	voidPayment: protectedProcedure
 		.input(z.object({ paymentId: z.string() }))
 		.mutation(async ({ ctx, input }) => {
@@ -1092,114 +1019,6 @@ export const billingRouter = createTRPCRouter({
 				closingBalance,
 				transactions,
 			};
-		}),
-
-	generateStatement: protectedProcedure
-		.input(
-			z.object({
-				companyId: z.string(),
-				startDate: z.date(),
-				endDate: z.date(),
-			}),
-		)
-		.mutation(async ({ ctx, input }) => {
-			const tenant = await resolveTenantContext(ctx);
-
-			// We call the same internal logic via a helper or just re-execute the ledger fetch here.
-			// Since it's a backend mutation, we can just re-fetch in memory.
-			const companyInvoices = await ctx.db.query.invoices.findMany({
-				where: and(
-					eq(invoices.companyId, input.companyId),
-					eq(invoices.organizationId, tenant.organizationId),
-				),
-			});
-			const validInvoices = companyInvoices.filter((i) => i.status !== "DRAFT");
-			const invoiceIds = validInvoices.map((i) => i.id);
-
-			let companyPayments: any[] = [];
-			if (invoiceIds.length > 0) {
-				companyPayments = await ctx.db.query.payments.findMany({
-					where: and(
-						inArray(payments.invoiceId, invoiceIds),
-						eq(payments.organizationId, tenant.organizationId),
-					),
-				});
-			}
-
-			let openingBalance = 0;
-			const transactions: any[] = [];
-
-			for (const inv of validInvoices) {
-				if (inv.createdAt < input.startDate) {
-					openingBalance += inv.totalAmount || 0;
-				} else if (
-					inv.createdAt >= input.startDate &&
-					inv.createdAt <= input.endDate
-				) {
-					transactions.push({
-						id: inv.id,
-						type: "INVOICE",
-						date: inv.createdAt.toISOString(),
-						description: `Invoice ${inv.invoiceNumber}`,
-						amount: inv.totalAmount || 0,
-						isDebit: true,
-					});
-				}
-			}
-
-			for (const p of companyPayments) {
-				if (p.paymentDate < input.startDate) {
-					openingBalance -= p.amount;
-				} else if (
-					p.paymentDate >= input.startDate &&
-					p.paymentDate <= input.endDate
-				) {
-					transactions.push({
-						id: p.id,
-						type: "PAYMENT",
-						date: p.paymentDate.toISOString(),
-						description: `Payment - ${p.paymentMethod.replace("_", " ")}`,
-						amount: p.amount,
-						isDebit: false,
-					});
-				}
-			}
-
-			// Sort
-			transactions.sort(
-				(a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-			);
-
-			let currentBalance = openingBalance;
-			for (const t of transactions) {
-				if (t.isDebit) currentBalance += t.amount;
-				else currentBalance -= t.amount;
-				t.balance = currentBalance;
-			}
-			const closingBalance = currentBalance;
-
-			// Generate sequential statement number
-			const dateStr = new Date()
-				.toISOString()
-				.replace(/[-T:.Z]/g, "")
-				.slice(0, 14);
-			const statementNumber = `STMT-${dateStr}`;
-
-			const [stmt] = await ctx.db
-				.insert(statements)
-				.values({
-					organizationId: tenant.organizationId,
-					companyId: input.companyId,
-					statementNumber,
-					startDate: input.startDate,
-					endDate: input.endDate,
-					openingBalance,
-					closingBalance,
-					transactions, // frozen JSONB
-				})
-				.returning();
-
-			return stmt;
 		}),
 
 	getStatementsByCompany: protectedProcedure
@@ -1395,24 +1214,28 @@ export const billingRouter = createTRPCRouter({
 				),
 			);
 
+		const orgAny = org as Record<string, any>;
+		const activePlanAny = activePlan as Record<string, any> | null;
+		const subAny = sub as Record<string, any> | null;
+
 		return {
 			organization: {
 				id: org.id,
 				name: org.name,
 				slug: org.slug,
-				plan: org.plan || "Free",
-				status: org.status || "ACTIVE",
-				dodoCustomerId: org.dodoCustomerId,
+				plan: orgAny.plan || "Free",
+				status: orgAny.status || "ACTIVE",
+				dodoCustomerId: orgAny.dodoCustomerId,
 			},
 			plan: activePlan
 				? {
 						id: activePlan.id,
 						name: activePlan.name,
-						slug: activePlan.slug,
+						slug: activePlanAny?.slug ?? activePlan.code,
 						description: activePlan.description,
 						priceMonthly: activePlan.priceMonthly,
 						priceYearly: activePlan.priceYearly,
-						featureFlags: activePlan.featureFlags,
+						featureFlags: activePlanAny?.featureFlags,
 					}
 				: null,
 			subscription: sub
@@ -1420,26 +1243,26 @@ export const billingRouter = createTRPCRouter({
 						id: sub.id,
 						status: sub.status,
 						currentPeriodEnd: sub.currentPeriodEnd,
-						billingCycle: sub.billingCycle,
-						dodoSubscriptionId: sub.dodoSubscriptionId,
+						billingCycle: subAny?.billingCycle,
+						dodoSubscriptionId: subAny?.dodoSubscriptionId,
 					}
 				: null,
 			usage: {
 				contacts: {
 					used: Number(contactsResult?.val ?? 0),
-					max: org.maxContacts ?? 100,
+					max: orgAny.maxContacts ?? 100,
 				},
 				invoices: {
 					used: Number(invoicesResult?.val ?? 0),
-					max: org.maxInvoices ?? 50,
+					max: orgAny.maxInvoices ?? 50,
 				},
 				teamSeats: {
 					used: Number(membersResult?.val ?? 1),
-					max: org.maxTeamSeats ?? 3,
+					max: orgAny.maxTeamSeats ?? 3,
 				},
 				automations: {
 					used: Number(automationsResult?.val ?? 0),
-					max: org.maxAutomationsMonthly ?? 500,
+					max: orgAny.maxAutomationsMonthly ?? 500,
 				},
 			},
 		};
@@ -1448,7 +1271,7 @@ export const billingRouter = createTRPCRouter({
 	getAvailablePlans: protectedProcedure.query(async ({ ctx }) => {
 		const plans = await ctx.db.query.subscriptionPlans.findMany({
 			where: eq(subscriptionPlans.isActive, true),
-			orderBy: [subscriptionPlans.sortOrder],
+			orderBy: [subscriptionPlans.createdAt],
 		});
 		return plans;
 	}),

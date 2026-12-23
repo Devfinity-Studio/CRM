@@ -44,7 +44,7 @@ export const reportingRouter = createTRPCRouter({
 			.select()
 			.from(deals)
 			.where(eq(deals.organizationId, orgId));
-		const closedWon = allDeals.filter((d) => d.status === "CLOSED_WON").length;
+		const closedWon = allDeals.filter((d) => d.status === "WON").length;
 		const winRate =
 			allDeals.length > 0 ? (closedWon / allDeals.length) * 100 : 0;
 

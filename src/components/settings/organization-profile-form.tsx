@@ -79,7 +79,7 @@ export function OrganizationProfileForm() {
 		values: orgData?.organization
 			? {
 					name: orgData.organization.name ?? "",
-					industry: orgData.organization.industry ?? "",
+					industry: (orgData.organization as Record<string, any>).industry ?? "",
 					currency: orgData.organization.currency ?? "USD",
 					logoUrl: orgData.organization.logoUrl ?? "",
 				}

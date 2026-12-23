@@ -47,7 +47,7 @@ export default function PublicQuotePage({
 
 	return (
 		<div className="min-h-dvh bg-background px-4 py-8">
-			<DocumentViewer data={data} type="quote" />
+			<DocumentViewer data={data as any} type="quote" />
 		</div>
 	);
 }

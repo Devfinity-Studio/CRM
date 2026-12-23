@@ -85,9 +85,11 @@ export default function TenantDeepInspectorPage() {
 
 	const toggleStatus = api.superadmin.toggleTenantStatus.useMutation({
 		onSuccess: (updated) => {
-			toast.success(
-				`Tenant ${updated.name} is now ${updated.isActive ? "active" : "suspended"}`,
-			);
+			if (updated) {
+				toast.success(
+					`Tenant ${updated.name} is now ${updated.isActive ? "active" : "suspended"}`,
+				);
+			}
 			utils.superadmin.getTenantDeepInspection.invalidate({ orgId });
 		},
 		onError: (err) => toast.error(err.message),
@@ -346,18 +348,18 @@ export default function TenantDeepInspectorPage() {
 										<TableRow key={m.id}>
 											<TableCell className="flex items-center gap-3">
 												<div className="h-8 w-8 rounded-full border border-border/80 flex items-center justify-center text-xs font-semibold bg-primary/10 text-primary overflow-hidden shrink-0">
-													{m.user.image ? (
-														<img src={m.user.image} alt={m.user.name || "User"} className="h-full w-full object-cover" />
+													{m.user?.image ? (
+														<img src={m.user.image} alt={m.user?.name || "User"} className="h-full w-full object-cover" />
 													) : (
-														m.user.name?.slice(0, 2).toUpperCase() || "U"
+														m.user?.name?.slice(0, 2).toUpperCase() || "U"
 													)}
 												</div>
 												<div>
 													<span className="font-medium text-xs text-foreground block">
-														{m.user.name || "Unnamed User"}
+														{m.user?.name || "Unnamed User"}
 													</span>
 													<span className="text-[11px] text-muted-foreground block font-mono">
-														{m.user.email}
+														{m.user?.email}
 													</span>
 												</div>
 											</TableCell>
@@ -370,7 +372,7 @@ export default function TenantDeepInspectorPage() {
 												</Badge>
 											</TableCell>
 											<TableCell className="font-mono text-xs text-muted-foreground">
-												{m.user.systemRole}
+												{m.user?.systemRole}
 											</TableCell>
 											<TableCell className="text-xs text-muted-foreground">
 												{new Date(m.joinedAt).toLocaleDateString()}

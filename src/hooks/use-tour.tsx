@@ -35,7 +35,6 @@ export function useTour(
 			steps,
 			animate: true,
 			doneBtnText: "Done",
-			closeBtnText: "Skip",
 			nextBtnText: "Next",
 			prevBtnText: "Previous",
 			popoverClass: theme === "dark" ? "driverjs-theme-dark" : "",

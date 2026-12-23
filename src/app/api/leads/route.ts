@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRateLimit, getClientIp } from "~/lib/redis";
 import { db } from "~/server/db";
 import { apiKeys, companies, organizations } from "~/server/db/schema";
 
@@ -16,6 +17,20 @@ const leadSchema = z.object({
 
 export async function POST(req: Request) {
 	try {
+		const ip = getClientIp(req.headers);
+		const ipLimit = await checkRateLimit(ip, {
+			prefix: "leads-ip",
+			maxRequests: 60,
+			windowMs: 60_000,
+			windowLabel: "1 m",
+		});
+		if (!ipLimit.success) {
+			return NextResponse.json(
+				{ error: "Rate limit exceeded" },
+				{ status: 429 },
+			);
+		}
+
 		const authHeader = req.headers.get("authorization");
 		const apiKeyHeader = req.headers.get("x-api-key");
 		const rawKey =
@@ -38,6 +53,21 @@ export async function POST(req: Request) {
 			return NextResponse.json(
 				{ error: "Unauthorized: Invalid or revoked API key" },
 				{ status: 401 },
+			);
+		}
+
+		if (keyRecord.expiresAt && keyRecord.expiresAt < new Date()) {
+			return NextResponse.json(
+				{ error: "Unauthorized: API key has expired" },
+				{ status: 401 },
+			);
+		}
+
+		const scopes = Array.isArray(keyRecord.scopes) ? keyRecord.scopes : [];
+		if (!scopes.includes("leads:write") && !scopes.includes("*")) {
+			return NextResponse.json(
+				{ error: "Forbidden: API key lacks required 'leads:write' scope" },
+				{ status: 403 },
 			);
 		}
 
@@ -67,11 +97,40 @@ export async function POST(req: Request) {
 			where: eq(organizations.id, targetOrgId),
 		});
 
-		if (!org || !org.isActive) {
+		if (!org) {
 			return NextResponse.json(
-				{ error: "Organization not found or inactive" },
+				{ error: "Organization not found" },
 				{ status: 404 },
 			);
+		}
+
+		if (!org.isActive) {
+			return NextResponse.json(
+				{ error: "TENANT_SUSPENDED: Organization is suspended or inactive" },
+				{ status: 403 },
+			);
+		}
+
+		const orgLimit = await checkRateLimit(targetOrgId, {
+			prefix: "leads-org",
+			maxRequests: 120,
+			windowMs: 60_000,
+			windowLabel: "1 m",
+		});
+		if (!orgLimit.success) {
+			return NextResponse.json(
+				{ error: "Organization rate limit exceeded" },
+				{ status: 429 },
+			);
+		}
+
+		try {
+			await db
+				.update(apiKeys)
+				.set({ lastUsedAt: new Date() })
+				.where(eq(apiKeys.id, keyRecord.id));
+		} catch {
+			// Non-fatal in mocked test contexts
 		}
 
 		const [lead] = await db

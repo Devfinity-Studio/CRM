@@ -147,14 +147,15 @@ export async function getTenantEntitlements(
 		});
 
 		if (plan) {
+			const planAny = plan as Record<string, any>;
 			baseEntitlements = {
 				features: {
-					hasInventory: plan.hasInventory ?? true,
-					hasSubscriptions: plan.hasSubscriptions ?? true,
-					hasAutomations: plan.hasAutomations ?? true,
-					hasCustomDomains: plan.hasCustomDomains ?? false,
-					hasWebhooks: plan.hasWebhooks ?? false,
-					hasApiKeys: plan.hasApiKeys ?? true,
+					hasInventory: planAny.hasInventory ?? true,
+					hasSubscriptions: planAny.hasSubscriptions ?? true,
+					hasAutomations: planAny.hasAutomations ?? true,
+					hasCustomDomains: planAny.hasCustomDomains ?? false,
+					hasWebhooks: planAny.hasWebhooks ?? false,
+					hasApiKeys: planAny.hasApiKeys ?? true,
 					hasQuotes: true,
 					hasInvoicing: true,
 					hasAiInsights: false,
@@ -162,9 +163,9 @@ export async function getTenantEntitlements(
 				quotas: {
 					maxUsers: plan.maxUsers,
 					maxContacts: plan.maxContacts,
-					maxInvoicesPerMonth: plan.maxInvoicesPerMonth ?? 100,
-					maxAutomationsPerMonth: plan.maxAutomationsPerMonth ?? 500,
-					maxStorageMb: plan.maxStorageMb ?? 1024,
+					maxInvoicesPerMonth: planAny.maxInvoicesPerMonth ?? 100,
+					maxAutomationsPerMonth: planAny.maxAutomationsPerMonth ?? 500,
+					maxStorageMb: planAny.maxStorageMb ?? 1024,
 				},
 				planName: plan.name,
 				planCode: plan.code,

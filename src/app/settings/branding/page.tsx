@@ -66,11 +66,12 @@ export default function SettingsBrandingPage() {
 		},
 		values: orgData?.customLabels
 			? {
-					// @ts-expect-error - JSONB dynamic typing
-					quotePattern: orgData.customLabels.quotePattern ?? "QT-{YYYY}-{SEQ}",
-					// @ts-expect-error
+					quotePattern:
+						(orgData.customLabels as Record<string, any>).quotePattern ??
+						"QT-{YYYY}-{SEQ}",
 					invoicePattern:
-						orgData.customLabels.invoicePattern ?? "INV-{YYYY}-{SEQ}",
+						(orgData.customLabels as Record<string, any>).invoicePattern ??
+						"INV-{YYYY}-{SEQ}",
 				}
 			: undefined,
 	});

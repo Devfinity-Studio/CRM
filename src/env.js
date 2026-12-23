@@ -21,11 +21,25 @@ export const env = createEnv({
 		SVIX_TOKEN: z.string().min(1).default("test_sk_fake_token_for_devcrm"),
 		DODO_PAYMENTS_API_KEY: z.string().optional(),
 		DODO_PAYMENTS_WEBHOOK_KEY: z.string().optional(),
-		DODO_PAYMENTS_ENVIRONMENT: z.enum(["test_mode", "live_mode"]).default("test_mode"),
+		DODO_PAYMENTS_ENVIRONMENT: z
+			.enum(["test_mode", "live_mode"])
+			.default("test_mode"),
 		CONFIGCAT_SDK_KEY: z.string().optional(),
 		RAZORPAY_KEY_ID: z.string().optional(),
 		RAZORPAY_KEY_SECRET: z.string().optional(),
 		RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+		CRON_SECRET:
+			process.env.NODE_ENV === "production"
+				? z.string().min(1)
+				: z.string().optional(),
+		AD_WEBHOOK_SECRET:
+			process.env.NODE_ENV === "production"
+				? z.string().min(1)
+				: z.string().optional(),
+		UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+		UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+		RESEND_API_KEY: z.string().optional(),
+		NEXTAUTH_URL: z.string().url().optional(),
 	},
 
 	/**
@@ -59,6 +73,12 @@ export const env = createEnv({
 		RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
 		RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
 		RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
+		CRON_SECRET: process.env.CRON_SECRET,
+		AD_WEBHOOK_SECRET: process.env.AD_WEBHOOK_SECRET,
+		UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+		UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
+		RESEND_API_KEY: process.env.RESEND_API_KEY,
+		NEXTAUTH_URL: process.env.NEXTAUTH_URL,
 		// NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,
 	},
 	/**

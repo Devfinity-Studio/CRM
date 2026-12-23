@@ -2,15 +2,21 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import crypto from "crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
+import type { Session } from "next-auth";
 import superjson from "superjson";
 import { ZodError } from "zod";
+import { getMaintenanceMode } from "~/lib/redis";
 import {
-	type FeatureKey,
 	checkFeatureAccess,
+	type FeatureKey,
 } from "~/server/api/services/entitlements";
 import { auth } from "~/server/auth";
 import { db } from "~/server/db";
-import { apiKeys, organizationMembers, organizations } from "~/server/db/schema";
+import {
+	apiKeys,
+	organizationMembers,
+	organizations,
+} from "~/server/db/schema";
 
 export interface TenantContext {
 	id: string;
@@ -22,8 +28,21 @@ export interface TenantContext {
 	isAdmin: boolean;
 }
 
-export const createTRPCContext = async (opts: { headers: Headers }) => {
-	let session = await auth();
+export interface TRPCContextResult {
+	db: typeof db;
+	session: Session | null;
+	headers?: Headers;
+	impersonatedOrgId?: string | null;
+	apiKeyScopes?: string[] | null;
+	maintenanceMode?: boolean;
+}
+
+export const createTRPCContext = async (opts: {
+	headers: Headers;
+}): Promise<TRPCContextResult> => {
+	let session = (await auth()) as Session | null;
+	let apiKeyScopes: string[] | null = null;
+	const maintenanceMode = await getMaintenanceMode();
 
 	if (!session) {
 		const authHeader = opts.headers.get("authorization");
@@ -39,7 +58,18 @@ export const createTRPCContext = async (opts: { headers: Headers }) => {
 				with: { user: true },
 			});
 
-			if (key) {
+			const isExpired = key?.expiresAt && key.expiresAt < new Date();
+			if (key && !isExpired) {
+				apiKeyScopes = Array.isArray(key.scopes) ? key.scopes : [];
+				try {
+					await db
+						.update(apiKeys)
+						.set({ lastUsedAt: new Date() })
+						.where(eq(apiKeys.id, key.id));
+				} catch {
+					// Non-fatal in mocked test contexts
+				}
+
 				session = {
 					user: {
 						id: key.user.id,
@@ -72,6 +102,8 @@ export const createTRPCContext = async (opts: { headers: Headers }) => {
 		db,
 		session,
 		impersonatedOrgId,
+		apiKeyScopes,
+		maintenanceMode,
 		...opts,
 	};
 };
@@ -111,6 +143,13 @@ export const protectedProcedure = t.procedure
 			throw new TRPCError({
 				code: "UNAUTHORIZED",
 				message: "You must be logged in to perform this action.",
+			});
+		}
+		if (ctx.maintenanceMode && ctx.session.user.systemRole !== "SUPER_ADMIN") {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message:
+					"MAINTENANCE_MODE: Platform is currently undergoing scheduled maintenance.",
 			});
 		}
 		return next({
@@ -230,39 +269,44 @@ export async function resolveTenantContext(
 }
 
 // --- TENANT PROCEDURE WITH AUTOMATIC ISOLATION ---
-export const tenantProcedure = protectedProcedure.use(
-	async ({ ctx, next }) => {
-		const tenantCtx = await resolveTenantContext(ctx as any);
+export const tenantProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+	const tenantCtx = await resolveTenantContext(ctx as any);
 
-		const org = await ctx.db.query.organizations.findFirst({
-			where: eq(organizations.id, tenantCtx.organizationId),
+	const org = await ctx.db.query.organizations.findFirst({
+		where: eq(organizations.id, tenantCtx.organizationId),
+	});
+
+	if (!org) {
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "Tenant organization not found.",
 		});
+	}
 
-		if (!org) {
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "Tenant organization not found.",
-			});
-		}
-
-		const tenant: TenantContext = {
-			id: org.id,
-			name: org.name,
-			slug: org.slug,
-			role: tenantCtx.role,
-			permissions: null,
-			isOwner: tenantCtx.isOwner,
-			isAdmin: tenantCtx.isAdmin,
-		};
-
-		return next({
-			ctx: {
-				...ctx,
-				tenant,
-			},
+	if (org.isActive === false && !ctx.impersonatedOrgId) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "TENANT_SUSPENDED: Organization is suspended or inactive.",
 		});
-	},
-);
+	}
+
+	const tenant: TenantContext = {
+		id: org.id,
+		name: org.name,
+		slug: org.slug,
+		role: tenantCtx.role,
+		permissions: null,
+		isOwner: tenantCtx.isOwner,
+		isAdmin: tenantCtx.isAdmin,
+	};
+
+	return next({
+		ctx: {
+			...ctx,
+			tenant,
+		},
+	});
+});
 
 // --- TENANT ROLE AUTHORIZATION PROCEDURE ---
 export const tenantRoleProcedure = (allowedRoles: string[]) =>

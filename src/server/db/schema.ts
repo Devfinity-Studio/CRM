@@ -1202,6 +1202,12 @@ export const apiKeys = createTable("api_key", (d) => ({
 		.references(() => users.id, { onDelete: "cascade" }),
 	name: d.varchar({ length: 255 }).notNull(),
 	keyHash: d.text().notNull(),
+	scopes: d
+		.jsonb()
+		.$type<string[]>()
+		.default(["leads:write", "contacts:read", "invoices:read"])
+		.notNull(),
+	lastUsedAt: d.timestamp({ withTimezone: true }),
 	expiresAt: d.timestamp({ withTimezone: true }),
 	revokedAt: d.timestamp({ withTimezone: true }),
 	createdAt: d

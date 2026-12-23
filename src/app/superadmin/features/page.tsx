@@ -189,7 +189,7 @@ export default function FeaturesManagementPage() {
 		updateGlobalMutation.mutate({
 			featureFlags: {
 				[key]: nextVal,
-			},
+			} as any,
 		});
 	};
 
@@ -202,22 +202,22 @@ export default function FeaturesManagementPage() {
 		setOverrideMutation.mutate({
 			organizationId,
 			featureKey,
-			overrideValue,
+			value: overrideValue,
 		});
 	};
 
 	// Filtered tenants for Matrix
+	const tenantsList = (tenantMatrix as any)?.tenants ?? (Array.isArray(tenantMatrix) ? tenantMatrix : []);
 	const filteredTenants = useMemo(() => {
-		if (!tenantMatrix) return [];
-		return tenantMatrix.filter((tenant) => {
+		return tenantsList.filter((tenant: any) => {
 			const matchesQuery =
 				tenant.organizationName
-					.toLowerCase()
+					?.toLowerCase()
 					.includes(searchQuery.toLowerCase()) ||
 				tenant.organizationSlug
-					.toLowerCase()
+					?.toLowerCase()
 					.includes(searchQuery.toLowerCase()) ||
-				tenant.planName.toLowerCase().includes(searchQuery.toLowerCase());
+				tenant.planName?.toLowerCase().includes(searchQuery.toLowerCase());
 
 			if (!matchesQuery) return false;
 
@@ -227,20 +227,20 @@ export default function FeaturesManagementPage() {
 
 			return true;
 		});
-	}, [tenantMatrix, searchQuery, filterHasOverridesOnly]);
+	}, [tenantsList, searchQuery, filterHasOverridesOnly]);
 
 	// Live Impact Stats
 	const impactStats = useMemo(() => {
-		if (!tenantMatrix) return {} as Record<FeatureKey, { activeCount: number }>;
+		if (!tenantsList.length) return {} as Record<FeatureKey, { activeCount: number }>;
 		const stats: Partial<Record<FeatureKey, { activeCount: number }>> = {};
 		for (const feat of FEATURE_CATALOG) {
-			const activeCount = tenantMatrix.filter(
-				(t) => t.effectiveFeatures[feat.key] === true,
+			const activeCount = tenantsList.filter(
+				(t: any) => t.effectiveFeatures?.[feat.key] === true,
 			).length;
 			stats[feat.key] = { activeCount };
 		}
 		return stats as Record<FeatureKey, { activeCount: number }>;
-	}, [tenantMatrix]);
+	}, [tenantsList]);
 
 	return (
 		<div className="space-y-8">
@@ -289,9 +289,9 @@ export default function FeaturesManagementPage() {
 					<TabsTrigger className="gap-2 px-4 py-2" value="overrides">
 						<Building2 className="h-4 w-4" />
 						<span>Tenant VIP Overrides</span>
-						{tenantMatrix && (
+						{tenantsList.length > 0 && (
 							<Badge className="ml-1 px-1.5 py-0 text-[10px]" variant="secondary">
-								{tenantMatrix.length}
+								{tenantsList.length}
 							</Badge>
 						)}
 					</TabsTrigger>
@@ -316,7 +316,7 @@ export default function FeaturesManagementPage() {
 							const Icon = feat.icon;
 							const isEnabled = globalFlags ? globalFlags[feat.key] !== false : true;
 							const activeTenants = impactStats[feat.key]?.activeCount ?? 0;
-							const totalTenants = tenantMatrix?.length ?? 0;
+							const totalTenants = tenantsList.length;
 
 							return (
 								<Card
@@ -443,7 +443,7 @@ export default function FeaturesManagementPage() {
 										</TableCell>
 									</TableRow>
 								) : (
-									filteredTenants.map((t) => {
+									filteredTenants.map((t: any) => {
 										const hasOverrides =
 											Object.keys(t.overrides || {}).length > 0;
 

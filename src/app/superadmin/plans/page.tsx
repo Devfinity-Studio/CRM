@@ -220,67 +220,67 @@ export default function PlansPage() {
 									</div>
 									<div className="flex justify-between">
 										<span className="text-muted-foreground">Monthly Invoices:</span>
-										<span className="font-semibold">{plan.maxInvoicesPerMonth || 100}</span>
+										<span className="font-semibold">{(plan as Record<string, any>).maxInvoicesPerMonth || 100}</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-muted-foreground">Monthly Automations:</span>
-										<span className="font-semibold">{plan.maxAutomationsPerMonth || 500}</span>
+										<span className="font-semibold">{(plan as Record<string, any>).maxAutomationsPerMonth || 500}</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-muted-foreground">Storage:</span>
-										<span className="font-semibold">{(plan.maxStorageMb || 1024) / 1024} GB</span>
+										<span className="font-semibold">{((plan as Record<string, any>).maxStorageMb || 1024) / 1024} GB</span>
 									</div>
 								</div>
 
 								{/* Feature Checklist */}
 								<div className="space-y-1.5 text-xs">
 									<div className="flex items-center gap-2">
-										{plan.hasInventory ? (
+										{(plan as Record<string, any>).hasInventory ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
 											<X className="h-4 w-4 text-muted-foreground/40" />
 										)}
-										<span className={plan.hasInventory ? "font-medium" : "text-muted-foreground"}>
+										<span className={(plan as Record<string, any>).hasInventory ? "font-medium" : "text-muted-foreground"}>
 											Inventory & Stock Ledger
 										</span>
 									</div>
 									<div className="flex items-center gap-2">
-										{plan.hasSubscriptions ? (
+										{(plan as Record<string, any>).hasSubscriptions ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
 											<X className="h-4 w-4 text-muted-foreground/40" />
 										)}
-										<span className={plan.hasSubscriptions ? "font-medium" : "text-muted-foreground"}>
+										<span className={(plan as Record<string, any>).hasSubscriptions ? "font-medium" : "text-muted-foreground"}>
 											Recurring Subscriptions
 										</span>
 									</div>
 									<div className="flex items-center gap-2">
-										{plan.hasAutomations ? (
+										{(plan as Record<string, any>).hasAutomations ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
 											<X className="h-4 w-4 text-muted-foreground/40" />
 										)}
-										<span className={plan.hasAutomations ? "font-medium" : "text-muted-foreground"}>
+										<span className={(plan as Record<string, any>).hasAutomations ? "font-medium" : "text-muted-foreground"}>
 											Automations Engine
 										</span>
 									</div>
 									<div className="flex items-center gap-2">
-										{plan.hasCustomDomains ? (
+										{(plan as Record<string, any>).hasCustomDomains ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
 											<X className="h-4 w-4 text-muted-foreground/40" />
 										)}
-										<span className={plan.hasCustomDomains ? "font-medium" : "text-muted-foreground"}>
+										<span className={(plan as Record<string, any>).hasCustomDomains ? "font-medium" : "text-muted-foreground"}>
 											Custom Domains
 										</span>
 									</div>
 									<div className="flex items-center gap-2">
-										{plan.hasWebhooks ? (
+										{(plan as Record<string, any>).hasWebhooks ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
 											<X className="h-4 w-4 text-muted-foreground/40" />
 										)}
-										<span className={plan.hasWebhooks ? "font-medium" : "text-muted-foreground"}>
+										<span className={(plan as Record<string, any>).hasWebhooks ? "font-medium" : "text-muted-foreground"}>
 											Outbound Webhooks (Svix)
 										</span>
 									</div>

@@ -53,8 +53,8 @@ describe("Concurrency-Safe Quota & Entitlement Engine", () => {
 
 		expect(res.allowed).toBe(true);
 		expect(res.currentUsage).toBe(2);
-		expect(res.limit).toBe(PLAN_TIERS.FREE.quotas.maxEmployees);
-		expect(res.remaining).toBe(PLAN_TIERS.FREE.quotas.maxEmployees - 2);
+		expect(res.limit).toBe(PLAN_TIERS.FREE!.quotas.maxEmployees);
+		expect(res.remaining).toBe(PLAN_TIERS.FREE!.quotas.maxEmployees - 2);
 		expect(res.planCode).toBe("FREE");
 		expect(res.isUnlimited).toBe(false);
 

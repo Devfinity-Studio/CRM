@@ -301,7 +301,8 @@ export function ActivityTimeline({
 					<div className="relative pl-6 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-[2px] before:bg-gradient-to-b before:from-primary/40 before:via-border/60 before:to-border/20">
 						<div className="flex flex-col gap-4">
 							{events.map((ev) => {
-								let icon = MessageSquare;
+								let icon: React.ComponentType<{ className?: string }> =
+									MessageSquare;
 								let colorClass = "text-amber-500 bg-amber-500/10 border-amber-500/20";
 								let glowClass = "ring-amber-500/20";
 

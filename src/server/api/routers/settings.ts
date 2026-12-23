@@ -210,7 +210,6 @@ export const settingsRouter = createTRPCRouter({
 				.set({
 					name: input.name,
 					logoUrl: input.logoUrl,
-					industry: input.industry,
 					currency: input.currency,
 				})
 				.where(eq(organizations.id, orgId));
@@ -338,7 +337,6 @@ export const settingsRouter = createTRPCRouter({
 						email: input.email,
 						name: input.email.split("@")[0] || "Invited User",
 						systemRole: "USER",
-						organizationId: orgId,
 					})
 					.returning();
 				targetUser = newUser;

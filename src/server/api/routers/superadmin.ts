@@ -22,6 +22,7 @@ import {
 	createPlatformCheckoutSession,
 } from "~/server/api/services/platform-billing";
 import { createTRPCRouter, superAdminProcedure } from "~/server/api/trpc";
+import { setMaintenanceMode } from "~/lib/redis";
 import { resolveAllFeatures } from "~/lib/features/registry";
 import {
 	companies,
@@ -192,17 +193,19 @@ export const superadminRouter = createTRPCRouter({
 					hasCustomDomains: input.hasCustomDomains,
 					hasWebhooks: input.hasWebhooks,
 					hasApiKeys: input.hasApiKeys,
-				})
+				} as any)
 				.returning();
 
-			await logSuperAdminAction(ctx.db, {
-				actorId: ctx.session.user.id,
-				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
-				action: "CREATE_PLAN",
-				targetType: "PLAN",
-				targetId: plan.id,
-				metadata: { name: plan.name, code: plan.code },
-			});
+			if (plan) {
+				await logSuperAdminAction(ctx.db, {
+					actorId: ctx.session.user.id,
+					actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+					action: "CREATE_PLAN",
+					targetType: "PLAN",
+					targetId: plan.id,
+					metadata: { name: plan.name, code: plan.code },
+				});
+			}
 
 			return plan;
 		}),
@@ -559,6 +562,10 @@ export const superadminRouter = createTRPCRouter({
 				.where(eq(globalSettings.id, "default"))
 				.returning();
 
+			if (typeof input.maintenanceMode === "boolean") {
+				await setMaintenanceMode(input.maintenanceMode);
+			}
+
 			await logSuperAdminAction(ctx.db, {
 				actorId: ctx.session.user.id,
 				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
@@ -620,7 +627,7 @@ export const superadminRouter = createTRPCRouter({
 				appId: z.string().optional(),
 			}),
 		)
-		.mutation(async ({ input }) => {
+		.mutation(async ({ ctx, input }) => {
 			if (env.SVIX_TOKEN === "test_sk_fake_token_for_devcrm" || !env.SVIX_TOKEN) {
 				return {
 					success: true,
@@ -848,13 +855,16 @@ export const superadminRouter = createTRPCRouter({
 
 			return {
 				organization: org,
-				members: members.map((m) => ({
-					id: m.id,
-					userId: m.userId,
-					role: m.role,
-					joinedAt: m.joinedAt,
-					user: m.user,
-				})),
+				members: members.map((m) => {
+					const mAny = m as Record<string, any>;
+					return {
+						id: m.id,
+						userId: m.userId,
+						role: m.role,
+						joinedAt: mAny.joinedAt ?? m.createdAt,
+						user: mAny.user,
+					};
+				}),
 				metrics: {
 					deals: {
 						total: tenantDeals.length,

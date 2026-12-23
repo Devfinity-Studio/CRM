@@ -135,8 +135,8 @@ describe("SuperAdmin Plans & Overrides Router", () => {
 			hasApiKeys: true,
 		});
 
-		expect(plan.id).toBe("plan-new");
-		expect(plan.maxContacts).toBe(5000);
+		expect(plan?.id).toBe("plan-new");
+		expect(plan?.maxContacts).toBe(5000);
 	});
 
 	it("should assign a plan to a tenant organization", async () => {

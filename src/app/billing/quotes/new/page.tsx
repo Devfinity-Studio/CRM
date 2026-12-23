@@ -62,7 +62,7 @@ export default function NewQuotePage() {
 
 	const subtotal = items.reduce((sum, item) => sum + item.amount, 0);
 	const taxAmount = Math.floor(
-		subtotal * ((quoteData.taxConfig.percent || 0) / 100),
+		subtotal * (((quoteData.taxConfig as Record<string, any>).percent || 0) / 100),
 	);
 	const totalAmount = subtotal + taxAmount;
 
@@ -118,7 +118,7 @@ export default function NewQuotePage() {
 				showTotalInPdf: quoteData.showTotalSection,
 				showTotalInWords: quoteData.showTotalInWords,
 				lineItems: items,
-				taxPercent: quoteData.taxConfig.percent || 0,
+				taxPercent: (quoteData.taxConfig as Record<string, any>).percent || 0,
 				discountType: quoteData.discount.isPercentage ? "PERCENT" : "AMOUNT",
 				discountValue: quoteData.discount.amount,
 				additionalCharges: quoteData.additionalCharges,

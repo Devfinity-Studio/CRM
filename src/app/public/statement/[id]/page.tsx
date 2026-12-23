@@ -80,7 +80,7 @@ export default function PublicStatementPage() {
 							{stmt.organization?.name || "Company"}
 						</h1>
 						<p className="mt-1 whitespace-pre-wrap text-muted-foreground text-xs print:text-gray-600">
-							{stmt.organization?.address}
+							{(stmt.organization as Record<string, any>)?.address || stmt.organization?.addressStreet}
 						</p>
 					</div>
 					<div className="text-left sm:text-right">

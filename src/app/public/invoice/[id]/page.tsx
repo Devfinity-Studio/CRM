@@ -47,7 +47,7 @@ export default function PublicInvoicePage({
 
 	return (
 		<div className="min-h-dvh bg-background px-4 py-8">
-			<DocumentViewer data={data} type="invoice" />
+			<DocumentViewer data={data as any} type="invoice" />
 		</div>
 	);
 }

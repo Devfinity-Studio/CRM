@@ -87,12 +87,12 @@ describe("SuperAdmin Feature Flag Debug Procedures", () => {
 		expect(result.organizationId).toBe("org-123");
 		expect(result.plan).toBe("PRO");
 		expect(result.features).toBeDefined();
-		expect(result.features.customDomains.isEnabled).toBe(true);
-		expect(result.features.customDomains.source).toBe("TENANT_OVERRIDE");
-		expect(result.features.marketing.isEnabled).toBe(false);
-		expect(result.features.marketing.source).toBe("TENANT_OVERRIDE");
-		expect(result.features.deals.isEnabled).toBe(true);
-		expect(result.features.deals.source).toBe("REGISTRY_DEFAULT");
+		expect(result.features.customDomains?.isEnabled).toBe(true);
+		expect(result.features.customDomains?.source).toBe("TENANT_OVERRIDE");
+		expect(result.features.marketing?.isEnabled).toBe(false);
+		expect(result.features.marketing?.source).toBe("TENANT_OVERRIDE");
+		expect(result.features.deals?.isEnabled).toBe(true);
+		expect(result.features.deals?.source).toBe("REGISTRY_DEFAULT");
 	});
 
 	it("rejects non-superadmin caller from querying tenant feature debug state", async () => {

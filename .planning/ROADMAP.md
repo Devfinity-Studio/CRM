@@ -2,6 +2,15 @@
 
 ## Milestones & Phases
 
+### Milestone 23: Hardening, Scale & Admin-Handled Control Plane (Active)
+
+- [x] **Phase 64: Security Hardening, Runtime Guardrails & Baseline Typecheck**
+  - **Goal**: Resolve all pre-existing `tsc --noEmit` errors, enforce strict environment validation and timing-safe secret comparisons, replace Dodo webhook in-memory idempotency with atomic DB claim (`paymentWebhookEvents`), enforce tenant suspension (`organizations.isActive`) and API key expiration/scoping, and add Edge-compatible Redis maintenance mode + sliding-window rate limiting.
+  - **Depends on**: Phase 63
+  - **Requirements**: REQ-64-01 (Baseline Typecheck), REQ-64-02 (Env & Timing-Safe Secrets), REQ-64-03 (Atomic Dodo Webhook Idempotency), REQ-64-04 (Tenant Suspension & API Key Scopes/Expiry), REQ-64-05 (Edge Maintenance Mode & Rate Limiting)
+  - **Plans**: 1 plan (completed)
+    - [x] 64-01: Security Hardening, Runtime Guardrails & Baseline Typecheck
+
 ### Milestone 22: Self-Serve Tenant Onboarding, Acquisition Attribution & Dynamic Plan Quotas (Completed)
 
 - [x] **Phase 63: Self-Serve Tenant Onboarding, Acquisition Attribution & Dynamic Quota Gating**

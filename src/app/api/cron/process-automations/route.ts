@@ -1,6 +1,7 @@
-import { addDays, isFuture, isPast } from "date-fns";
-import { and, eq, sql } from "drizzle-orm";
+import { addDays, isPast } from "date-fns";
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { timingSafeCompare } from "@/lib/security/timing-safe";
 import { db } from "@/server/db";
 import {
 	automationLogs,
@@ -8,14 +9,16 @@ import {
 	communications,
 	invoices,
 	notifications,
+	organizationMembers,
 	quotes,
 } from "@/server/db/schema";
 
 export async function POST(request: Request) {
-	// In a real app, verify a secret token from Vercel Cron
+	// Verify secret token from Vercel Cron using constant-time comparison
 	const authHeader = request.headers.get("authorization");
 	const cronSecret = process.env.CRON_SECRET;
-	if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+	const expectedHeader = cronSecret ? `Bearer ${cronSecret}` : null;
+	if (!timingSafeCompare(authHeader, expectedHeader)) {
 		return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 	}
 
@@ -79,10 +82,7 @@ export async function POST(request: Request) {
 					if (existingLog) continue;
 
 					// daysOffset = 3 (3 days after sent) -> targetDate = sent + 3 days
-					const targetDate = addDays(
-						q.updatedAt || q.createdAt,
-						rule.daysOffset,
-					);
+					const targetDate = addDays(q.createdAt, rule.daysOffset);
 					if (isPast(targetDate)) {
 						await executeAction(
 							rule,
@@ -125,14 +125,15 @@ async function executeAction(
 			body: (rule.actionPayload as any)?.body || defaultMessage,
 		});
 	} else if (rule.actionType === "INTERNAL_ALERT") {
-		// Find org owner to notify (mocking just grabbing one user)
+		// Find org owner to notify
 		const orgUsers = await db.query.organizationMembers.findMany({
-			where: eq(sql`organization_id`, orgId),
+			where: eq(organizationMembers.organizationId, orgId),
 		});
-		if (orgUsers.length > 0) {
+		const firstMember = orgUsers[0];
+		if (firstMember) {
 			await db.insert(notifications).values({
 				organizationId: orgId,
-				userId: orgUsers[0].userId,
+				userId: firstMember.userId,
 				title: `Automation Alert: ${rule.name}`,
 				message: defaultMessage,
 				link: null,

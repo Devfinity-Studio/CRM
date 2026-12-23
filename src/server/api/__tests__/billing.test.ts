@@ -151,8 +151,8 @@ describe("Billing Router", () => {
 		});
 
 		expect(result).toBeDefined();
-		expect(result.id).toBe("prod-new-1");
-		expect(result.name).toBe("Enterprise SLA");
+		expect(result?.id).toBe("prod-new-1");
+		expect(result?.name).toBe("Enterprise SLA");
 	});
 
 	it("should retrieve quotes for the organization", async () => {

@@ -1,5 +1,6 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { type NextRequest, NextResponse } from "next/server";
 import { Webhook } from "svix";
 import {
 	handlePlatformBillingWebhook,
@@ -7,10 +8,6 @@ import {
 } from "~/server/api/services/platform-billing";
 import { db } from "~/server/db";
 import { paymentWebhookEvents } from "~/server/db/schema";
-
-// In-memory bounded cache for webhook idempotency
-const processedWebhookIds = new Set<string>();
-const MAX_IDEMPOTENCY_CACHE = 1000;
 
 export async function POST(req: NextRequest) {
 	try {
@@ -23,7 +20,9 @@ export async function POST(req: NextRequest) {
 		// 1. Signature Verification via Standard Webhooks specification
 		const webhookKey = process.env.DODO_PAYMENTS_WEBHOOK_KEY;
 		if (!webhookKey && process.env.NODE_ENV === "production") {
-			console.error("[Dodo Webhook] Missing DODO_PAYMENTS_WEBHOOK_KEY in production");
+			console.error(
+				"[Dodo Webhook] Missing DODO_PAYMENTS_WEBHOOK_KEY in production",
+			);
 			return NextResponse.json(
 				{ error: "Webhook configuration error" },
 				{ status: 500 },
@@ -62,23 +61,7 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
-		// 2. Idempotency Guard
-		if (webhookId) {
-			if (processedWebhookIds.has(webhookId)) {
-				return NextResponse.json(
-					{ received: true, message: "Duplicate webhook ignored" },
-					{ status: 200 },
-				);
-			}
-
-			processedWebhookIds.add(webhookId);
-			if (processedWebhookIds.size > MAX_IDEMPOTENCY_CACHE) {
-				const firstItem = processedWebhookIds.values().next().value;
-				if (firstItem) processedWebhookIds.delete(firstItem);
-			}
-		}
-
-		// 3. Payload Parsing & Normalization
+		// 2. Payload Parsing & Normalization
 		const payload = JSON.parse(rawBody);
 		const eventType = payload.type || payload.event_type;
 
@@ -89,32 +72,67 @@ export async function POST(req: NextRequest) {
 			);
 		}
 
+		const claimEventId =
+			webhookId ||
+			payload.id ||
+			payload.event_id ||
+			`${eventType}:${payload.data?.subscription_id || payload.data?.payment_id || Date.now()}`;
+
+		const orgId =
+			payload.data?.customer?.metadata?.organizationId ||
+			payload.data?.metadata?.organizationId ||
+			null;
+
+		// 3. Atomic DB Idempotency Claim BEFORE executing handler
+		const claimed = await db
+			.insert(paymentWebhookEvents)
+			.values({
+				gateway: "DODO",
+				eventId: String(claimEventId),
+				eventType,
+				organizationId: orgId,
+				payload: rawBody,
+				status: "PROCESSING",
+			})
+			.onConflictDoNothing({
+				target: [paymentWebhookEvents.gateway, paymentWebhookEvents.eventId],
+			})
+			.returning({ id: paymentWebhookEvents.id });
+
+		if (claimed.length === 0) {
+			return NextResponse.json(
+				{
+					received: true,
+					duplicate: true,
+					message: "Duplicate webhook ignored",
+				},
+				{ status: 200 },
+			);
+		}
+
+		const claimId = claimed[0]!.id;
 		const event: PlatformBillingWebhookEvent = {
 			event_type: eventType,
 			data: payload.data || payload,
 		};
 
 		// 4. Handle Platform Billing & Quota Upgrade
-		const result = await handlePlatformBillingWebhook(db, event);
-
-		// 5. Record event in paymentWebhookEvents for audit & idempotency
-		if (webhookId) {
-			try {
-				await db.insert(paymentWebhookEvents).values({
-					gateway: "DODO",
-					eventId: webhookId,
-					eventType,
-					organizationId: payload.data?.customer?.metadata?.organizationId || null,
-					payload: rawBody,
-					status: "PROCESSED",
-				});
-			} catch {
-				// Idempotency constraint gracefully handled
-			}
+		let result: { success: boolean; handled: boolean; updatedPlan?: string };
+		try {
+			result = await handlePlatformBillingWebhook(db, event);
+			await db
+				.update(paymentWebhookEvents)
+				.set({ status: "PROCESSED" })
+				.where(eq(paymentWebhookEvents.id, claimId));
+		} catch (handlerError) {
+			// Release claim so gateway retries can succeed
+			await db
+				.delete(paymentWebhookEvents)
+				.where(eq(paymentWebhookEvents.id, claimId));
+			throw handlerError;
 		}
 
-		// 6. Invalidate tenant cache if plan was updated
-		const orgId = payload.data?.customer?.metadata?.organizationId;
+		// 5. Invalidate tenant cache if plan was updated
 		if (result.handled && orgId) {
 			try {
 				revalidateTag(`tenant:${orgId}`);

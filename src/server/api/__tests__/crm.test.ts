@@ -184,9 +184,9 @@ describe("CRM Router", () => {
 		});
 
 		expect(result).toBeDefined();
-		expect(result.id).toBe("comp-new-1");
-		expect(result.name).toBe("Initech LLC");
-		expect(result.organizationId).toBe("org-crm-100");
+		expect(result?.id).toBe("comp-new-1");
+		expect(result?.name).toBe("Initech LLC");
+		expect(result?.organizationId).toBe("org-crm-100");
 	});
 
 	it("should create a new contact with leadScore and qualificationStatus", async () => {
@@ -240,8 +240,8 @@ describe("CRM Router", () => {
 		});
 
 		expect(result).toBeDefined();
-		expect(result.uid).toBe("POC-0006");
-		expect(result.leadScore).toBe(75);
-		expect(result.qualificationStatus).toBe("MQL");
+		expect(result?.uid).toBe("POC-0006");
+		expect(result?.leadScore).toBe(75);
+		expect(result?.qualificationStatus).toBe("MQL");
 	});
 });

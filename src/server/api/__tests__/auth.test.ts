@@ -60,7 +60,7 @@ describe("Auth Router - User Registration & Validation", () => {
 		expect(db.query.users.findFirst).toHaveBeenCalled();
 		expect(db.insert).toHaveBeenCalled();
 
-		const insertedUser = mockInsertValues.mock.calls[0][0];
+		const insertedUser = mockInsertValues.mock.calls[0]?.[0];
 		expect(insertedUser.email).toBe("jane.doe@example.com");
 		expect(insertedUser.name).toBe("Jane Doe");
 		expect(insertedUser.isActive).toBe(true);

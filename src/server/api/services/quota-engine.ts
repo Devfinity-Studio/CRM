@@ -94,7 +94,7 @@ export async function assertTenantQuota(
 				}
 			}
 
-			const planConfig = PLAN_TIERS[planCode] ?? DEFAULT_PLAN;
+			const planConfig = PLAN_TIERS[planCode] ?? DEFAULT_PLAN!;
 			const tierQuota = planConfig.quotas[resourceKey];
 			limit = typeof tierQuota === "boolean" ? (tierQuota ? 1 : 0) : tierQuota;
 		}

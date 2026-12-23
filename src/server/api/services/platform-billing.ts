@@ -67,7 +67,11 @@ export async function createPlatformCheckoutSession(
 	if (isDodoConfigured()) {
 		try {
 			const client = getDodoClient();
-			const planMetadata = (plan.metadata as Record<string, unknown>) || {};
+			const planMetadata =
+				((plan as Record<string, unknown>).metadata as Record<
+					string,
+					unknown
+				>) || {};
 			const productId =
 				(planMetadata.dodoProductId as string) ||
 				process.env.DODO_DEFAULT_PRODUCT_ID;
@@ -120,7 +124,9 @@ export async function createPlatformCustomerPortalSession(
 		throw new Error("Organization not found.");
 	}
 
-	const customerId = org.dodoCustomerId;
+	const customerId = (org as Record<string, unknown>).dodoCustomerId as
+		| string
+		| undefined;
 
 	if (customerId && isDodoConfigured()) {
 		try {
@@ -175,7 +181,11 @@ export async function handlePlatformBillingWebhook(
 				const allPlans = await db.query.subscriptionPlans.findMany();
 				targetPlan =
 					allPlans.find((p) => {
-						const meta = (p.metadata as Record<string, unknown>) || {};
+						const meta =
+							((p as Record<string, unknown>).metadata as Record<
+								string,
+								unknown
+							>) || {};
 						return meta.dodoProductId === event.data.product_id;
 					}) || null;
 			}
@@ -186,13 +196,14 @@ export async function handlePlatformBillingWebhook(
 			};
 
 			if (targetPlan) {
+				const planAny = targetPlan as Record<string, unknown>;
 				updatePayload.planId = targetPlan.id;
 				updatePayload.plan = targetPlan.name;
 				updatePayload.maxContacts = targetPlan.maxContacts;
-				updatePayload.maxInvoices = targetPlan.maxInvoices;
-				updatePayload.maxAutomationsMonthly = targetPlan.maxAutomationsMonthly;
-				updatePayload.maxTeamSeats = targetPlan.maxTeamSeats;
-				updatePayload.maxStorageMb = targetPlan.maxStorageMb;
+				updatePayload.maxInvoices = planAny.maxInvoices;
+				updatePayload.maxAutomationsMonthly = planAny.maxAutomationsMonthly;
+				updatePayload.maxTeamSeats = planAny.maxTeamSeats;
+				updatePayload.maxStorageMb = planAny.maxStorageMb;
 			}
 
 			if (customerId) {
@@ -201,7 +212,7 @@ export async function handlePlatformBillingWebhook(
 
 			await db
 				.update(organizations)
-				.set(updatePayload)
+				.set(updatePayload as any)
 				.where(eq(organizations.id, orgId));
 
 			// 3. Upsert active subscription record
@@ -214,6 +225,7 @@ export async function handlePlatformBillingWebhook(
 				: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
 			if (existingSub) {
+				const existingSubAny = existingSub as Record<string, unknown>;
 				await db
 					.update(subscriptions)
 					.set({
@@ -221,19 +233,20 @@ export async function handlePlatformBillingWebhook(
 						currentPeriodEnd: nextBilling,
 						planId: targetPlan?.id || existingSub.planId,
 						dodoSubscriptionId:
-							subscriptionId || existingSub.dodoSubscriptionId,
-						dodoCustomerId: customerId || existingSub.dodoCustomerId,
-					})
+							subscriptionId || existingSubAny.dodoSubscriptionId,
+						dodoCustomerId: customerId || existingSubAny.dodoCustomerId,
+					} as any)
 					.where(eq(subscriptions.id, existingSub.id));
 			} else if (targetPlan) {
 				await db.insert(subscriptions).values({
 					organizationId: orgId,
 					planId: targetPlan.id,
 					status: "ACTIVE",
+					currentPeriodStart: new Date(),
 					currentPeriodEnd: nextBilling,
 					dodoSubscriptionId: subscriptionId,
 					dodoCustomerId: customerId,
-				});
+				} as any);
 			}
 
 			// 4. Emit domain event on event bus

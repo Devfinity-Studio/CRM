@@ -22,7 +22,7 @@ export function UpgradeModal({
 
 	if (!isOpen) return null;
 
-	const plans = [PLAN_TIERS.PRO, PLAN_TIERS.ENTERPRISE];
+	const plans = [PLAN_TIERS.PRO!, PLAN_TIERS.ENTERPRISE!];
 
 	return (
 		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">

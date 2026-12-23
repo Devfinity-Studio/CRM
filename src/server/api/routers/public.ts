@@ -2,7 +2,18 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
-import { deals, invoices, payments, quotes, statements } from "~/server/db/schema";
+import {
+	contacts,
+	deals,
+	invoices,
+	notifications,
+	organizationMembers,
+	organizations,
+	payments,
+	products,
+	quotes,
+	statements,
+} from "~/server/db/schema";
 import { emitDomainEvent } from "~/server/events/event-bus";
 
 export const publicRouter = createTRPCRouter({
@@ -75,7 +86,6 @@ export const publicRouter = createTRPCRouter({
 			const quote = await ctx.db.query.quotes.findFirst({
 				where: eq(quotes.id, input.id),
 				with: {
-					organization: true,
 					company: true,
 				},
 			});
@@ -103,7 +113,6 @@ export const publicRouter = createTRPCRouter({
 			const invoice = await ctx.db.query.invoices.findFirst({
 				where: eq(invoices.id, input.id),
 				with: {
-					organization: true,
 					company: true,
 				},
 			});
@@ -157,14 +166,14 @@ export const publicRouter = createTRPCRouter({
 		.input(z.object({ orgId: z.string() }))
 		.query(async ({ ctx, input }) => {
 			const org = await ctx.db.query.organizations.findFirst({
-				where: eq(ctx.db.schema.organizations.id, input.orgId),
+				where: eq(organizations.id, input.orgId),
 			});
 			if (!org) throw new TRPCError({ code: "NOT_FOUND" });
 
 			const catalogProducts = await ctx.db.query.products.findMany({
 				where: and(
-					eq(ctx.db.schema.products.organizationId, input.orgId),
-					eq(ctx.db.schema.products.isPublic, true),
+					eq(products.organizationId, input.orgId),
+					eq(products.isPublic, true),
 				),
 			});
 
@@ -197,7 +206,7 @@ export const publicRouter = createTRPCRouter({
 
 			// Verify organization exists and is active
 			const org = await ctx.db.query.organizations.findFirst({
-				where: eq(ctx.db.schema.organizations.id, orgId),
+				where: eq(organizations.id, orgId),
 			});
 			if (!org || !org.isActive) {
 				throw new TRPCError({
@@ -209,22 +218,21 @@ export const publicRouter = createTRPCRouter({
 			// Upsert contact based on email
 			let contact = await ctx.db.query.contacts.findFirst({
 				where: and(
-					eq(ctx.db.schema.contacts.organizationId, orgId),
-					eq(ctx.db.schema.contacts.email, email),
+					eq(contacts.organizationId, orgId),
+					eq(contacts.email, email),
 				),
 			});
 
 			if (!contact) {
 				const parts = name.trim().split(" ");
 				const [newContact] = await ctx.db
-					.insert(ctx.db.schema.contacts)
+					.insert(contacts)
 					.values({
 						organizationId: orgId,
 						firstName: parts[0] || name,
 						lastName: parts.slice(1).join(" "),
 						email: email,
 						phone: phone,
-						source: "PUBLIC_CATALOGUE",
 					})
 					.returning();
 				contact = newContact;
@@ -234,8 +242,8 @@ export const publicRouter = createTRPCRouter({
 			const productIds = items.map((i) => i.productId);
 			const dbProducts = await ctx.db.query.products.findMany({
 				where: and(
-					eq(ctx.db.schema.products.organizationId, orgId),
-					inArray(ctx.db.schema.products.id, productIds),
+					eq(products.organizationId, orgId),
+					inArray(products.id, productIds),
 				),
 			});
 			const productMap = new Map(dbProducts.map((p) => [p.id, p]));
@@ -254,25 +262,31 @@ export const publicRouter = createTRPCRouter({
 
 			// Create Quote
 			const [quote] = await ctx.db
-				.insert(ctx.db.schema.quotes)
+				.insert(quotes)
 				.values({
 					organizationId: orgId,
 					quoteNumber,
-					companyId: contact.companyId,
-					contactId: contact.id,
+					companyId: contact?.companyId ?? null,
 					status: "REQUESTED",
-					subtotal: totalAmount,
+					date: new Date(),
 					totalAmount: totalAmount,
 				})
 				.returning();
 
+			if (!quote) {
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "Failed to create quote request",
+				});
+			}
+
 			// Create Notification for the org
 			const orgUsers = await ctx.db.query.organizationMembers.findMany({
-				where: eq(ctx.db.schema.organizationMembers.organizationId, orgId),
+				where: eq(organizationMembers.organizationId, orgId),
 			});
 
 			for (const member of orgUsers) {
-				await ctx.db.insert(ctx.db.schema.notifications).values({
+				await ctx.db.insert(notifications).values({
 					organizationId: orgId,
 					userId: member.userId,
 					title: "New Quote Request",

@@ -82,7 +82,7 @@ export const clientSubscriptionsRouter = createTRPCRouter({
 					companyId: input.companyId,
 					productId: input.productId,
 					status: "ACTIVE",
-					billingCycle: input.billingCycle,
+					billingCycle: input.billingCycle as any,
 					price: input.price,
 					startDate: input.startDate,
 					nextRenewalDate: nextRenewalDate,

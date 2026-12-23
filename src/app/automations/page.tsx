@@ -288,7 +288,7 @@ export default function AutomationsPage() {
 															<Badge variant="outline">{comm.type}</Badge>
 														</TableCell>
 														<TableCell className="font-semibold text-foreground text-xs">
-															{comm.company?.name || "Direct Customer"}
+															{(comm as Record<string, any>).company?.name || "Direct Customer"}
 														</TableCell>
 														<TableCell className="font-medium text-foreground text-xs">
 															{comm.subject}
