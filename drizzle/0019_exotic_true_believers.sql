@@ -1,0 +1,1 @@
+ALTER TABLE "devcrm_product" ADD COLUMN "hsnSacCode" varchar(20);

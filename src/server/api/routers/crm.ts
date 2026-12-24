@@ -280,6 +280,7 @@ export const crmRouter = createTRPCRouter({
 				countryCode: z.string().optional(),
 				country: z.string().optional(),
 				currency: z.string().optional(),
+				defaultCurrency: z.string().trim().length(3).optional(),
 				hasGst: z.boolean().default(false),
 				gstin: z.string().optional(),
 				businessPan: z.string().optional(),

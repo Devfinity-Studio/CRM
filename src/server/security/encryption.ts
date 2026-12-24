@@ -77,7 +77,10 @@ export function decryptPII(ciphertext: string | null | undefined): string {
 
 		return decrypted.toString("utf8");
 	} catch (err) {
-		console.error("[PII Decryption Failed] Tag mismatch or corrupt ciphertext:", err);
+		console.error(
+			"[PII Decryption Failed] Tag mismatch or corrupt ciphertext:",
+			err,
+		);
 		return "[RESTRICTED_PII]";
 	}
 }
@@ -120,4 +123,96 @@ export function maskPassport(val: string | null | undefined): string {
 		return `${firstChar}XXXX${clean.slice(-3)}`;
 	}
 	return "XXXXXX";
+}
+
+// ============================================================================
+// Tenant Payment Gateway Secret Encryption (AES-256-GCM via ENCRYPTION_KEY)
+// ============================================================================
+
+const DEV_FALLBACK_HEX =
+	"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+function getSecretEncryptionKey(): Buffer {
+	const rawHex = process.env.ENCRYPTION_KEY?.trim();
+	if (rawHex && /^[0-9a-fA-F]{64}$/.test(rawHex)) {
+		return Buffer.from(rawHex, "hex");
+	}
+	if (process.env.NODE_ENV === "production") {
+		throw new Error(
+			"ENCRYPTION_KEY must be set to a 64-character hex string (32 bytes) in production.",
+		);
+	}
+	return Buffer.from(DEV_FALLBACK_HEX, "hex");
+}
+
+/**
+ * Encrypts a sensitive gateway credential using AES-256-GCM with a 96-bit IV.
+ * Output format: enc:v1:<iv_hex>:<auth_tag_hex>:<ciphertext_hex>
+ */
+export function encryptSecret(plaintext: string): string {
+	const trimmed = plaintext.trim();
+	if (!trimmed) {
+		throw new Error("Cannot encrypt an empty secret");
+	}
+	if (trimmed.startsWith("enc:v1:")) {
+		return trimmed;
+	}
+	const key = getSecretEncryptionKey();
+	const iv = crypto.randomBytes(12);
+	const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+	const encrypted = Buffer.concat([
+		cipher.update(trimmed, "utf8"),
+		cipher.final(),
+	]);
+	const authTag = cipher.getAuthTag();
+	return `enc:v1:${iv.toString("hex")}:${authTag.toString("hex")}:${encrypted.toString("hex")}`;
+}
+
+/**
+ * Decrypts a secret encrypted by encryptSecret().
+ */
+export function decryptSecret(ciphertext: string): string {
+	const trimmed = ciphertext.trim();
+	if (!trimmed.startsWith("enc:v1:")) {
+		return trimmed;
+	}
+	const parts = trimmed.split(":");
+	if (parts.length !== 5) {
+		throw new Error("Invalid encrypted secret envelope format");
+	}
+	const key = getSecretEncryptionKey();
+	const iv = Buffer.from(parts[2]!, "hex");
+	const authTag = Buffer.from(parts[3]!, "hex");
+	const encryptedData = Buffer.from(parts[4]!, "hex");
+
+	const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+	decipher.setAuthTag(authTag);
+	const decrypted = Buffer.concat([
+		decipher.update(encryptedData),
+		decipher.final(),
+	]);
+	return decrypted.toString("utf8");
+}
+
+/**
+ * Returns a masked representation showing only the last 4 characters.
+ * Never returns plaintext or decrypted full secrets.
+ */
+export function maskSecret(
+	secretOrEncrypted: string | null | undefined,
+): string {
+	if (!secretOrEncrypted) return "";
+	let plain = secretOrEncrypted;
+	if (plain.startsWith("enc:v1:")) {
+		try {
+			plain = decryptSecret(plain);
+		} catch {
+			return "••••••••";
+		}
+	}
+	const trimmed = plain.trim();
+	if (trimmed.length <= 4) {
+		return "••••";
+	}
+	return `••••••••${trimmed.slice(-4)}`;
 }

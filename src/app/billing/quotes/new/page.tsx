@@ -6,6 +6,10 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ClientDropdown } from "~/components/billing/shared/client-dropdown";
+import {
+	CurrencyFxControl,
+	getCurrencySymbol,
+} from "~/components/billing/shared/currency-fx-control";
 import { PricingSummarySection } from "~/components/billing/shared/pricing-summary-section";
 import { SignaturePadModal } from "~/components/billing/shared/signature-pad-modal";
 import { TermsAndConditionsSection } from "~/components/billing/shared/terms-and-conditions-section";
@@ -55,6 +59,19 @@ export default function NewQuotePage() {
 
 	const [items, setItems] = useState<LineItem[]>([]);
 	const [quoteData, setQuoteData] = useState<DocumentData>(defaultDocumentData);
+	const [docCurrency, setDocCurrency] = useState("INR");
+	const [exchangeRate, setExchangeRate] = useState(1);
+
+	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
+	const baseCurrency = (
+		layoutData?.activeOrganization?.currency || "INR"
+	).toUpperCase();
+
+	useEffect(() => {
+		if (layoutData?.activeOrganization?.currency) {
+			setDocCurrency(layoutData.activeOrganization.currency.toUpperCase());
+		}
+	}, [layoutData?.activeOrganization?.currency]);
 
 	const [signatureModalOpen, setSignatureModalOpen] = useState(false);
 	const [emailError, setEmailError] = useState("");
@@ -62,7 +79,8 @@ export default function NewQuotePage() {
 
 	const subtotal = items.reduce((sum, item) => sum + item.amount, 0);
 	const taxAmount = Math.floor(
-		subtotal * (((quoteData.taxConfig as Record<string, any>).percent || 0) / 100),
+		subtotal *
+			(((quoteData.taxConfig as Record<string, any>).percent || 0) / 100),
 	);
 	const totalAmount = subtotal + taxAmount;
 
@@ -128,6 +146,8 @@ export default function NewQuotePage() {
 				notes: "",
 				terms: quoteData.termsList,
 				contactEmail: quoteData.contactEmail,
+				currency: docCurrency,
+				exchangeRate,
 				contactPhone: quoteData.contactPhone,
 			},
 			{
@@ -145,29 +165,29 @@ export default function NewQuotePage() {
 	return (
 		<DashboardLayout>
 			<div className="mx-auto max-w-5xl px-3 pt-6 pb-28 sm:px-6 sm:pt-8">
-				<div className="mb-6 flex flex-col gap-2 border-border/70 border-b pb-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+				<div className="border-border/70 mb-6 flex flex-col gap-2 border-b pb-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
 					<div>
-						<h2 className="font-bold text-2xl tracking-tight sm:text-3xl">
+						<h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
 							Create Quotation
 						</h2>
-						<p className="mt-1 text-muted-foreground text-xs sm:text-sm">
+						<p className="text-muted-foreground mt-1 text-xs sm:text-sm">
 							Build a professional quotation or estimate.
 						</p>
 					</div>
 				</div>
 
-				<div className="overflow-hidden rounded-2xl border border-border/70 bg-card/85 shadow-sm backdrop-blur-md">
-					<div className="border-border/70 border-b p-4 sm:p-8 pb-6">
+				<div className="border-border/70 bg-card/85 overflow-hidden rounded-2xl border shadow-sm backdrop-blur-md">
+					<div className="border-border/70 border-b p-4 pb-6 sm:p-8">
 						<div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
 							<div className="flex-1 space-y-6">
 								<Input
-									className="-ml-1 h-12 w-full max-w-sm border-dashed bg-transparent px-2 font-bold text-2xl uppercase tracking-tight hover:bg-accent/40 sm:text-3xl"
+									className="hover:bg-accent/40 -ml-1 h-12 w-full max-w-sm border-dashed bg-transparent px-2 text-2xl font-bold tracking-tight uppercase sm:text-3xl"
 									onChange={(e) => setTitle(e.target.value)}
 									value={title}
 								/>
 
 								<div className="flex w-full max-w-md flex-col gap-1.5">
-									<Label className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+									<Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 										Quote For
 									</Label>
 									<ClientDropdown
@@ -186,7 +206,9 @@ export default function NewQuotePage() {
 												onBlur={(e) => {
 													const res = emailSchema.safeParse(e.target.value);
 													if (!res.success)
-														setEmailError(res.error.errors[0]?.message || "Invalid email");
+														setEmailError(
+															res.error.errors[0]?.message || "Invalid email",
+														);
 												}}
 												onChange={(e) => {
 													setQuoteData({
@@ -199,7 +221,9 @@ export default function NewQuotePage() {
 												value={quoteData.contactEmail || ""}
 											/>
 											{emailError && (
-												<p className="text-[10px] text-destructive">{emailError}</p>
+												<p className="text-destructive text-[10px]">
+													{emailError}
+												</p>
 											)}
 										</div>
 										<div className="space-y-1">
@@ -211,7 +235,9 @@ export default function NewQuotePage() {
 												onBlur={(e) => {
 													const res = phoneSchema.safeParse(e.target.value);
 													if (!res.success)
-														setPhoneError(res.error.errors[0]?.message || "Invalid phone");
+														setPhoneError(
+															res.error.errors[0]?.message || "Invalid phone",
+														);
 												}}
 												onChange={(e) => {
 													setQuoteData({
@@ -224,14 +250,16 @@ export default function NewQuotePage() {
 												value={quoteData.contactPhone || ""}
 											/>
 											{phoneError && (
-												<p className="text-[10px] text-destructive">{phoneError}</p>
+												<p className="text-destructive text-[10px]">
+													{phoneError}
+												</p>
 											)}
 										</div>
 									</div>
 								</div>
 							</div>
 
-							<div className="w-full lg:max-w-xs space-y-4">
+							<div className="w-full space-y-4 lg:max-w-xs">
 								<FileUploadDropzone
 									className="h-24 w-full"
 									currentImageUrl={quoteData.logoUrl}
@@ -245,7 +273,7 @@ export default function NewQuotePage() {
 								/>
 
 								<div className="grid grid-cols-[100px_1fr] items-start gap-2">
-									<Label className="mt-2 font-medium text-muted-foreground text-sm">
+									<Label className="text-muted-foreground mt-2 text-sm font-medium">
 										Quote #
 									</Label>
 									<div className="space-y-1">
@@ -255,7 +283,7 @@ export default function NewQuotePage() {
 											value={quoteNumber}
 										/>
 										{nextNumberData?.lastDocument && (
-											<p className="text-[10px] text-muted-foreground">
+											<p className="text-muted-foreground text-[10px]">
 												Last Quote: {nextNumberData.lastDocument.number} (
 												{new Date(
 													nextNumberData.lastDocument.date,
@@ -266,13 +294,13 @@ export default function NewQuotePage() {
 									</div>
 								</div>
 								<div className="grid grid-cols-[100px_1fr] items-center gap-2">
-									<Label className="font-medium text-muted-foreground text-sm">
+									<Label className="text-muted-foreground text-sm font-medium">
 										Date
 									</Label>
 									<DatePicker date={date} setDate={setDate} />
 								</div>
 								<div className="grid grid-cols-[100px_1fr] items-center gap-2">
-									<Label className="font-medium text-muted-foreground text-sm">
+									<Label className="text-muted-foreground text-sm font-medium">
 										Expiry Date
 									</Label>
 									<DatePicker date={dueDate} setDate={setDueDate} />
@@ -281,15 +309,23 @@ export default function NewQuotePage() {
 						</div>
 					</div>
 
-					<div className="p-4 sm:p-8 pb-4">
+					<div className="space-y-4 p-4 pb-4 sm:p-8">
+						<CurrencyFxControl
+							baseCurrency={baseCurrency}
+							currency={docCurrency}
+							exchangeRate={exchangeRate}
+							onCurrencyChange={setDocCurrency}
+							onExchangeRateChange={setExchangeRate}
+							totalAmountCents={totalAmount}
+						/>
 						<LineItemsTable
-							currencySymbol="₹"
+							currencySymbol={getCurrencySymbol(docCurrency)}
 							items={items}
 							onChange={setItems}
 						/>
 					</div>
 
-					<div className="p-4 sm:px-8 pb-4">
+					<div className="p-4 pb-4 sm:px-8">
 						<PricingSummarySection
 							data={quoteData}
 							onChange={setQuoteData}
@@ -297,19 +333,19 @@ export default function NewQuotePage() {
 						/>
 					</div>
 
-					<div className="p-4 sm:px-8 pb-8">
+					<div className="p-4 pb-8 sm:px-8">
 						<TermsAndConditionsSection
 							data={quoteData}
 							onChange={setQuoteData}
 						/>
 					</div>
 
-					<div className="mt-8 flex flex-col items-end border-border/70 border-t p-4 sm:px-8 pt-8 pb-8">
+					<div className="border-border/70 mt-8 flex flex-col items-end border-t p-4 pt-8 pb-8 sm:px-8">
 						{quoteData.signatureUrl ? (
 							<div className="flex flex-col items-center gap-2">
 								<img
 									alt="Signature"
-									className="h-24 rounded-lg border border-border/70 object-contain p-2"
+									className="border-border/70 h-24 rounded-lg border object-contain p-2"
 									src={quoteData.signatureUrl}
 								/>
 								<Button
@@ -335,7 +371,7 @@ export default function NewQuotePage() {
 					</div>
 				</div>
 
-				<div className="mt-8 flex flex-col sm:flex-row justify-end gap-3">
+				<div className="mt-8 flex flex-col justify-end gap-3 sm:flex-row">
 					<Button
 						className="min-h-[44px] sm:min-h-0"
 						disabled={createQuote.isPending}

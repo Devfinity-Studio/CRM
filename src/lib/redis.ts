@@ -4,7 +4,9 @@ import { Redis } from "@upstash/redis";
 const MAINTENANCE_KEY = "devcrm:global:maintenance_mode";
 
 // Dev/test-only in-memory fallback state (never used in production)
-let devMaintenanceMode = false;
+const globalForRedisFallback = globalThis as unknown as {
+	__devcrmMaintenanceMode?: boolean;
+};
 const devRateLimitStore = new Map<string, number[]>();
 const devLocks = new Set<string>();
 
@@ -37,7 +39,7 @@ export async function setMaintenanceMode(enabled: boolean): Promise<void> {
 	}
 
 	if (process.env.NODE_ENV !== "production") {
-		devMaintenanceMode = enabled;
+		globalForRedisFallback.__devcrmMaintenanceMode = enabled;
 	}
 }
 
@@ -58,7 +60,7 @@ export async function getMaintenanceMode(): Promise<boolean> {
 	}
 
 	if (process.env.NODE_ENV !== "production") {
-		return devMaintenanceMode;
+		return Boolean(globalForRedisFallback.__devcrmMaintenanceMode);
 	}
 
 	return false;
@@ -157,7 +159,7 @@ export async function checkRateLimit(
 export function resetDevRateLimitStore(): void {
 	devRateLimitStore.clear();
 	devLocks.clear();
-	devMaintenanceMode = false;
+	globalForRedisFallback.__devcrmMaintenanceMode = false;
 }
 
 /**

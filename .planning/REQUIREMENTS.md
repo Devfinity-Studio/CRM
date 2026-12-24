@@ -32,3 +32,39 @@ Deliver an enterprise-grade Super Admin command center for DevCRM. Enable platfo
 - [x] **REQ-59-03**: Implement session revocation procedure (`revokeUserSessions`) immediately terminating active sessions for suspended or compromised accounts.
 - [x] **REQ-59-04**: Update `/superadmin` navigation sidebar with dedicated links for Overview, Tenants, Plans, Features, Integrations, Audit Logs, and Global Users.
 - [x] **REQ-59-05**: Comprehensive verification: 100% Vitest test pass rate and clean Next.js production build (`pnpm build`) covering all static and dynamic routes.
+
+---
+
+# Milestone 24: Monetization, Portal & Customer Experience - Requirements
+
+### Phase 68: Tenant Online Invoice Payments
+- [x] **REQ-68-01**: AES-256-GCM encrypted tenant gateway credentials (`devcrm_tenant_payment_gateway`) using `ENCRYPTION_KEY`, returning only masked last-4 chars.
+- [x] **REQ-68-02**: Tenant Payment Settings UI (`/settings/payments`) gated by `online_invoice_payments` entitlement.
+- [x] **REQ-68-03**: Public Invoice "Pay Now" checkout flow (`/public/invoice/[id]`) supporting Razorpay & Stripe with offline bank fallback.
+- [x] **REQ-68-04**: Idempotent tenant payment webhook reconciliation (`/api/webhooks/tenant-payments/[provider]/[orgId]`) updating `payments`, `invoices.balanceDue`/`status`, emitting `invoice.paid`, and enqueueing receipt emails.
+
+### Phase 70: Automated Playwright E2E Suite
+- [x] **REQ-70-01**: Install `@playwright/test`, configure `playwright.config.ts`, and add `test:e2e` / `test:e2e:ui` scripts.
+- [x] **REQ-70-02**: Deterministic E2E DB seed & auth helpers (`e2e/helpers/`).
+- [x] **REQ-70-03**: Core E2E specs (`auth-onboarding.spec.ts`, `crm-revenue-flow.spec.ts`, `superadmin-controls.spec.ts`, `security-guards.spec.ts`).
+- [x] **REQ-70-04**: CI workflow integration in `.github/workflows/ci.yml`.
+
+### Phase 71: Multi-Currency & Zero-Cost FX Engine
+- [x] **REQ-71-01**: Schema updates (`baseCurrency`, `defaultCurrency`, `currency`, `exchangeRate`, `baseCurrencyTotal`, `exchange_rates`).
+- [x] **REQ-71-02**: Frankfurter v2 API FX engine (`src/server/finance/fx-engine.ts`) with Redis + PostgreSQL fallback & locked FX math.
+- [x] **REQ-71-03**: Organization/client currency UI, Quote/Invoice FX controls, `DocumentViewer`, and base-currency reporting.
+
+---
+
+# Milestone 25: Accounting, Compliance & Data Portability - Requirements
+
+### Phase 72: Accounting, GSTR-1 & Data Portability Exports
+- [x] **REQ-72-01**: Optional `hsnSacCode` on `products` & `LineItem`, plus `accounting_reports` feature flag.
+- [x] **REQ-72-02**: GSTR-1 classification & export engine (`B2B`, `B2CL`, `B2CS`, `EXP`, `CDNR`, `HSN`), GST Offline JSON, CSV, and Tally Sales Register CSV.
+- [x] **REQ-72-03**: `/billing/reports` UI and Owner-only Tenant Data Portability export in `/settings/organization`.
+
+### Phase 73: Commercial Launch Pages, Live Pricing & Launch SEO
+- [x] **REQ-73-01**: Flagship `/` landing page and live DB-backed `/pricing` page with Monthly/Annual toggle.
+- [x] **REQ-73-02**: Legal & compliance pages (`/privacy`, `/terms`, `/refund`) whitelisted as public routes.
+- [x] **REQ-73-03**: `robots.ts`, `sitemap.ts`, and OpenGraph/Twitter/canonical SEO metadata in `layout.tsx`.
+- [x] **REQ-73-04**: Playwright E2E coverage for launch pages and `/billing/reports`.

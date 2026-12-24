@@ -101,32 +101,34 @@ export function LedgerView({ companyId }: { companyId: string }) {
 		};
 	}, [ledger]);
 
+	const ledgerCurrency = ledger?.baseCurrency || "USD";
+
 	const formatCurrency = (cents: number) => {
 		return new Intl.NumberFormat("en-US", {
 			style: "currency",
-			currency: "USD",
-			maximumFractionDigits: 0,
+			currency: ledgerCurrency,
+			maximumFractionDigits: 2,
 		}).format(cents / 100);
 	};
 
 	const formatCurrencyExact = (cents: number) => {
 		return new Intl.NumberFormat("en-US", {
 			style: "currency",
-			currency: "USD",
+			currency: ledgerCurrency,
 		}).format(cents / 100);
 	};
 
 	return (
 		<div className="space-y-6">
 			{/* Date Filters & Statement Action */}
-			<div className="flex flex-col gap-4 rounded-2xl border border-border/60 bg-card/60 p-4 shadow-sm backdrop-blur-sm md:flex-row md:items-center md:justify-between">
+			<div className="border-border/60 bg-card/60 flex flex-col gap-4 rounded-2xl border p-4 shadow-sm backdrop-blur-sm md:flex-row md:items-center md:justify-between">
 				<div className="flex flex-wrap items-center gap-3">
 					<div className="flex items-center gap-2">
-						<span className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
+						<span className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
 							From:
 						</span>
 						<input
-							className="h-8 rounded-lg border border-input bg-background/50 px-2.5 font-mono text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500"
+							className="border-input bg-background/50 h-8 rounded-lg border px-2.5 font-mono text-xs focus-visible:ring-1 focus-visible:ring-indigo-500 focus-visible:outline-none"
 							onChange={(e) => {
 								if (e.target.value) {
 									setStartDate(new Date(e.target.value));
@@ -137,11 +139,11 @@ export function LedgerView({ companyId }: { companyId: string }) {
 						/>
 					</div>
 					<div className="flex items-center gap-2">
-						<span className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
+						<span className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
 							To:
 						</span>
 						<input
-							className="h-8 rounded-lg border border-input bg-background/50 px-2.5 font-mono text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500"
+							className="border-input bg-background/50 h-8 rounded-lg border px-2.5 font-mono text-xs focus-visible:ring-1 focus-visible:ring-indigo-500 focus-visible:outline-none"
 							onChange={(e) => {
 								if (e.target.value) {
 									setEndDate(new Date(e.target.value));
@@ -153,7 +155,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 					</div>
 
 					{/* Quick Presets */}
-					<div className="flex items-center gap-1 border-border/60 border-l pl-3">
+					<div className="border-border/60 flex items-center gap-1 border-l pl-3">
 						<Button
 							className="h-7 rounded-full px-2.5 text-xs"
 							onClick={() => {
@@ -203,7 +205,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 
 				<div className="flex items-center gap-2">
 					<Button
-						className="h-8 bg-gradient-to-r from-indigo-500 to-indigo-600 text-white text-xs shadow-indigo-500/20 shadow-sm hover:from-indigo-600 hover:to-indigo-700"
+						className="h-8 bg-gradient-to-r from-indigo-500 to-indigo-600 text-xs text-white shadow-sm shadow-indigo-500/20 hover:from-indigo-600 hover:to-indigo-700"
 						disabled={generateMutation.isPending || isLoading}
 						onClick={handleGenerate}
 						size="sm"
@@ -221,17 +223,17 @@ export function LedgerView({ companyId }: { companyId: string }) {
 			{/* Running Balance Summary Scorecards */}
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 				{/* Opening Balance */}
-				<Card className="border border-border/60 bg-card/60 shadow-sm backdrop-blur-sm transition-all hover:border-indigo-500/20">
+				<Card className="border-border/60 bg-card/60 border shadow-sm backdrop-blur-sm transition-all hover:border-indigo-500/20">
 					<CardHeader className="flex flex-row items-center justify-between pb-2">
-						<CardTitle className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
+						<CardTitle className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
 							Opening Balance
 						</CardTitle>
-						<div className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/80 bg-muted/60 text-muted-foreground">
+						<div className="border-border/80 bg-muted/60 text-muted-foreground flex h-8 w-8 items-center justify-center rounded-lg border">
 							<History className="h-4 w-4" />
 						</div>
 					</CardHeader>
 					<CardContent className="space-y-1">
-						<div className="font-bold font-mono text-2xl tracking-tight">
+						<div className="font-mono text-2xl font-bold tracking-tight">
 							{isLoading ? "—" : formatCurrency(ledger?.openingBalance ?? 0)}
 						</div>
 						<p className="text-muted-foreground text-xs">
@@ -241,9 +243,9 @@ export function LedgerView({ companyId }: { companyId: string }) {
 				</Card>
 
 				{/* Total Invoiced (Debits) */}
-				<Card className="border border-border/60 bg-card/60 shadow-sm backdrop-blur-sm transition-all hover:border-indigo-500/30">
+				<Card className="border-border/60 bg-card/60 border shadow-sm backdrop-blur-sm transition-all hover:border-indigo-500/30">
 					<CardHeader className="flex flex-row items-center justify-between pb-2">
-						<CardTitle className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
+						<CardTitle className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
 							Invoiced (Debits)
 						</CardTitle>
 						<div className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-500/20 bg-indigo-500/10 text-indigo-500">
@@ -251,7 +253,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 						</div>
 					</CardHeader>
 					<CardContent className="space-y-1">
-						<div className="font-bold font-mono text-2xl text-indigo-500 tracking-tight">
+						<div className="font-mono text-2xl font-bold tracking-tight text-indigo-500">
 							{isLoading ? "—" : formatCurrency(summary.totalDebits)}
 						</div>
 						<p className="text-muted-foreground text-xs">
@@ -261,9 +263,9 @@ export function LedgerView({ companyId }: { companyId: string }) {
 				</Card>
 
 				{/* Total Paid (Credits) */}
-				<Card className="border border-border/60 bg-card/60 shadow-sm backdrop-blur-sm transition-all hover:border-emerald-500/30">
+				<Card className="border-border/60 bg-card/60 border shadow-sm backdrop-blur-sm transition-all hover:border-emerald-500/30">
 					<CardHeader className="flex flex-row items-center justify-between pb-2">
-						<CardTitle className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
+						<CardTitle className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
 							Payments (Credits)
 						</CardTitle>
 						<div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
@@ -271,7 +273,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 						</div>
 					</CardHeader>
 					<CardContent className="space-y-1">
-						<div className="font-bold font-mono text-2xl text-emerald-500 tracking-tight">
+						<div className="font-mono text-2xl font-bold tracking-tight text-emerald-500">
 							{isLoading ? "—" : formatCurrency(summary.totalCredits)}
 						</div>
 						<p className="text-muted-foreground text-xs">
@@ -281,9 +283,9 @@ export function LedgerView({ companyId }: { companyId: string }) {
 				</Card>
 
 				{/* Net Closing Balance */}
-				<Card className="border border-border/60 bg-card/60 shadow-sm backdrop-blur-sm transition-all hover:border-indigo-500/30">
+				<Card className="border-border/60 bg-card/60 border shadow-sm backdrop-blur-sm transition-all hover:border-indigo-500/30">
 					<CardHeader className="flex flex-row items-center justify-between pb-2">
-						<CardTitle className="font-medium text-muted-foreground text-xs uppercase tracking-wider">
+						<CardTitle className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
 							Closing Balance
 						</CardTitle>
 						<div className="flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-500/20 bg-indigo-500/10 text-indigo-500">
@@ -291,7 +293,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 						</div>
 					</CardHeader>
 					<CardContent className="space-y-1">
-						<div className="font-bold font-mono text-2xl tracking-tight">
+						<div className="font-mono text-2xl font-bold tracking-tight">
 							{isLoading ? "—" : formatCurrency(ledger?.closingBalance ?? 0)}
 						</div>
 						<p className="text-muted-foreground text-xs">
@@ -305,7 +307,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 			<div className="space-y-3">
 				<div className="flex items-center justify-between">
 					<div>
-						<h3 className="font-semibold text-base text-foreground">
+						<h3 className="text-foreground text-base font-semibold">
 							Transaction Ledger
 						</h3>
 						<p className="text-muted-foreground text-xs">
@@ -315,9 +317,9 @@ export function LedgerView({ companyId }: { companyId: string }) {
 					</div>
 				</div>
 
-				<div className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 shadow-sm backdrop-blur-sm">
+				<div className="border-border/60 bg-card/60 overflow-hidden rounded-2xl border shadow-sm backdrop-blur-sm">
 					{isLoading ? (
-						<div className="p-12 text-center text-muted-foreground text-sm">
+						<div className="text-muted-foreground p-12 text-center text-sm">
 							<div className="mx-auto mb-3 h-6 w-6 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
 							Loading ledger transactions...
 						</div>
@@ -326,19 +328,19 @@ export function LedgerView({ companyId }: { companyId: string }) {
 							<Table>
 								<TableHeader className="bg-muted/30">
 									<TableRow className="border-border/60 hover:bg-transparent">
-										<TableHead className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+										<TableHead className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 											Date
 										</TableHead>
-										<TableHead className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+										<TableHead className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 											Type & Description
 										</TableHead>
-										<TableHead className="text-right font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+										<TableHead className="text-muted-foreground text-right text-xs font-semibold tracking-wider uppercase">
 											Debit (+)
 										</TableHead>
-										<TableHead className="text-right font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+										<TableHead className="text-muted-foreground text-right text-xs font-semibold tracking-wider uppercase">
 											Credit (-)
 										</TableHead>
-										<TableHead className="text-right font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+										<TableHead className="text-muted-foreground text-right text-xs font-semibold tracking-wider uppercase">
 											Running Balance
 										</TableHead>
 									</TableRow>
@@ -350,17 +352,17 @@ export function LedgerView({ companyId }: { companyId: string }) {
 											{format(startDate, "MMM d, yyyy")}
 										</TableCell>
 										<TableCell className="text-muted-foreground text-sm">
-											<span className="font-medium text-foreground">
+											<span className="text-foreground font-medium">
 												Opening Balance
 											</span>
 										</TableCell>
-										<TableCell className="text-right font-mono text-muted-foreground text-xs">
+										<TableCell className="text-muted-foreground text-right font-mono text-xs">
 											—
 										</TableCell>
-										<TableCell className="text-right font-mono text-muted-foreground text-xs">
+										<TableCell className="text-muted-foreground text-right font-mono text-xs">
 											—
 										</TableCell>
-										<TableCell className="text-right font-mono font-semibold text-foreground text-sm">
+										<TableCell className="text-foreground text-right font-mono text-sm font-semibold">
 											{formatCurrencyExact(ledger?.openingBalance ?? 0)}
 										</TableCell>
 									</TableRow>
@@ -369,7 +371,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 									{((ledger?.transactions as LedgerTransaction[]) || []).map(
 										(t) => (
 											<TableRow
-												className="border-border/40 transition-colors hover:bg-muted/20"
+												className="border-border/40 hover:bg-muted/20 transition-colors"
 												key={t.id}
 											>
 												<TableCell className="text-muted-foreground text-xs">
@@ -380,7 +382,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 												<TableCell>
 													<div className="flex items-center gap-2">
 														<span
-															className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium text-[10px] ${
+															className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${
 																t.isDebit
 																	? "border-indigo-500/20 bg-indigo-500/10 text-indigo-500"
 																	: "border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
@@ -393,13 +395,13 @@ export function LedgerView({ companyId }: { companyId: string }) {
 														</span>
 													</div>
 												</TableCell>
-												<TableCell className="text-right font-mono text-foreground text-sm">
+												<TableCell className="text-foreground text-right font-mono text-sm">
 													{t.isDebit ? formatCurrencyExact(t.amount) : "—"}
 												</TableCell>
-												<TableCell className="text-right font-mono text-emerald-500 text-sm">
+												<TableCell className="text-right font-mono text-sm text-emerald-500">
 													{!t.isDebit ? formatCurrencyExact(t.amount) : "—"}
 												</TableCell>
-												<TableCell className="text-right font-medium font-mono text-foreground text-sm">
+												<TableCell className="text-foreground text-right font-mono text-sm font-medium">
 													{formatCurrencyExact(t.balance)}
 												</TableCell>
 											</TableRow>
@@ -410,7 +412,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 										ledger.transactions.length === 0) && (
 										<TableRow>
 											<TableCell
-												className="py-8 text-center text-muted-foreground text-xs"
+												className="text-muted-foreground py-8 text-center text-xs"
 												colSpan={5}
 											>
 												No transactions recorded during this period.
@@ -426,13 +428,13 @@ export function LedgerView({ companyId }: { companyId: string }) {
 										<TableCell className="text-foreground text-sm">
 											Closing Balance
 										</TableCell>
-										<TableCell className="text-right font-mono text-muted-foreground text-xs">
+										<TableCell className="text-muted-foreground text-right font-mono text-xs">
 											—
 										</TableCell>
-										<TableCell className="text-right font-mono text-muted-foreground text-xs">
+										<TableCell className="text-muted-foreground text-right font-mono text-xs">
 											—
 										</TableCell>
-										<TableCell className="text-right font-bold font-mono text-foreground text-sm">
+										<TableCell className="text-foreground text-right font-mono text-sm font-bold">
 											{formatCurrencyExact(ledger?.closingBalance ?? 0)}
 										</TableCell>
 									</TableRow>
@@ -447,7 +449,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 			<div className="space-y-3 pt-2">
 				<div className="flex items-center justify-between">
 					<div>
-						<h3 className="font-semibold text-base text-foreground">
+						<h3 className="text-foreground text-base font-semibold">
 							Historical Statement Snapshots
 						</h3>
 						<p className="text-muted-foreground text-xs">
@@ -456,23 +458,23 @@ export function LedgerView({ companyId }: { companyId: string }) {
 					</div>
 				</div>
 
-				<div className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 shadow-sm backdrop-blur-sm">
+				<div className="border-border/60 bg-card/60 overflow-hidden rounded-2xl border shadow-sm backdrop-blur-sm">
 					<Table>
 						<TableHeader className="bg-muted/30">
 							<TableRow className="border-border/60 hover:bg-transparent">
-								<TableHead className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+								<TableHead className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 									Statement #
 								</TableHead>
-								<TableHead className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+								<TableHead className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 									Statement Period
 								</TableHead>
-								<TableHead className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+								<TableHead className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 									Generated On
 								</TableHead>
-								<TableHead className="text-right font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+								<TableHead className="text-muted-foreground text-right text-xs font-semibold tracking-wider uppercase">
 									Closing Balance
 								</TableHead>
-								<TableHead className="w-[120px] text-right font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+								<TableHead className="text-muted-foreground w-[120px] text-right text-xs font-semibold tracking-wider uppercase">
 									Actions
 								</TableHead>
 							</TableRow>
@@ -481,10 +483,10 @@ export function LedgerView({ companyId }: { companyId: string }) {
 							{statements && statements.length > 0 ? (
 								statements.map((s) => (
 									<TableRow
-										className="border-border/40 transition-colors hover:bg-muted/20"
+										className="border-border/40 hover:bg-muted/20 transition-colors"
 										key={s.id}
 									>
-										<TableCell className="font-medium font-mono text-foreground text-sm">
+										<TableCell className="text-foreground font-mono text-sm font-medium">
 											{s.statementNumber}
 										</TableCell>
 										<TableCell className="text-muted-foreground text-xs">
@@ -501,13 +503,13 @@ export function LedgerView({ companyId }: { companyId: string }) {
 												? format(new Date(s.createdAt), "MMM d, yyyy")
 												: "—"}
 										</TableCell>
-										<TableCell className="text-right font-mono font-semibold text-foreground text-sm">
+										<TableCell className="text-foreground text-right font-mono text-sm font-semibold">
 											{formatCurrencyExact(s.closingBalance || 0)}
 										</TableCell>
 										<TableCell className="text-right">
 											<div className="flex items-center justify-end gap-1">
 												<Button
-													className="h-8 px-2 text-muted-foreground hover:text-foreground"
+													className="text-muted-foreground hover:text-foreground h-8 px-2"
 													onClick={() => {
 														navigator.clipboard.writeText(
 															`${window.location.origin}/public/statement/${s.id}`,
@@ -542,7 +544,7 @@ export function LedgerView({ companyId }: { companyId: string }) {
 							) : (
 								<TableRow>
 									<TableCell
-										className="py-8 text-center text-muted-foreground text-xs"
+										className="text-muted-foreground py-8 text-center text-xs"
 										colSpan={5}
 									>
 										No statement snapshots generated yet for this client.

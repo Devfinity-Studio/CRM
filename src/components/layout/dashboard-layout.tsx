@@ -74,12 +74,25 @@ export function DashboardLayout({
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
-	const { data: layoutData, isLoading } =
-		api.dashboard.getLayoutData.useQuery();
+	const {
+		data: layoutData,
+		isLoading,
+		error: layoutError,
+	} = api.dashboard.getLayoutData.useQuery();
 	const { data: clientFlagsData } = api.config.getClientFlags.useQuery();
 	const isSuperAdmin =
 		layoutData?.user?.systemRole === "SUPER_ADMIN" ||
 		userRole === "SUPER_ADMIN";
+
+	if (
+		!isLoading &&
+		(layoutData?.maintenanceMode ||
+			layoutError?.message?.includes("MAINTENANCE_MODE")) &&
+		!isSuperAdmin &&
+		typeof window !== "undefined"
+	) {
+		window.location.replace("/maintenance");
+	}
 	const canAdminTenant =
 		layoutData?.tenantRole === "OWNER" || layoutData?.tenantRole === "ADMIN";
 	const isOnboardingIncomplete =

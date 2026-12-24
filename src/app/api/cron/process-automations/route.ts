@@ -203,3 +203,7 @@ async function executeAction(
 		targetEntityId: entityId,
 	});
 }
+
+export async function GET(request: Request) {
+	return POST(request);
+}

@@ -4,8 +4,13 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import {
+	companies,
+	contacts,
+	deals,
+	invoices,
 	organizationMembers,
 	organizations,
+	products,
 	userSettings,
 	users,
 } from "~/server/db/schema";
@@ -119,7 +124,10 @@ export const settingsRouter = createTRPCRouter({
 				where: eq(users.id, ctx.session.user.id),
 			});
 			if (!user || !user.passwordHash) {
-				throw new TRPCError({ code: "NOT_FOUND", message: "User not found or credentials not initialized" });
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "User not found or credentials not initialized",
+				});
 			}
 
 			const isCurrentValid = await bcrypt.compare(
@@ -184,6 +192,7 @@ export const settingsRouter = createTRPCRouter({
 				logoUrl: z.string().optional(),
 				industry: z.string().optional(),
 				currency: z.string().optional(),
+				baseCurrency: z.string().trim().length(3).optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -205,12 +214,19 @@ export const settingsRouter = createTRPCRouter({
 				throw new TRPCError({ code: "FORBIDDEN", message: "Not authorized" });
 			}
 
+			const resolvedCurrency = (
+				input.baseCurrency ||
+				input.currency ||
+				"INR"
+			).toUpperCase();
+
 			await ctx.db
 				.update(organizations)
 				.set({
 					name: input.name,
 					logoUrl: input.logoUrl,
-					currency: input.currency,
+					currency: resolvedCurrency,
+					baseCurrency: resolvedCurrency,
 				})
 				.where(eq(organizations.id, orgId));
 
@@ -498,4 +514,101 @@ export const settingsRouter = createTRPCRouter({
 
 			return { success: true };
 		}),
+
+	exportTenantData: protectedProcedure.query(async ({ ctx }) => {
+		const member = await ctx.db.query.organizationMembers.findFirst({
+			where: eq(organizationMembers.userId, ctx.session.user.id),
+		});
+		const orgId = ctx.session.user.organizationId || member?.organizationId;
+		if (!orgId) {
+			throw new TRPCError({ code: "BAD_REQUEST", message: "No organization" });
+		}
+
+		if (ctx.session.user.systemRole !== "SUPER_ADMIN") {
+			const orgMember = await ctx.db.query.organizationMembers.findFirst({
+				where: and(
+					eq(organizationMembers.organizationId, orgId),
+					eq(organizationMembers.userId, ctx.session.user.id),
+				),
+			});
+			if (!orgMember || orgMember.role !== "OWNER") {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Only Workspace Owners can export full tenant data.",
+				});
+			}
+		}
+
+		const [org, orgCompanies, orgContacts, orgDeals, orgProducts, orgInvoices] =
+			await Promise.all([
+				ctx.db.query.organizations.findFirst({
+					where: eq(organizations.id, orgId),
+				}),
+				ctx.db.query.companies.findMany({
+					where: eq(companies.organizationId, orgId),
+				}),
+				ctx.db.query.contacts.findMany({
+					where: eq(contacts.organizationId, orgId),
+				}),
+				ctx.db.query.deals.findMany({
+					where: eq(deals.organizationId, orgId),
+				}),
+				ctx.db.query.products.findMany({
+					where: eq(products.organizationId, orgId),
+				}),
+				ctx.db.query.invoices.findMany({
+					where: eq(invoices.organizationId, orgId),
+				}),
+			]);
+
+		const toCsv = (rows: Record<string, unknown>[]) => {
+			if (rows.length === 0) return "";
+			const keys = Object.keys(rows[0]!);
+			const esc = (v: unknown) => {
+				const s =
+					v === null || v === undefined
+						? ""
+						: typeof v === "object"
+							? JSON.stringify(v)
+							: String(v);
+				return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+			};
+			return [
+				keys.join(","),
+				...rows.map((r) => keys.map((k) => esc(r[k])).join(",")),
+			].join("\n");
+		};
+
+		return {
+			exportedAt: new Date().toISOString(),
+			organization: org ? { id: org.id, name: org.name, slug: org.slug } : null,
+			counts: {
+				companies: orgCompanies.length,
+				contacts: orgContacts.length,
+				deals: orgDeals.length,
+				products: orgProducts.length,
+				invoices: orgInvoices.length,
+			},
+			jsonArchive: JSON.stringify(
+				{
+					exportedAt: new Date().toISOString(),
+					organization: org,
+					companies: orgCompanies,
+					contacts: orgContacts,
+					deals: orgDeals,
+					products: orgProducts,
+					invoices: orgInvoices,
+				},
+				null,
+				2,
+			),
+			csvFiles: {
+				companies: toCsv(orgCompanies as Record<string, unknown>[]),
+				contacts: toCsv(orgContacts as Record<string, unknown>[]),
+				deals: toCsv(orgDeals as Record<string, unknown>[]),
+				products: toCsv(orgProducts as Record<string, unknown>[]),
+				invoices: toCsv(orgInvoices as Record<string, unknown>[]),
+			},
+		};
+	}),
 });

@@ -14,6 +14,8 @@ export const navItemConfigSchema = z.object({
 			"hasQuotes",
 			"hasInvoicing",
 			"hasAiInsights",
+			"online_invoice_payments",
+			"accounting_reports",
 		])
 		.optional(),
 });
@@ -39,6 +41,14 @@ export const PROTECTED_ROUTES = [
 
 export const AUTH_ROUTES = ["/login", "/register"] as const;
 
+export const PUBLIC_ROUTES = [
+	"/pricing",
+	"/privacy",
+	"/terms",
+	"/refund",
+	"/maintenance",
+] as const;
+
 export const MAINTENANCE_BYPASS_ROUTES = [
 	"/superadmin",
 	"/admin",
@@ -60,6 +70,11 @@ export const DASHBOARD_NAV_CONFIG: NavItemConfig[] = [
 		label: "Invoices & Quotes",
 		href: "/billing/invoices",
 		featureKey: "hasInvoicing",
+	},
+	{
+		label: "Accounting Reports",
+		href: "/billing/reports",
+		featureKey: "accounting_reports",
 	},
 	{
 		label: "Inventory",

@@ -10,6 +10,8 @@ export const FEATURE_KEYS = [
 	"hasQuotes",
 	"hasInvoicing",
 	"hasAiInsights",
+	"online_invoice_payments",
+	"accounting_reports",
 ] as const;
 
 export type RuntimeFeatureKey = (typeof FEATURE_KEYS)[number];
@@ -105,5 +107,23 @@ export const CANONICAL_FEATURES: Record<
 		defaultEnabled: false,
 		defaultRolloutPercentage: 0,
 		targetPlans: ["ENTERPRISE"],
+	},
+	online_invoice_payments: {
+		key: "online_invoice_payments",
+		name: "Online Invoice Payments",
+		description:
+			"Accept online invoice payments via tenant-connected Razorpay or Stripe gateways.",
+		defaultEnabled: true,
+		defaultRolloutPercentage: 100,
+		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+	},
+	accounting_reports: {
+		key: "accounting_reports",
+		name: "Accounting & GSTR-1 Reports",
+		description:
+			"GSTR-1 compliance exports, tax liability summaries, and Tally sales register CSV.",
+		defaultEnabled: true,
+		defaultRolloutPercentage: 100,
+		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
 	},
 };

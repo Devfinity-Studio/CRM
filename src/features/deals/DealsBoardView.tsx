@@ -19,7 +19,11 @@ import { api } from "~/trpc/react";
 export function DealsBoardView() {
 	const sessionContext = useSession();
 	const session = sessionContext?.data;
-	const orgId = session?.user?.organizationId as string;
+	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
+	const orgId =
+		(session?.user?.organizationId as string | undefined) ||
+		layoutData?.activeOrganization?.id ||
+		"";
 	const [dealDialogOpen, setDealDialogOpen] = useState(false);
 	const [selectedPipelineId, setSelectedPipelineId] = useState<string>("");
 
@@ -45,19 +49,19 @@ export function DealsBoardView() {
 		<>
 			<div className="mx-auto flex max-w-[1700px] flex-col gap-6 pb-8">
 				{/* Top Control Bar & Pipeline Summary */}
-				<section className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/75 p-6 shadow-sm backdrop-blur-md">
+				<section className="border-border/70 bg-card/75 relative overflow-hidden rounded-3xl border p-6 shadow-sm backdrop-blur-md">
 					<div className="relative z-10 flex flex-col gap-5">
 						<div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
 							<div className="flex flex-col gap-1.5">
 								<div className="flex items-center gap-2.5">
-									<span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary text-xs">
+									<span className="border-primary/20 bg-primary/10 text-primary rounded-full border px-2.5 py-0.5 text-xs font-semibold">
 										Sales Engine
 									</span>
 									<span className="text-muted-foreground text-xs">
 										Enterprise Pipeline Management
 									</span>
 								</div>
-								<h1 className="font-bold text-2xl text-foreground tracking-tight sm:text-3xl">
+								<h1 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
 									Deals & Pipeline
 								</h1>
 								<p className="text-muted-foreground text-sm">
@@ -73,7 +77,7 @@ export function DealsBoardView() {
 											onValueChange={setSelectedPipelineId}
 											value={selectedPipelineId}
 										>
-											<SelectTrigger className="h-9 rounded-xl border-border/80 bg-background/70 text-xs shadow-xs">
+											<SelectTrigger className="border-border/80 bg-background/70 h-9 rounded-xl text-xs shadow-xs">
 												<SelectValue placeholder="Select Pipeline" />
 											</SelectTrigger>
 											<SelectContent>
@@ -89,18 +93,18 @@ export function DealsBoardView() {
 
 								<Button
 									asChild
-									className="gap-2 rounded-xl border-border/80 bg-background/60 shadow-xs hover:bg-accent/60"
+									className="border-border/80 bg-background/60 hover:bg-accent/60 gap-2 rounded-xl shadow-xs"
 									size="sm"
 									variant="outline"
 								>
 									<Link href="/deals/forecast">
-										<BarChart3 className="h-4 w-4 text-primary" />
+										<BarChart3 className="text-primary h-4 w-4" />
 										<span className="text-xs">Forecast Analytics</span>
 									</Link>
 								</Button>
 
 								<Button
-									className="gap-1.5 rounded-xl bg-primary px-4 font-semibold text-primary-foreground text-xs shadow-xs transition-all hover:bg-primary/90"
+									className="bg-primary text-primary-foreground hover:bg-primary/90 gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-all"
 									onClick={() => setDealDialogOpen(true)}
 									size="sm"
 								>
@@ -112,12 +116,12 @@ export function DealsBoardView() {
 
 						{/* Pipeline Quick-Metric Cards */}
 						<div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4">
-							<div className="flex flex-col rounded-2xl border border-border/60 bg-background/50 p-3.5 shadow-2xs backdrop-blur-xs">
-								<span className="font-medium text-muted-foreground text-xs">
+							<div className="border-border/60 bg-background/50 flex flex-col rounded-2xl border p-3.5 shadow-2xs backdrop-blur-xs">
+								<span className="text-muted-foreground text-xs font-medium">
 									Pipeline Value
 								</span>
 								<div className="mt-1 flex items-baseline gap-1.5">
-									<span className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
+									<span className="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
 										$
 										{(
 											(metrics?.totalPipelineValue ?? 0) / 100 || 0
@@ -126,18 +130,18 @@ export function DealsBoardView() {
 											maximumFractionDigits: 0,
 										})}
 									</span>
-									<span className="font-medium text-[11px] text-emerald-500">
+									<span className="text-[11px] font-medium text-emerald-500">
 										Open
 									</span>
 								</div>
 							</div>
 
-							<div className="flex flex-col rounded-2xl border border-border/60 bg-background/50 p-3.5 shadow-2xs backdrop-blur-xs">
-								<span className="font-medium text-muted-foreground text-xs">
+							<div className="border-border/60 bg-background/50 flex flex-col rounded-2xl border p-3.5 shadow-2xs backdrop-blur-xs">
+								<span className="text-muted-foreground text-xs font-medium">
 									Weighted Forecast
 								</span>
 								<div className="mt-1 flex items-baseline gap-1.5">
-									<span className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
+									<span className="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
 										$
 										{(
 											(metrics?.forecastedRevenue ?? 0) / 100 || 0
@@ -146,35 +150,35 @@ export function DealsBoardView() {
 											maximumFractionDigits: 0,
 										})}
 									</span>
-									<span className="font-medium text-[11px] text-primary">
+									<span className="text-primary text-[11px] font-medium">
 										Probability
 									</span>
 								</div>
 							</div>
 
-							<div className="flex flex-col rounded-2xl border border-border/60 bg-background/50 p-3.5 shadow-2xs backdrop-blur-xs">
-								<span className="font-medium text-muted-foreground text-xs">
+							<div className="border-border/60 bg-background/50 flex flex-col rounded-2xl border p-3.5 shadow-2xs backdrop-blur-xs">
+								<span className="text-muted-foreground text-xs font-medium">
 									Win Rate
 								</span>
 								<div className="mt-1 flex items-baseline gap-1.5">
-									<span className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
+									<span className="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
 										{metrics?.winRate ?? 0}%
 									</span>
-									<span className="font-medium text-[11px] text-emerald-500">
+									<span className="text-[11px] font-medium text-emerald-500">
 										Closed Won
 									</span>
 								</div>
 							</div>
 
-							<div className="flex flex-col rounded-2xl border border-border/60 bg-background/50 p-3.5 shadow-2xs backdrop-blur-xs">
-								<span className="font-medium text-muted-foreground text-xs">
+							<div className="border-border/60 bg-background/50 flex flex-col rounded-2xl border p-3.5 shadow-2xs backdrop-blur-xs">
+								<span className="text-muted-foreground text-xs font-medium">
 									Active Opportunities
 								</span>
 								<div className="mt-1 flex items-baseline gap-1.5">
-									<span className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
+									<span className="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
 										{metrics?.openDealsCount ?? 0}
 									</span>
-									<span className="text-[11px] text-muted-foreground">
+									<span className="text-muted-foreground text-[11px]">
 										In Flight
 									</span>
 								</div>
@@ -184,7 +188,7 @@ export function DealsBoardView() {
 				</section>
 
 				{/* Kanban Board Container */}
-				<section className="h-[calc(100vh-320px)] min-h-[580px] overflow-hidden rounded-3xl border border-border/70 bg-card/40 p-4 shadow-sm backdrop-blur-md">
+				<section className="border-border/70 bg-card/40 h-[calc(100vh-320px)] min-h-[580px] overflow-hidden rounded-3xl border p-4 shadow-sm backdrop-blur-md">
 					<KanbanBoard
 						onNewDeal={() => setDealDialogOpen(true)}
 						pipelineId={selectedPipelineId || undefined}

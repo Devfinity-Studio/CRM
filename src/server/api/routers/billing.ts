@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { and, count, desc, eq, gte, inArray, like, lt, lte } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -14,8 +15,11 @@ import {
 	listStatesForCountry,
 	listSupportedCountries,
 } from "~/server/api/services/tax-engine";
-import { TRPCError } from "@trpc/server";
-import { createTRPCRouter, protectedProcedure, resolveTenantContext } from "~/server/api/trpc";
+import {
+	createTRPCRouter,
+	protectedProcedure,
+	resolveTenantContext,
+} from "~/server/api/trpc";
 import {
 	automationLogs,
 	contacts,
@@ -31,6 +35,11 @@ import {
 	subscriptions,
 	userSettings,
 } from "~/server/db/schema";
+import {
+	computeBaseCurrencyTotal,
+	formatExchangeRate,
+	getExchangeRate,
+} from "~/server/finance/fx-engine";
 import { dispatchWebhook } from "~/server/webhooks/dispatch";
 
 async function saveDocumentPattern(
@@ -96,6 +105,26 @@ export const billingRouter = createTRPCRouter({
 	getCountries: protectedProcedure.query(() => {
 		return listSupportedCountries();
 	}),
+
+	getExchangeRate: protectedProcedure
+		.input(
+			z.object({
+				fromCurrency: z.string().trim().length(3),
+				toCurrency: z.string().trim().length(3).optional(),
+			}),
+		)
+		.query(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			const org = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, tenant.organizationId),
+			});
+			const toCurrency = (
+				input.toCurrency ||
+				org?.baseCurrency ||
+				"INR"
+			).toUpperCase();
+			return getExchangeRate(ctx.db, input.fromCurrency, toCurrency);
+		}),
 
 	getStates: protectedProcedure
 		.input(z.object({ countryCode: z.string() }))
@@ -245,17 +274,50 @@ export const billingRouter = createTRPCRouter({
 				terms: z.any().optional(),
 				contactEmail: z.string().optional(),
 				contactPhone: z.string().optional(),
+				status: z.enum(["DRAFT", "SENT"]).default("DRAFT"),
+				currency: z.string().trim().length(3).optional(),
+				exchangeRate: z.number().positive().optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
 			const tenant = await resolveTenantContext(ctx);
+			const org = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, tenant.organizationId),
+			});
+			const baseCurrency = (org?.baseCurrency || "INR").toUpperCase();
+			const quoteCurrency = (input.currency || baseCurrency).toUpperCase();
 
+			let lockedRate = input.exchangeRate;
+			if (!lockedRate) {
+				if (quoteCurrency === baseCurrency) {
+					lockedRate = 1;
+				} else {
+					try {
+						const fx = await getExchangeRate(
+							ctx.db,
+							quoteCurrency,
+							baseCurrency,
+						);
+						lockedRate = fx.rate;
+					} catch {
+						lockedRate = 1;
+					}
+				}
+			}
+
+			const { currency: _c, exchangeRate: _r, ...restInput } = input;
 			const [quote] = await ctx.db
 				.insert(quotes)
 				.values({
-					...input,
+					...restInput,
 					organizationId: tenant.organizationId,
-					status: "DRAFT",
+					status: input.status ?? "DRAFT",
+					currency: quoteCurrency,
+					exchangeRate: formatExchangeRate(lockedRate),
+					baseCurrencyTotal: computeBaseCurrencyTotal(
+						input.totalAmount,
+						lockedRate,
+					),
 				})
 				.returning();
 
@@ -391,6 +453,11 @@ export const billingRouter = createTRPCRouter({
 					subtotal: sub,
 					taxAmount: taxAmt,
 					totalAmount: totalAmt,
+					currency: quote.currency || "INR",
+					exchangeRate: quote.exchangeRate || "1.000000",
+					baseCurrencyTotal:
+						quote.baseCurrencyTotal ||
+						computeBaseCurrencyTotal(totalAmt, Number(quote.exchangeRate || 1)),
 					amountPaid: 0,
 					balanceDue: totalAmt,
 					dueDate: quote.dueDate || new Date(),
@@ -540,6 +607,8 @@ export const billingRouter = createTRPCRouter({
 				]),
 				referenceNumber: z.string().optional(),
 				notes: z.string().optional(),
+				currency: z.string().trim().length(3).optional(),
+				exchangeRate: z.number().positive().optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -554,6 +623,14 @@ export const billingRouter = createTRPCRouter({
 
 			if (!invoice) throw new Error("Invoice not found");
 
+			const payCurrency = (
+				input.currency ||
+				invoice.currency ||
+				"INR"
+			).toUpperCase();
+			const lockedRate =
+				input.exchangeRate ?? Number(invoice.exchangeRate || 1);
+
 			// Insert payment
 			const [payment] = await ctx.db
 				.insert(payments)
@@ -561,6 +638,9 @@ export const billingRouter = createTRPCRouter({
 					organizationId: tenant.organizationId,
 					invoiceId: invoice.id,
 					amount: input.amount,
+					currency: payCurrency,
+					exchangeRate: formatExchangeRate(lockedRate),
+					baseCurrencyTotal: computeBaseCurrencyTotal(input.amount, lockedRate),
 					paymentDate: input.paymentDate,
 					paymentMethod: input.paymentMethod,
 					referenceNumber: input.referenceNumber,
@@ -937,6 +1017,10 @@ export const billingRouter = createTRPCRouter({
 		)
 		.query(async ({ ctx, input }) => {
 			const tenant = await resolveTenantContext(ctx);
+			const org = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, tenant.organizationId),
+			});
+			const baseCurrency = (org?.baseCurrency || "INR").toUpperCase();
 
 			// Fetch all non-draft invoices for company
 			const companyInvoices = await ctx.db.query.invoices.findMany({
@@ -962,10 +1046,26 @@ export const billingRouter = createTRPCRouter({
 			let closingBalance = 0;
 			const transactions: any[] = [];
 
+			const toBaseCents = (
+				cents: number,
+				baseTotal: string | null | undefined,
+				rate: string | null | undefined,
+			) => {
+				if (baseTotal !== null && baseTotal !== undefined) {
+					return Math.round(Number(baseTotal) * 100);
+				}
+				return Math.round(cents * Number(rate || 1));
+			};
+
 			// Calculate Opening Balance (events strictly before startDate)
 			for (const inv of validInvoices) {
+				const baseAmt = toBaseCents(
+					inv.totalAmount || 0,
+					inv.baseCurrencyTotal,
+					inv.exchangeRate,
+				);
 				if (inv.createdAt < input.startDate) {
-					openingBalance += inv.totalAmount || 0;
+					openingBalance += baseAmt;
 				} else if (
 					inv.createdAt >= input.startDate &&
 					inv.createdAt <= input.endDate
@@ -975,15 +1075,22 @@ export const billingRouter = createTRPCRouter({
 						type: "INVOICE",
 						date: inv.createdAt,
 						description: `Invoice ${inv.invoiceNumber}`,
-						amount: inv.totalAmount || 0,
+						amount: baseAmt,
+						originalAmount: inv.totalAmount || 0,
+						originalCurrency: inv.currency || baseCurrency,
 						isDebit: true,
 					});
 				}
 			}
 
 			for (const p of companyPayments) {
+				const baseAmt = toBaseCents(
+					p.amount,
+					p.baseCurrencyTotal,
+					p.exchangeRate,
+				);
 				if (p.paymentDate < input.startDate) {
-					openingBalance -= p.amount;
+					openingBalance -= baseAmt;
 				} else if (
 					p.paymentDate >= input.startDate &&
 					p.paymentDate <= input.endDate
@@ -993,7 +1100,9 @@ export const billingRouter = createTRPCRouter({
 						type: "PAYMENT",
 						date: p.paymentDate,
 						description: `Payment - ${p.paymentMethod.replace("_", " ")}`,
-						amount: p.amount,
+						amount: baseAmt,
+						originalAmount: p.amount,
+						originalCurrency: p.currency || baseCurrency,
 						isDebit: false,
 					});
 				}
@@ -1015,6 +1124,7 @@ export const billingRouter = createTRPCRouter({
 			closingBalance = currentBalance;
 
 			return {
+				baseCurrency,
 				openingBalance,
 				closingBalance,
 				transactions,

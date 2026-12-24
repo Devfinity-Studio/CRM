@@ -10,6 +10,7 @@ import { ProductAutocomplete } from "./product-autocomplete";
 export interface LineItem {
 	id: string;
 	productId?: string;
+	hsnSacCode?: string;
 	name: string;
 	description: string;
 	quantity: number;
@@ -65,7 +66,7 @@ export function LineItemsTable({
 	return (
 		<div className="w-full">
 			{/* Header Row */}
-			<div className="grid grid-cols-[auto_1fr_100px_150px_150px_auto] gap-4 rounded-t-md bg-slate-900 px-4 py-3 font-medium text-sm text-white">
+			<div className="grid grid-cols-[auto_1fr_100px_150px_150px_auto] gap-4 rounded-t-md bg-slate-900 px-4 py-3 text-sm font-medium text-white">
 				<div className="w-6"></div>
 				<div>Item Name / Description</div>
 				<div className="text-right">Qty</div>
@@ -107,7 +108,7 @@ export function LineItemsTable({
 
 							{/* Fallback to Input if they don't want to use autocomplete, or let the autocomplete input double as name */}
 							{item.name && (
-								<div className="pl-1 font-medium text-slate-800 text-sm">
+								<div className="pl-1 text-sm font-medium text-slate-800">
 									{item.name}
 								</div>
 							)}
@@ -135,7 +136,7 @@ export function LineItemsTable({
 								value={item.quantity || ""}
 							/>
 							<Input
-								className="h-7 border-transparent px-1 text-center text-slate-500 text-xs hover:border-input"
+								className="hover:border-input h-7 border-transparent px-1 text-center text-xs text-slate-500"
 								onChange={(e) => updateItem(item.id, { unit: e.target.value })}
 								placeholder="Unit (pcs)"
 								value={item.unit}
@@ -144,7 +145,7 @@ export function LineItemsTable({
 
 						{/* Rate */}
 						<div className="flex items-center gap-1">
-							<span className="text-slate-400 text-sm">{currencySymbol}</span>
+							<span className="text-sm text-slate-400">{currencySymbol}</span>
 							<Input
 								className="h-9 text-right"
 								min={0}
@@ -169,7 +170,7 @@ export function LineItemsTable({
 						{/* Actions */}
 						<div className="w-8 pt-1">
 							<Button
-								className="h-8 w-8 text-slate-400 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+								className="h-8 w-8 text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-red-50 hover:text-red-600"
 								onClick={() => removeItem(item.id)}
 								size="icon"
 								variant="ghost"

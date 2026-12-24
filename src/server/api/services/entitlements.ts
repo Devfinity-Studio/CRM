@@ -18,7 +18,9 @@ export type FeatureKey =
 	| "hasApiKeys"
 	| "hasQuotes"
 	| "hasInvoicing"
-	| "hasAiInsights";
+	| "hasAiInsights"
+	| "online_invoice_payments"
+	| "accounting_reports";
 
 export type QuotaKey =
 	| "maxUsers"
@@ -56,6 +58,8 @@ export const DEFAULT_GLOBAL_FEATURE_FLAGS: Record<FeatureKey, boolean> = {
 	hasQuotes: true,
 	hasInvoicing: true,
 	hasAiInsights: true,
+	online_invoice_payments: true,
+	accounting_reports: true,
 };
 
 const DEFAULT_STARTER_ENTITLEMENTS: TenantEntitlements = {
@@ -69,6 +73,8 @@ const DEFAULT_STARTER_ENTITLEMENTS: TenantEntitlements = {
 		hasQuotes: true,
 		hasInvoicing: true,
 		hasAiInsights: false,
+		online_invoice_payments: true,
+		accounting_reports: true,
 	},
 	quotas: {
 		maxUsers: 3,
@@ -91,9 +97,9 @@ export async function getGlobalFeatureFlags(
 			});
 
 			if (settings?.featureFlags) {
-				const parsed = JSON.parse(
-					settings.featureFlags,
-				) as Partial<Record<FeatureKey, boolean>>;
+				const parsed = JSON.parse(settings.featureFlags) as Partial<
+					Record<FeatureKey, boolean>
+				>;
 				return {
 					...DEFAULT_GLOBAL_FEATURE_FLAGS,
 					...parsed,
@@ -134,9 +140,8 @@ export async function getTenantEntitlements(
 				eq(subscriptions.organizationId, organizationId),
 				eq(subscriptions.status, "ACTIVE"),
 			),
-			with: { plan: true },
 		});
-		if (activeSub?.plan) {
+		if (activeSub?.planId) {
 			planId = activeSub.planId;
 		}
 	}
@@ -159,6 +164,8 @@ export async function getTenantEntitlements(
 					hasQuotes: true,
 					hasInvoicing: true,
 					hasAiInsights: false,
+					online_invoice_payments: planAny.online_invoice_payments ?? true,
+					accounting_reports: planAny.accounting_reports ?? true,
 				},
 				quotas: {
 					maxUsers: plan.maxUsers,
@@ -191,9 +198,9 @@ export async function getTenantEntitlements(
 	if (overrides) {
 		if (overrides.featureOverrides) {
 			try {
-				const featJson = JSON.parse(
-					overrides.featureOverrides,
-				) as Partial<Record<FeatureKey, boolean>>;
+				const featJson = JSON.parse(overrides.featureOverrides) as Partial<
+					Record<FeatureKey, boolean>
+				>;
 				baseEntitlements.features = {
 					...baseEntitlements.features,
 					...featJson,
@@ -205,9 +212,9 @@ export async function getTenantEntitlements(
 
 		if (overrides.quotaOverrides) {
 			try {
-				const quotaJson = JSON.parse(
-					overrides.quotaOverrides,
-				) as Partial<Record<QuotaKey, number>>;
+				const quotaJson = JSON.parse(overrides.quotaOverrides) as Partial<
+					Record<QuotaKey, number>
+				>;
 				baseEntitlements.quotas = {
 					...baseEntitlements.quotas,
 					...quotaJson,
@@ -266,7 +273,15 @@ export function checkPermission(
 			return false;
 
 		case "ACCOUNTANT":
-			if (["invoices", "payments", "subscriptions", "statements", "taxes"].includes(module)) {
+			if (
+				[
+					"invoices",
+					"payments",
+					"subscriptions",
+					"statements",
+					"taxes",
+				].includes(module)
+			) {
 				return true;
 			}
 			if (["clients", "deals", "dashboard"].includes(module)) {
@@ -306,4 +321,3 @@ export function checkPermission(
 			return false;
 	}
 }
-

@@ -6,6 +6,7 @@ export default defineConfig({
 	},
 	test: {
 		environment: "node",
+		exclude: ["node_modules/**", "e2e/**"],
 		env: {
 			SKIP_ENV_VALIDATION: "1",
 			DATABASE_URL: "postgresql://postgres:password@localhost:5432/test",

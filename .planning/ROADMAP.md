@@ -2,7 +2,46 @@
 
 ## Milestones & Phases
 
-### Milestone 23: Hardening, Scale & Admin-Handled Control Plane (Active)
+### Milestone 25: Accounting, Compliance & Data Portability (Active)
+
+- [x] **Phase 72: Accounting, GSTR-1 & Data Portability Exports**
+  - **Goal**: Add HSN/SAC code support, GSTR-1 compliance exports (JSON/CSV across Tables 4, 5, 6A, 7, 9B, 12), `/billing/reports` with Tax Liability & Tally Sales Register CSV, and owner-only tenant data portability exports.
+  - **Depends on**: Phase 71
+  - **Requirements**: REQ-72-01 (HSN/SAC Schema & Feature Flag), REQ-72-02 (GSTR-1 & Sales Register Engine), REQ-72-03 (/billing/reports & Tenant Data Export UI)
+  - **Plans**: 1 plan (completed)
+    - [x] 72-01: Accounting, GSTR-1 & Data Portability Exports
+- [x] **Phase 73: Commercial Launch Pages, Live Pricing & Launch SEO**
+  - **Goal**: Upgrade `/` landing page, add live DB-backed `/pricing`, merchant-compliant `/privacy`, `/terms`, `/refund`, update `robots.ts`/`sitemap.ts`/OpenGraph metadata, and extend E2E suite.
+  - **Depends on**: Phase 72
+  - **Requirements**: REQ-73-01 (Landing & Live Pricing), REQ-73-02 (Legal Pages & Public Whitelist), REQ-73-03 (Launch SEO & Metadata), REQ-73-04 (E2E & Milestone 25 Closeout)
+  - **Plans**: 1 plan (completed)
+    - [x] 73-01: Commercial Launch Pages, Live Pricing & Launch SEO
+
+### Milestone 24: Monetization, Portal & Customer Experience (Completed)
+
+- [x] **Phase 68: Tenant Online Invoice Payments**
+  - **Goal**: Enable tenants to store AES-256-GCM encrypted Razorpay/Stripe credentials, configure gateways in `/settings/payments`, accept online invoice payments on `/public/invoice/[id]`, and reconcile payments idempotently via tenant-scoped webhooks.
+  - **Depends on**: Phase 66
+  - **Requirements**: REQ-68-01 (Encrypted Tenant Gateway Credentials), REQ-68-02 (Tenant Payment Settings UI), REQ-68-03 (Public Invoice Pay Now Checkout), REQ-68-04 (Idempotent Tenant Payment Webhook Reconciliation)
+  - **Plans**: 1 plan (completed)
+    - [x] 68-01: Tenant Online Invoice Payments
+- [ ] **Phase 69: Client Self-Serve Portal & Recurring Billing Experience**
+  - **Goal**: Enhance client portal self-service for subscriptions, saved payment methods, and downloadable receipts.
+  - **Depends on**: Phase 68
+- [x] **Phase 70: Automated Playwright E2E Suite**
+  - **Goal**: Establish a deterministic Playwright E2E test suite covering auth/onboarding gating, CRM-to-revenue flow, SuperAdmin control plane + maintenance mode, and security guardrails, wired into CI.
+  - **Depends on**: Phase 68
+  - **Requirements**: REQ-70-01 (Playwright Setup), REQ-70-02 (Deterministic Seeding & Auth Helper), REQ-70-03 (Core E2E Specs), REQ-70-04 (CI Integration)
+  - **Plans**: 1 plan (completed)
+    - [x] 70-01: Automated Playwright E2E Suite
+- [x] **Phase 71: Multi-Currency & Zero-Cost FX Engine**
+  - **Goal**: Multi-currency quoting, invoicing, and payments with locked historical exchange rates via Frankfurter v2 API, Redis/DB caching, and base-currency reporting.
+  - **Depends on**: Phase 70
+  - **Requirements**: REQ-71-01 (FX Schema), REQ-71-02 (Frankfurter FX Engine & Locking), REQ-71-03 (Multi-Currency UI & Base-Currency Reporting)
+  - **Plans**: 1 plan (completed)
+    - [x] 71-01: Multi-Currency & Zero-Cost FX Engine
+
+### Milestone 23: Hardening, Scale & Admin-Handled Control Plane (Completed)
 
 - [x] **Phase 64: Security Hardening, Runtime Guardrails & Baseline Typecheck**
   - **Goal**: Resolve all pre-existing `tsc --noEmit` errors, enforce strict environment validation and timing-safe secret comparisons, replace Dodo webhook in-memory idempotency with atomic DB claim (`paymentWebhookEvents`), enforce tenant suspension (`organizations.isActive`) and API key expiration/scoping, and add Edge-compatible Redis maintenance mode + sliding-window rate limiting.

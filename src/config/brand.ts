@@ -29,8 +29,8 @@ export const BRAND_CONFIG = {
 	tagline: "Flagship B2B Revenue Operations Platform",
 	description:
 		"Modern sales deal pipelines, client catalogs, PDF invoicing, customer statements, and multi-tenant ledger control in one glassmorphic workspace.",
-	supportEmail: "support@devcrm.io",
-	websiteUrl: "https://devcrm.io",
+	supportEmail: "support@devfinity.net",
+	websiteUrl: "https://crm.devfinity.net",
 	assets: {
 		icon: "/devfinity.png",
 		logo: "/devfinity.png",

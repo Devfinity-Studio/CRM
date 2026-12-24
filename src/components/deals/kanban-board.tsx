@@ -61,7 +61,11 @@ export function KanbanBoard({
 	onNewDeal,
 }: KanbanBoardProps) {
 	const session = useSession()?.data;
-	const orgId = session?.user?.organizationId as string;
+	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
+	const orgId =
+		(session?.user?.organizationId as string | undefined) ||
+		layoutData?.activeOrganization?.id ||
+		"";
 
 	const [selectedDeal, setSelectedDeal] = useState<{
 		id: string;
@@ -167,17 +171,17 @@ export function KanbanBoard({
 	if (pipelinesLoading || stagesLoading || dealsLoading) {
 		return (
 			<div className="flex h-full min-h-[350px] items-center justify-center">
-				<Loader2 className="h-8 w-8 animate-spin text-primary/70" />
+				<Loader2 className="text-primary/70 h-8 w-8 animate-spin" />
 			</div>
 		);
 	}
 
 	if (!stages || stages.length === 0) {
 		return (
-			<div className="flex h-full min-h-[350px] flex-col items-center justify-center gap-3 text-center text-muted-foreground">
-				<Target className="h-10 w-10 text-muted-foreground/40" />
+			<div className="text-muted-foreground flex h-full min-h-[350px] flex-col items-center justify-center gap-3 text-center">
+				<Target className="text-muted-foreground/40 h-10 w-10" />
 				<div>
-					<p className="font-semibold text-foreground text-sm">
+					<p className="text-foreground text-sm font-semibold">
 						No pipeline stages found
 					</p>
 					<p className="text-xs">
@@ -203,11 +207,11 @@ export function KanbanBoard({
 
 					return (
 						<div
-							className="flex w-[320px] shrink-0 flex-col rounded-2xl border border-border/70 bg-card/60 p-3 shadow-xs backdrop-blur-md"
+							className="border-border/70 bg-card/60 flex w-[320px] shrink-0 flex-col rounded-2xl border p-3 shadow-xs backdrop-blur-md"
 							key={stage.id}
 						>
 							{/* Stage Column Header */}
-							<div className="mb-3 flex flex-col gap-1.5 border-border/60 border-b pb-2.5">
+							<div className="border-border/60 mb-3 flex flex-col gap-1.5 border-b pb-2.5">
 								<div className="flex items-center justify-between">
 									<div className="flex items-center gap-2">
 										<div
@@ -217,24 +221,24 @@ export function KanbanBoard({
 												boxShadow: `0 0 8px ${stage.color}80`,
 											}}
 										/>
-										<h3 className="font-semibold text-foreground text-sm tracking-tight">
+										<h3 className="text-foreground text-sm font-semibold tracking-tight">
 											{stage.name}
 										</h3>
-										<span className="rounded-full bg-accent/80 px-2 py-0.5 font-semibold text-[11px] text-muted-foreground">
+										<span className="bg-accent/80 text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-semibold">
 											{stageDeals.length}
 										</span>
 									</div>
 
 									<div className="flex items-center gap-1.5">
 										<Badge
-											className="font-medium text-[10px]"
+											className="text-[10px] font-medium"
 											variant="outline"
 										>
 											{stage.winProbability}% Win
 										</Badge>
 										{onNewDeal && (
 											<button
-												className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+												className="text-muted-foreground hover:bg-accent hover:text-foreground rounded-lg p-1 transition-colors"
 												onClick={onNewDeal}
 												title="Add deal to stage"
 												type="button"
@@ -246,10 +250,10 @@ export function KanbanBoard({
 								</div>
 
 								<div className="flex items-center justify-between px-0.5 text-xs">
-									<span className="text-[11px] text-muted-foreground">
+									<span className="text-muted-foreground text-[11px]">
 										Stage Total
 									</span>
-									<span className="font-semibold text-foreground text-xs tabular-nums">
+									<span className="text-foreground text-xs font-semibold tabular-nums">
 										$
 										{(stageTotal / 100).toLocaleString(undefined, {
 											minimumFractionDigits: 0,
@@ -266,15 +270,15 @@ export function KanbanBoard({
 										{...provided.droppableProps}
 										className={`flex-1 rounded-xl p-1 transition-colors ${
 											snapshot.isDraggingOver
-												? "bg-primary/5 ring-1 ring-primary/20"
+												? "bg-primary/5 ring-primary/20 ring-1"
 												: ""
 										}`}
 										ref={provided.innerRef}
 									>
 										<div className="flex min-h-[200px] flex-col gap-3">
 											{stageDeals.length === 0 && !snapshot.isDraggingOver && (
-												<div className="flex h-32 flex-col items-center justify-center rounded-xl border border-border/40 border-dashed p-4 text-center">
-													<p className="text-[11px] text-muted-foreground/60">
+												<div className="border-border/40 flex h-32 flex-col items-center justify-center rounded-xl border border-dashed p-4 text-center">
+													<p className="text-muted-foreground/60 text-[11px]">
 														No deals in this stage
 													</p>
 												</div>
@@ -326,9 +330,9 @@ export function KanbanBoard({
 															>
 																{/* biome-ignore lint/a11y/useSemanticElements: card container has nested interactive menu */}
 																<div
-																	className={`group relative cursor-pointer rounded-xl border border-border/70 bg-card/90 p-3.5 shadow-xs transition-all hover:border-primary/50 hover:shadow-md ${
+																	className={`group border-border/70 bg-card/90 hover:border-primary/50 relative cursor-pointer rounded-xl border p-3.5 shadow-xs transition-all hover:shadow-md ${
 																		snapshot.isDragging
-																			? "rotate-1 scale-[1.02] border-primary shadow-xl ring-2 ring-primary/20"
+																			? "border-primary ring-primary/20 scale-[1.02] rotate-1 shadow-xl ring-2"
 																			: ""
 																	}`}
 																	onClick={() =>
@@ -352,10 +356,10 @@ export function KanbanBoard({
 																	{/* Card Top: Company Avatar & Quick Menu */}
 																	<div className="mb-2 flex items-center justify-between gap-2">
 																		<div className="flex items-center gap-2 overflow-hidden">
-																			<div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-primary/10 font-bold text-[10px] text-primary">
+																			<div className="border-primary/20 bg-primary/10 text-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold">
 																				{companyInitials}
 																			</div>
-																			<span className="truncate font-medium text-muted-foreground text-xs">
+																			<span className="text-muted-foreground truncate text-xs font-medium">
 																				{deal.companyName || "Direct Contact"}
 																			</span>
 																		</div>
@@ -367,9 +371,9 @@ export function KanbanBoard({
 																			{deal.qualificationStatus &&
 																				deal.qualificationStatus !== "NONE" && (
 																					<span
-																						className={`rounded-full px-1.5 py-0.2 font-semibold text-[9px] ${
+																						className={`py-0.2 rounded-full px-1.5 text-[9px] font-semibold ${
 																							deal.qualificationStatus === "SQL"
-																								? "border border-primary/20 bg-primary/10 text-primary"
+																								? "border-primary/20 bg-primary/10 text-primary border"
 																								: deal.qualificationStatus ===
 																										"MQL"
 																									? "border border-blue-500/20 bg-blue-500/10 text-blue-500"
@@ -383,7 +387,7 @@ export function KanbanBoard({
 																			<DropdownMenu>
 																				<DropdownMenuTrigger asChild>
 																					<button
-																						className="h-6 w-6 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100"
+																						className="text-muted-foreground hover:bg-accent hover:text-foreground h-6 w-6 rounded-md p-1 opacity-0 transition-opacity group-hover:opacity-100"
 																						type="button"
 																					>
 																						<MoreHorizontal className="h-4 w-4" />
@@ -391,7 +395,7 @@ export function KanbanBoard({
 																				</DropdownMenuTrigger>
 																				<DropdownMenuContent
 																					align="end"
-																					className="w-36 rounded-xl border-border/80 bg-popover/95 text-xs backdrop-blur-md"
+																					className="border-border/80 bg-popover/95 w-36 rounded-xl text-xs backdrop-blur-md"
 																				>
 																					<DropdownMenuItem
 																						onClick={() =>
@@ -435,7 +439,7 @@ export function KanbanBoard({
 																	</div>
 
 																	{/* Deal Title */}
-																	<h4 className="line-clamp-2 font-semibold text-foreground text-sm tracking-tight transition-colors group-hover:text-primary">
+																	<h4 className="text-foreground group-hover:text-primary line-clamp-2 text-sm font-semibold tracking-tight transition-colors">
 																		{deal.title}
 																	</h4>
 
@@ -452,8 +456,8 @@ export function KanbanBoard({
 																	) : null}
 
 																	{/* Card Bottom: Value, Date, Avatar */}
-																	<div className="mt-3 flex items-center justify-between border-border/60 border-t pt-2.5 text-xs">
-																		<div className="flex items-center font-bold text-emerald-500 text-sm tabular-nums">
+																	<div className="border-border/60 mt-3 flex items-center justify-between border-t pt-2.5 text-xs">
+																		<div className="flex items-center text-sm font-bold text-emerald-500 tabular-nums">
 																			<DollarSign className="mr-0.5 h-3.5 w-3.5" />
 																			{(deal.value / 100).toLocaleString(
 																				undefined,
@@ -488,7 +492,7 @@ export function KanbanBoard({
 																			)}
 
 																			<div
-																				className="flex h-5 w-5 items-center justify-center rounded-full bg-accent font-semibold text-[9px] text-foreground"
+																				className="bg-accent text-foreground flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-semibold"
 																				title={
 																					deal.assignedUserName
 																						? `Owner: ${deal.assignedUserName}`
@@ -498,7 +502,7 @@ export function KanbanBoard({
 																				{userInitials !== "NA" ? (
 																					userInitials
 																				) : (
-																					<User className="h-3 w-3 text-muted-foreground" />
+																					<User className="text-muted-foreground h-3 w-3" />
 																				)}
 																			</div>
 																		</div>

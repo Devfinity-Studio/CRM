@@ -38,7 +38,7 @@ export function getConfigCatClient(
 			configcat.PollingMode.LazyLoad,
 			{
 				cacheTimeToLiveSeconds: 60,
-				logger: configcat.createConsoleLogger(configcat.LogLevel.Warn),
+				logger: configcat.createConsoleLogger(configcat.LogLevel.Off),
 			},
 		);
 

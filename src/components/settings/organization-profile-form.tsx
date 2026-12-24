@@ -1,8 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, Building2, Loader2, Save } from "lucide-react";
-import React from "react";
+import { AlertCircle, Building2, Download, Loader2, Save } from "lucide-react";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -55,6 +55,50 @@ export function OrganizationProfileForm() {
 	} = api.settings.getOrganizationSettings.useQuery(undefined, {
 		retry: false,
 	});
+	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
+	const isOwner =
+		layoutData?.tenantRole === "OWNER" ||
+		layoutData?.user?.systemRole === "SUPER_ADMIN";
+	const [exportPending, setExportPending] = useState(false);
+
+	const handleTenantExport = async (mode: "json" | "csv") => {
+		setExportPending(true);
+		try {
+			const res = await utils.settings.exportTenantData.fetch();
+			const dateTag = new Date().toISOString().slice(0, 10);
+			if (mode === "json") {
+				const blob = new Blob([res.jsonArchive], { type: "application/json" });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement("a");
+				a.href = url;
+				a.download = `devcrm_export_${dateTag}.json`;
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+				URL.revokeObjectURL(url);
+			} else {
+				for (const [name, csv] of Object.entries(res.csvFiles)) {
+					if (!csv) continue;
+					const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement("a");
+					a.href = url;
+					a.download = `devcrm_${name}_${dateTag}.csv`;
+					document.body.appendChild(a);
+					a.click();
+					a.remove();
+					URL.revokeObjectURL(url);
+				}
+			}
+			toast.success("Tenant data export downloaded.");
+		} catch (err) {
+			toast.error(
+				err instanceof Error ? err.message : "Failed to export tenant data",
+			);
+		} finally {
+			setExportPending(false);
+		}
+	};
 
 	const updateOrgMutation = api.settings.updateOrganization.useMutation({
 		onSuccess: () => {
@@ -79,7 +123,8 @@ export function OrganizationProfileForm() {
 		values: orgData?.organization
 			? {
 					name: orgData.organization.name ?? "",
-					industry: (orgData.organization as Record<string, any>).industry ?? "",
+					industry:
+						(orgData.organization as Record<string, any>).industry ?? "",
 					currency: orgData.organization.currency ?? "USD",
 					logoUrl: orgData.organization.logoUrl ?? "",
 				}
@@ -203,7 +248,7 @@ export function OrganizationProfileForm() {
 										render={({ field }) => (
 											<FormItem>
 												<FormLabel className="text-foreground font-semibold">
-													Default Operating Currency
+													Default Base Currency
 												</FormLabel>
 												<Select
 													defaultValue={field.value}
@@ -225,6 +270,18 @@ export function OrganizationProfileForm() {
 														</SelectItem>
 														<SelectItem value="INR">
 															INR (₹) - Indian Rupee
+														</SelectItem>
+														<SelectItem value="AUD">
+															AUD (A$) - Australian Dollar
+														</SelectItem>
+														<SelectItem value="CAD">
+															CAD (C$) - Canadian Dollar
+														</SelectItem>
+														<SelectItem value="SGD">
+															SGD (S$) - Singapore Dollar
+														</SelectItem>
+														<SelectItem value="AED">
+															AED - UAE Dirham
 														</SelectItem>
 													</SelectContent>
 												</Select>
@@ -300,6 +357,44 @@ export function OrganizationProfileForm() {
 					</Form>
 				</CardContent>
 			</Card>
+
+			{isOwner && (
+				<Card className="border-border bg-card rounded-2xl border shadow-sm">
+					<CardHeader className="border-border/60 border-b pb-4">
+						<CardTitle className="text-foreground flex items-center gap-2 text-lg font-semibold">
+							<Download className="text-primary h-5 w-5" />
+							Data Portability &amp; Full Workspace Archive
+						</CardTitle>
+						<CardDescription className="text-muted-foreground text-xs sm:text-sm">
+							Owner-only 1-click export of all Companies, Contacts, Deals,
+							Products, and Invoices in JSON or CSV format.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="flex flex-wrap gap-3 pt-6">
+						<Button
+							disabled={exportPending}
+							onClick={() => handleTenantExport("json")}
+							type="button"
+						>
+							{exportPending ? (
+								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+							) : (
+								<Download className="mr-2 h-4 w-4" />
+							)}
+							Export JSON Archive
+						</Button>
+						<Button
+							disabled={exportPending}
+							onClick={() => handleTenantExport("csv")}
+							type="button"
+							variant="outline"
+						>
+							<Download className="mr-2 h-4 w-4" />
+							Export CSV Bundle
+						</Button>
+					</CardContent>
+				</Card>
+			)}
 		</div>
 	);
 }

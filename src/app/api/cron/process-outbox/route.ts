@@ -60,3 +60,7 @@ export async function POST(request: Request) {
 		await releaseDistributedLock(lockKey);
 	}
 }
+
+export async function GET(request: Request) {
+	return POST(request);
+}

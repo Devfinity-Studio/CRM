@@ -201,9 +201,7 @@ export default function FeaturesManagementPage() {
 	const handleToggleGlobal = (key: FeatureKey, currentVal: boolean) => {
 		const nextVal = !currentVal;
 		updateGlobalMutation.mutate({
-			featureFlags: {
-				[key]: nextVal,
-			} as any,
+			[key]: nextVal,
 		});
 	};
 
@@ -215,7 +213,7 @@ export default function FeaturesManagementPage() {
 	) => {
 		setOverrideMutation.mutate({
 			organizationId,
-			featureKey,
+			featureKey: featureKey as any,
 			value: overrideValue,
 		});
 	};

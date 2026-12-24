@@ -120,6 +120,27 @@
       "when": 1798048029029,
       "tag": "0016_left_inhumans",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798049623558,
+      "tag": "0017_medical_rafael_vega",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798051798125,
+      "tag": "0018_lame_ben_urich",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798054735909,
+      "tag": "0019_exotic_true_believers",
+      "breakpoints": true
     }
   ]
 }

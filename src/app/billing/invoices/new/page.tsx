@@ -3,6 +3,10 @@
 import { FileText, Save, Send } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { ClientDropdown } from "~/components/billing/shared/client-dropdown";
+import {
+	CurrencyFxControl,
+	getCurrencySymbol,
+} from "~/components/billing/shared/currency-fx-control";
 import { PricingSummarySection } from "~/components/billing/shared/pricing-summary-section";
 import { SignaturePadModal } from "~/components/billing/shared/signature-pad-modal";
 import { TermsAndConditionsSection } from "~/components/billing/shared/terms-and-conditions-section";
@@ -54,6 +58,19 @@ export default function NewInvoicePage() {
 	const [items, setItems] = useState<LineItem[]>([]);
 	const [invoiceData, setInvoiceData] =
 		useState<DocumentData>(defaultDocumentData);
+	const [docCurrency, setDocCurrency] = useState("INR");
+	const [exchangeRate, setExchangeRate] = useState(1);
+
+	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
+	const baseCurrency = (
+		layoutData?.activeOrganization?.currency || "INR"
+	).toUpperCase();
+
+	useEffect(() => {
+		if (layoutData?.activeOrganization?.currency) {
+			setDocCurrency(layoutData.activeOrganization.currency.toUpperCase());
+		}
+	}, [layoutData?.activeOrganization?.currency]);
 
 	const [signatureModalOpen, setSignatureModalOpen] = useState(false);
 
@@ -85,31 +102,31 @@ export default function NewInvoicePage() {
 	return (
 		<DashboardLayout>
 			<div className="mx-auto max-w-5xl px-3 pt-6 pb-28 sm:px-6 sm:pt-8">
-				<div className="mb-6 flex flex-col gap-2 border-border/70 border-b pb-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+				<div className="border-border/70 mb-6 flex flex-col gap-2 border-b pb-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
 					<div>
-						<h2 className="font-bold text-2xl tracking-tight sm:text-3xl">
+						<h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
 							Create Invoice
 						</h2>
-						<p className="mt-1 text-muted-foreground text-xs sm:text-sm">
+						<p className="text-muted-foreground mt-1 text-xs sm:text-sm">
 							Build a professional invoice and get paid.
 						</p>
 					</div>
 				</div>
 
-				<div className="overflow-hidden rounded-2xl border border-border/70 bg-card/85 shadow-sm backdrop-blur-md">
+				<div className="border-border/70 bg-card/85 overflow-hidden rounded-2xl border shadow-sm backdrop-blur-md">
 					{/* Header Section */}
-					<div className="border-border/70 border-b p-4 sm:p-8 pb-6">
+					<div className="border-border/70 border-b p-4 pb-6 sm:p-8">
 						<div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
 							{/* Left Side: Title and Client */}
 							<div className="flex-1 space-y-6">
 								<Input
-									className="-ml-1 h-12 w-full max-w-sm border-dashed bg-transparent px-2 font-bold text-2xl uppercase tracking-tight hover:bg-accent/40 sm:text-3xl"
+									className="hover:bg-accent/40 -ml-1 h-12 w-full max-w-sm border-dashed bg-transparent px-2 text-2xl font-bold tracking-tight uppercase sm:text-3xl"
 									onChange={(e) => setTitle(e.target.value)}
 									value={title}
 								/>
 
 								<div className="flex w-full max-w-md flex-col gap-1.5">
-									<Label className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+									<Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 										Invoice To
 									</Label>
 									<ClientDropdown
@@ -154,9 +171,9 @@ export default function NewInvoicePage() {
 									</div>
 								</div>
 
-								<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:max-w-md">
+								<div className="grid grid-cols-1 gap-4 sm:max-w-md sm:grid-cols-2">
 									<div className="flex flex-col gap-1">
-										<Label className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+										<Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 											PO Number
 										</Label>
 										<Input
@@ -172,7 +189,7 @@ export default function NewInvoicePage() {
 										/>
 									</div>
 									<div className="flex flex-col gap-1">
-										<Label className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+										<Label className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
 											Payment Terms
 										</Label>
 										<Select
@@ -200,7 +217,7 @@ export default function NewInvoicePage() {
 							</div>
 
 							{/* Right Side: Meta Data & Logo */}
-							<div className="w-full lg:max-w-xs space-y-4">
+							<div className="w-full space-y-4 lg:max-w-xs">
 								{/* Logo Upload Dropzone */}
 								<FileUploadDropzone
 									className="h-24 w-full"
@@ -215,7 +232,7 @@ export default function NewInvoicePage() {
 								/>
 
 								<div className="grid grid-cols-[100px_1fr] items-start gap-2">
-									<Label className="mt-2 font-medium text-muted-foreground text-sm">
+									<Label className="text-muted-foreground mt-2 text-sm font-medium">
 										Invoice #
 									</Label>
 									<div className="space-y-1">
@@ -225,7 +242,7 @@ export default function NewInvoicePage() {
 											value={invoiceNumber}
 										/>
 										{nextNumberData?.lastDocument && (
-											<p className="text-[10px] text-muted-foreground">
+											<p className="text-muted-foreground text-[10px]">
 												Last Invoice: {nextNumberData.lastDocument.number} (
 												{new Date(
 													nextNumberData.lastDocument.date,
@@ -236,13 +253,13 @@ export default function NewInvoicePage() {
 									</div>
 								</div>
 								<div className="grid grid-cols-[100px_1fr] items-center gap-2">
-									<Label className="font-medium text-muted-foreground text-sm">
+									<Label className="text-muted-foreground text-sm font-medium">
 										Date
 									</Label>
 									<DatePicker date={date} setDate={setDate} />
 								</div>
 								<div className="grid grid-cols-[100px_1fr] items-center gap-2">
-									<Label className="font-medium text-muted-foreground text-sm">
+									<Label className="text-muted-foreground text-sm font-medium">
 										Due Date
 									</Label>
 									<DatePicker date={dueDate} setDate={setDueDate} />
@@ -252,16 +269,24 @@ export default function NewInvoicePage() {
 					</div>
 
 					{/* Line Items Table */}
-					<div className="p-4 sm:p-8 pb-4">
+					<div className="space-y-4 p-4 pb-4 sm:p-8">
+						<CurrencyFxControl
+							baseCurrency={baseCurrency}
+							currency={docCurrency}
+							exchangeRate={exchangeRate}
+							onCurrencyChange={setDocCurrency}
+							onExchangeRateChange={setExchangeRate}
+							totalAmountCents={subtotal}
+						/>
 						<LineItemsTable
-							currencySymbol="₹"
+							currencySymbol={getCurrencySymbol(docCurrency)}
 							items={items}
 							onChange={setItems}
 						/>
 					</div>
 
 					{/* Pricing Summary */}
-					<div className="p-4 sm:px-8 pb-4">
+					<div className="p-4 pb-4 sm:px-8">
 						<PricingSummarySection
 							data={invoiceData}
 							onChange={setInvoiceData}
@@ -270,7 +295,7 @@ export default function NewInvoicePage() {
 					</div>
 
 					{/* T&C and Rich Text Blocks */}
-					<div className="p-4 sm:px-8 pb-8">
+					<div className="p-4 pb-8 sm:px-8">
 						<TermsAndConditionsSection
 							data={invoiceData}
 							onChange={setInvoiceData}
@@ -278,12 +303,12 @@ export default function NewInvoicePage() {
 					</div>
 
 					{/* Signatures */}
-					<div className="mt-8 flex flex-col items-end border-border/70 border-t p-4 sm:px-8 pt-8 pb-8">
+					<div className="border-border/70 mt-8 flex flex-col items-end border-t p-4 pt-8 pb-8 sm:px-8">
 						{invoiceData.signatureUrl ? (
 							<div className="flex flex-col items-center gap-2">
 								<img
 									alt="Signature"
-									className="h-24 rounded-lg border border-border/70 object-contain p-2"
+									className="border-border/70 h-24 rounded-lg border object-contain p-2"
 									src={invoiceData.signatureUrl}
 								/>
 								<Button
@@ -310,7 +335,7 @@ export default function NewInvoicePage() {
 				</div>
 
 				{/* Action Buttons at Bottom */}
-				<div className="mt-8 flex flex-col sm:flex-row justify-end gap-3">
+				<div className="mt-8 flex flex-col justify-end gap-3 sm:flex-row">
 					<Button className="min-h-[44px] sm:min-h-0" variant="outline">
 						<Save className="mr-2 h-4 w-4" /> Save Draft
 					</Button>

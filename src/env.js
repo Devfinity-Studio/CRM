@@ -40,6 +40,18 @@ export const env = createEnv({
 		UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
 		RESEND_API_KEY: z.string().optional(),
 		NEXTAUTH_URL: z.string().url().optional(),
+		ENCRYPTION_KEY:
+			process.env.NODE_ENV === "production"
+				? z
+						.string()
+						.regex(
+							/^[0-9a-fA-F]{64}$/,
+							"ENCRYPTION_KEY must be a 64-character hex string (32 bytes)",
+						)
+				: z
+						.string()
+						.regex(/^[0-9a-fA-F]{64}$/)
+						.optional(),
 	},
 
 	/**
@@ -79,6 +91,7 @@ export const env = createEnv({
 		UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
 		RESEND_API_KEY: process.env.RESEND_API_KEY,
 		NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+		ENCRYPTION_KEY: process.env.ENCRYPTION_KEY,
 		// NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,
 	},
 	/**

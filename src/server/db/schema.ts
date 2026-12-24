@@ -5,6 +5,7 @@ import {
 	index,
 	integer,
 	jsonb,
+	numeric,
 	pgEnum,
 	pgTableCreator,
 	primaryKey,
@@ -135,6 +136,7 @@ export const organizations = createTable("organization", (d) => ({
 	phoneVerified: d.boolean().default(false).notNull(),
 	country: d.varchar({ length: 100 }),
 	currency: d.varchar({ length: 10 }),
+	baseCurrency: d.varchar({ length: 3 }).default("INR").notNull(),
 	hasGst: d.boolean().default(false).notNull(),
 	gstin: d.varchar({ length: 50 }),
 	businessPan: d.varchar({ length: 50 }),
@@ -176,7 +178,7 @@ export const organizationMembers = createTable(
 			.notNull()
 			.references(() => users.id, { onDelete: "cascade" }),
 		role: orgRoleEnum("role").default("MEMBER").notNull(),
-	permissions: d.text(), // JSON permission matrix for CUSTOM_ROLE
+		permissions: d.text(), // JSON permission matrix for CUSTOM_ROLE
 		createdAt: d
 			.timestamp({ withTimezone: true })
 			.$defaultFn(() => new Date())
@@ -242,7 +244,7 @@ export const tenantOverrides = createTable("tenant_override", (d) => ({
 		.unique()
 		.references(() => organizations.id, { onDelete: "cascade" }),
 	featureOverrides: d.text(), // JSON of boolean feature overrides
-	quotaOverrides: d.text(),   // JSON of numeric quota overrides
+	quotaOverrides: d.text(), // JSON of numeric quota overrides
 	createdAt: d
 		.timestamp({ withTimezone: true })
 		.$defaultFn(() => new Date())
@@ -296,7 +298,10 @@ export const paymentWebhookEvents = createTable(
 			.notNull(),
 	}),
 	(t) => [
-		uniqueIndex("payment_webhook_event_gateway_event_idx").on(t.gateway, t.eventId),
+		uniqueIndex("payment_webhook_event_gateway_event_idx").on(
+			t.gateway,
+			t.eventId,
+		),
 	],
 );
 
@@ -321,6 +326,7 @@ export const companies = createTable("company", (d) => ({
 	countryCode: d.varchar({ length: 10 }),
 	country: d.varchar({ length: 100 }),
 	currency: d.varchar({ length: 10 }),
+	defaultCurrency: d.varchar({ length: 3 }),
 	hasGst: d.boolean().default(false).notNull(),
 	gstin: d.varchar({ length: 50 }),
 	businessPan: d.text(),
@@ -357,65 +363,67 @@ export const companies = createTable("company", (d) => ({
 	updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
 }));
 
-export const contacts = createTable("contact", (d) => ({
-	id: d
-		.varchar({ length: 255 })
-		.notNull()
-		.primaryKey()
-		.$defaultFn(() => crypto.randomUUID()),
-	organizationId: d
-		.varchar({ length: 255 })
-		.notNull()
-		.references(() => organizations.id, { onDelete: "cascade" }),
-	companyId: d
-		.varchar({ length: 255 })
-		.references(() => companies.id, { onDelete: "set null" }), // Linked client/company
-	uid: d.varchar({ length: 100 }), // Auto-generated ID
+export const contacts = createTable(
+	"contact",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		companyId: d
+			.varchar({ length: 255 })
+			.references(() => companies.id, { onDelete: "set null" }), // Linked client/company
+		uid: d.varchar({ length: 100 }), // Auto-generated ID
 
-	// Basic Info
-	avatarUrl: d.text(),
-	salutation: d.varchar({ length: 20 }), // Mr, Mrs, Dr, etc.
-	firstName: d.varchar({ length: 100 }).notNull(),
-	lastName: d.varchar({ length: 100 }),
+		// Basic Info
+		avatarUrl: d.text(),
+		salutation: d.varchar({ length: 20 }), // Mr, Mrs, Dr, etc.
+		firstName: d.varchar({ length: 100 }).notNull(),
+		lastName: d.varchar({ length: 100 }),
 
-	// Contact Methods
-	email: d.varchar({ length: 255 }), // Primary email
-	phone: d.varchar({ length: 50 }), // Primary phone
-	additionalEmails: d.jsonb().default([]), // Array of emails
-	additionalPhones: d.jsonb().default([]), // Array of phones
+		// Contact Methods
+		email: d.varchar({ length: 255 }), // Primary email
+		phone: d.varchar({ length: 50 }), // Primary phone
+		additionalEmails: d.jsonb().default([]), // Array of emails
+		additionalPhones: d.jsonb().default([]), // Array of phones
 
-	// Tax Info
-	pan: d.text(),
-	aadhaar: d.text(),
-	passport: d.text(),
+		// Tax Info
+		pan: d.text(),
+		aadhaar: d.text(),
+		passport: d.text(),
 
-	// Social Profiles
-	socialLinks: d.jsonb().default({}), // Object with fb, linkedin, twitter, etc.
+		// Social Profiles
+		socialLinks: d.jsonb().default({}), // Object with fb, linkedin, twitter, etc.
 
-	// Lead Scoring & Qualification
-	leadScore: d.integer().default(0).notNull(),
-	qualificationStatus: qualificationStatusEnum("qualification_status")
-		.default("NONE")
-		.notNull(),
+		// Lead Scoring & Qualification
+		leadScore: d.integer().default(0).notNull(),
+		qualificationStatus: qualificationStatusEnum("qualification_status")
+			.default("NONE")
+			.notNull(),
 
-	// Address
-	addressCountry: d.varchar({ length: 100 }),
-	addressState: d.varchar({ length: 100 }),
-	addressDistrict: d.varchar({ length: 100 }),
-	addressCity: d.varchar({ length: 100 }),
-	addressBuilding: d.varchar({ length: 255 }),
-	addressStreet: d.text(),
-	addressZip: d.varchar({ length: 20 }),
+		// Address
+		addressCountry: d.varchar({ length: 100 }),
+		addressState: d.varchar({ length: 100 }),
+		addressDistrict: d.varchar({ length: 100 }),
+		addressCity: d.varchar({ length: 100 }),
+		addressBuilding: d.varchar({ length: 255 }),
+		addressStreet: d.text(),
+		addressZip: d.varchar({ length: 20 }),
 
-	adCampaignId: d
-		.varchar({ length: 255 })
-		.references(() => adCampaigns.id, { onDelete: "set null" }),
+		adCampaignId: d
+			.varchar({ length: 255 })
+			.references(() => adCampaigns.id, { onDelete: "set null" }),
 
-	createdAt: d
-		.timestamp({ withTimezone: true })
-		.$defaultFn(() => new Date())
-		.notNull(),
-	updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
 	}),
 	(t) => [index("contact_org_created_idx").on(t.organizationId, t.createdAt)],
 );
@@ -527,43 +535,45 @@ export const pipelineStages = createTable("pipeline_stage", (d) => ({
 	color: d.varchar({ length: 20 }).default("#3b82f6").notNull(),
 }));
 
-export const deals = createTable("deal", (d) => ({
-	id: d
-		.varchar({ length: 255 })
-		.notNull()
-		.primaryKey()
-		.$defaultFn(() => crypto.randomUUID()),
-	organizationId: d
-		.varchar({ length: 255 })
-		.notNull()
-		.references(() => organizations.id, { onDelete: "cascade" }),
-	pipelineId: d
-		.varchar({ length: 255 })
-		.notNull()
-		.references(() => pipelines.id, { onDelete: "cascade" }),
-	stageId: d
-		.varchar({ length: 255 })
-		.notNull()
-		.references(() => pipelineStages.id, { onDelete: "cascade" }),
-	title: d.varchar({ length: 255 }).notNull(),
-	value: d.integer().default(0).notNull(),
-	expectedCloseDate: d.timestamp({ withTimezone: true }),
-	companyId: d
-		.varchar({ length: 255 })
-		.references(() => companies.id, { onDelete: "set null" }),
-	contactId: d
-		.varchar({ length: 255 })
-		.references(() => contacts.id, { onDelete: "set null" }),
-	assignedUserId: d
-		.varchar({ length: 255 })
-		.references(() => users.id, { onDelete: "set null" }),
-	status: dealStatusEnum("status").default("OPEN").notNull(),
-	orderIndex: d.integer().default(0).notNull(),
-	createdAt: d
-		.timestamp({ withTimezone: true })
-		.$defaultFn(() => new Date())
-		.notNull(),
-	updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+export const deals = createTable(
+	"deal",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		pipelineId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => pipelines.id, { onDelete: "cascade" }),
+		stageId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => pipelineStages.id, { onDelete: "cascade" }),
+		title: d.varchar({ length: 255 }).notNull(),
+		value: d.integer().default(0).notNull(),
+		expectedCloseDate: d.timestamp({ withTimezone: true }),
+		companyId: d
+			.varchar({ length: 255 })
+			.references(() => companies.id, { onDelete: "set null" }),
+		contactId: d
+			.varchar({ length: 255 })
+			.references(() => contacts.id, { onDelete: "set null" }),
+		assignedUserId: d
+			.varchar({ length: 255 })
+			.references(() => users.id, { onDelete: "set null" }),
+		status: dealStatusEnum("status").default("OPEN").notNull(),
+		orderIndex: d.integer().default(0).notNull(),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
 	}),
 	(t) => [
 		index("deal_org_status_created_idx").on(
@@ -606,6 +616,7 @@ export const products = createTable("product", (d) => ({
 		.references(() => organizations.id, { onDelete: "cascade" }),
 	name: d.varchar({ length: 255 }).notNull(),
 	sku: d.varchar({ length: 100 }),
+	hsnSacCode: d.varchar({ length: 20 }),
 	type: productTypeEnum("type").default("PRODUCT").notNull(),
 	description: d.text(),
 	unitPrice: d.integer().notNull(), // in cents
@@ -717,59 +728,67 @@ export const userSettings = createTable("user_settings", (d) => ({
 }));
 
 // --- QUOTES & INVOICES ---
-export const quotes = createTable("quote", (d) => ({
-	id: d
-		.varchar({ length: 255 })
-		.notNull()
-		.primaryKey()
-		.$defaultFn(() => crypto.randomUUID()),
-	organizationId: d
-		.varchar({ length: 255 })
-		.notNull()
-		.references(() => organizations.id, { onDelete: "cascade" }),
-	companyId: d.varchar({ length: 255 }).references(() => companies.id),
-	dealId: d
-		.varchar({ length: 255 })
-		.references(() => deals.id, { onDelete: "set null" }),
-	quoteNumber: d.varchar({ length: 100 }).notNull(),
-	version: d.integer().default(1).notNull(),
-	title: d.varchar({ length: 255 }),
-	date: d.timestamp({ mode: "date", withTimezone: true }).notNull(),
-	dueDate: d.timestamp({ mode: "date", withTimezone: true }),
+export const quotes = createTable(
+	"quote",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		companyId: d.varchar({ length: 255 }).references(() => companies.id),
+		dealId: d
+			.varchar({ length: 255 })
+			.references(() => deals.id, { onDelete: "set null" }),
+		quoteNumber: d.varchar({ length: 100 }).notNull(),
+		version: d.integer().default(1).notNull(),
+		title: d.varchar({ length: 255 }),
+		date: d.timestamp({ mode: "date", withTimezone: true }).notNull(),
+		dueDate: d.timestamp({ mode: "date", withTimezone: true }),
 
-	// Customizations
-	labels: d.jsonb(),
-	customFields: d.jsonb(),
-	showTotalInPdf: d.boolean().default(true).notNull(),
-	showTotalInWords: d.boolean().default(false).notNull(),
+		// Customizations
+		labels: d.jsonb(),
+		customFields: d.jsonb(),
+		showTotalInPdf: d.boolean().default(true).notNull(),
+		showTotalInWords: d.boolean().default(false).notNull(),
 
-	// Pricing & Items
-	lineItems: d.jsonb(), // Stores the array of items to allow ad-hoc text & rich descriptions
-	taxPercent: d.integer().default(0).notNull(),
-	discountType: d.varchar({ length: 20 }).default("AMOUNT").notNull(), // AMOUNT or PERCENT
-	discountValue: d.integer().default(0).notNull(), // in cents if AMOUNT, percent if PERCENT
-	additionalCharges: d.jsonb(),
-	totalAmount: d.integer().default(0).notNull(),
+		// Pricing & Items
+		lineItems: d.jsonb(), // Stores the array of items to allow ad-hoc text & rich descriptions
+		taxPercent: d.integer().default(0).notNull(),
+		discountType: d.varchar({ length: 20 }).default("AMOUNT").notNull(), // AMOUNT or PERCENT
+		discountValue: d.integer().default(0).notNull(), // in cents if AMOUNT, percent if PERCENT
+		additionalCharges: d.jsonb(),
+		totalAmount: d.integer().default(0).notNull(),
+		currency: d.varchar({ length: 3 }).default("INR").notNull(),
+		exchangeRate: d
+			.numeric({ precision: 18, scale: 6 })
+			.default("1.000000")
+			.notNull(),
+		baseCurrencyTotal: d.numeric({ precision: 14, scale: 2 }),
 
-	// Footer & Extras
-	signatureType: d.varchar({ length: 50 }).default("IMAGE").notNull(),
-	signatureName: d.varchar({ length: 255 }),
-	signatureData: d.text(), // Image URL or Base64
-	notes: d.text(),
-	attachments: d.jsonb(),
-	terms: d.jsonb(), // Ordered list
-	contactEmail: d.varchar({ length: 255 }),
-	contactPhone: d.varchar({ length: 50 }),
+		// Footer & Extras
+		signatureType: d.varchar({ length: 50 }).default("IMAGE").notNull(),
+		signatureName: d.varchar({ length: 255 }),
+		signatureData: d.text(), // Image URL or Base64
+		notes: d.text(),
+		attachments: d.jsonb(),
+		terms: d.jsonb(), // Ordered list
+		contactEmail: d.varchar({ length: 255 }),
+		contactPhone: d.varchar({ length: 50 }),
 
-	status: d.varchar({ length: 50 }).default("DRAFT").notNull(),
-	signedAt: d.timestamp({ withTimezone: true }),
-	signerIp: d.varchar({ length: 100 }),
-	signerEmail: d.varchar({ length: 255 }),
-	taxDetails: d.jsonb(),
-	createdAt: d
-		.timestamp({ withTimezone: true })
-		.$defaultFn(() => new Date())
-		.notNull(),
+		status: d.varchar({ length: 50 }).default("DRAFT").notNull(),
+		signedAt: d.timestamp({ withTimezone: true }),
+		signerIp: d.varchar({ length: 100 }),
+		signerEmail: d.varchar({ length: 255 }),
+		taxDetails: d.jsonb(),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
 	}),
 	(t) => [
 		index("quote_org_status_created_idx").on(
@@ -781,59 +800,67 @@ export const quotes = createTable("quote", (d) => ({
 	],
 );
 
-export const invoices = createTable("invoice", (d) => ({
-	id: d
-		.varchar({ length: 255 })
-		.notNull()
-		.primaryKey()
-		.$defaultFn(() => crypto.randomUUID()),
-	organizationId: d
-		.varchar({ length: 255 })
-		.notNull()
-		.references(() => organizations.id, { onDelete: "cascade" }),
-	quoteId: d.varchar({ length: 255 }).references(() => quotes.id),
-	companyId: d.varchar({ length: 255 }).references(() => companies.id),
-	invoiceNumber: d.varchar({ length: 100 }).notNull(),
-	version: d.integer().default(1).notNull(),
+export const invoices = createTable(
+	"invoice",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		quoteId: d.varchar({ length: 255 }).references(() => quotes.id),
+		companyId: d.varchar({ length: 255 }).references(() => companies.id),
+		invoiceNumber: d.varchar({ length: 100 }).notNull(),
+		version: d.integer().default(1).notNull(),
 
-	// Content from Quote
-	title: d.varchar({ length: 255 }),
-	labels: d.jsonb(),
-	customFields: d.jsonb(),
-	showTotalInPdf: d.boolean().default(true).notNull(),
-	showTotalInWords: d.boolean().default(false).notNull(),
-	lineItems: d.jsonb(),
-	taxPercent: d.integer().default(0).notNull(),
-	discountType: d.varchar({ length: 20 }).default("AMOUNT").notNull(),
-	discountValue: d.integer().default(0).notNull(),
-	additionalCharges: d.jsonb(),
+		// Content from Quote
+		title: d.varchar({ length: 255 }),
+		labels: d.jsonb(),
+		customFields: d.jsonb(),
+		showTotalInPdf: d.boolean().default(true).notNull(),
+		showTotalInWords: d.boolean().default(false).notNull(),
+		lineItems: d.jsonb(),
+		taxPercent: d.integer().default(0).notNull(),
+		discountType: d.varchar({ length: 20 }).default("AMOUNT").notNull(),
+		discountValue: d.integer().default(0).notNull(),
+		additionalCharges: d.jsonb(),
 
-	signatureType: d.varchar({ length: 50 }).default("IMAGE").notNull(),
-	signatureName: d.varchar({ length: 255 }),
-	signatureData: d.text(),
-	notes: d.text(),
-	attachments: d.jsonb(),
-	terms: d.jsonb(),
-	contactEmail: d.varchar({ length: 255 }),
-	contactPhone: d.varchar({ length: 50 }),
+		signatureType: d.varchar({ length: 50 }).default("IMAGE").notNull(),
+		signatureName: d.varchar({ length: 255 }),
+		signatureData: d.text(),
+		notes: d.text(),
+		attachments: d.jsonb(),
+		terms: d.jsonb(),
+		contactEmail: d.varchar({ length: 255 }),
+		contactPhone: d.varchar({ length: 50 }),
 
-	status: invoiceStatusEnum("status").default("DRAFT").notNull(),
-	subtotal: d.integer().notNull(),
-	taxAmount: d.integer().notNull(),
-	totalAmount: d.integer().notNull(),
-	amountPaid: d.integer().default(0).notNull(),
-	balanceDue: d.integer().notNull(),
-	dueDate: d.timestamp({ withTimezone: true }).notNull(),
-	paidAt: d.timestamp({ withTimezone: true }),
-	paymentLinkUrl: d.text(),
-	viewedAt: d.timestamp({ withTimezone: true }),
-	creditNoteNumber: d.varchar({ length: 100 }),
-	creditNoteReason: d.text(),
-	fulfilledAt: d.timestamp({ withTimezone: true }),
-	createdAt: d
-		.timestamp({ withTimezone: true })
-		.$defaultFn(() => new Date())
-		.notNull(),
+		status: invoiceStatusEnum("status").default("DRAFT").notNull(),
+		subtotal: d.integer().notNull(),
+		taxAmount: d.integer().notNull(),
+		totalAmount: d.integer().notNull(),
+		currency: d.varchar({ length: 3 }).default("INR").notNull(),
+		exchangeRate: d
+			.numeric({ precision: 18, scale: 6 })
+			.default("1.000000")
+			.notNull(),
+		baseCurrencyTotal: d.numeric({ precision: 14, scale: 2 }),
+		amountPaid: d.integer().default(0).notNull(),
+		balanceDue: d.integer().notNull(),
+		dueDate: d.timestamp({ withTimezone: true }).notNull(),
+		paidAt: d.timestamp({ withTimezone: true }),
+		paymentLinkUrl: d.text(),
+		viewedAt: d.timestamp({ withTimezone: true }),
+		creditNoteNumber: d.varchar({ length: 100 }),
+		creditNoteReason: d.text(),
+		fulfilledAt: d.timestamp({ withTimezone: true }),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
 	}),
 	(t) => [
 		index("invoice_org_status_created_idx").on(
@@ -928,6 +955,12 @@ export const payments = createTable("payment", (d) => ({
 		.notNull()
 		.references(() => invoices.id, { onDelete: "cascade" }),
 	amount: d.integer().notNull(), // in cents
+	currency: d.varchar({ length: 3 }).default("INR").notNull(),
+	exchangeRate: d
+		.numeric({ precision: 18, scale: 6 })
+		.default("1.000000")
+		.notNull(),
+	baseCurrencyTotal: d.numeric({ precision: 14, scale: 2 }),
 	paymentDate: d.timestamp({ withTimezone: true }).notNull(),
 	paymentMethod: paymentMethodEnum("paymentMethod").notNull(), // BANK_TRANSFER, CASH, CREDIT_CARD, CHECK
 	referenceNumber: d.varchar({ length: 255 }), // e.g. Check number, TXN ID
@@ -1266,7 +1299,9 @@ export const globalSettings = createTable("global_settings", (d) => ({
 	featureFlags: d.text(), // JSON serialized Record<FeatureKey, boolean>
 	rolloutConfig: d
 		.jsonb()
-		.$type<Record<string, { rolloutPercentage: number; targetPlans: string[] }>>(),
+		.$type<
+			Record<string, { rolloutPercentage: number; targetPlans: string[] }>
+		>(),
 	updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
 }));
 
@@ -1307,7 +1342,9 @@ export const taxRules = createTable(
 		stateCode: d.varchar({ length: 20 }),
 		taxType: d.varchar({ length: 40 }).notNull(), // GST | VAT | SALES_TAX | CUSTOM
 		ratePercent: doublePrecision("rate_percent").notNull(),
-		splitConfig: d.jsonb().$type<Array<{ name: string; sharePercent: number }>>(),
+		splitConfig: d
+			.jsonb()
+			.$type<Array<{ name: string; sharePercent: number }>>(),
 		isActive: d.boolean().default(true).notNull(),
 		effectiveFrom: d
 			.timestamp({ withTimezone: true })
@@ -1423,5 +1460,79 @@ export const outboxJobs = createTable(
 	(t) => [
 		index("outbox_status_retry_idx").on(t.status, t.nextRetryAt),
 		index("outbox_org_status_idx").on(t.organizationId, t.status),
+	],
+);
+
+// ============================================================================
+// PHASE 68: TENANT ONLINE INVOICE PAYMENT GATEWAYS
+// ============================================================================
+
+export const tenantPaymentGatewayProviderEnum = pgEnum(
+	"tenant_payment_gateway_provider",
+	["RAZORPAY", "STRIPE"],
+);
+
+export const tenantPaymentGateways = createTable(
+	"tenant_payment_gateway",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		provider: tenantPaymentGatewayProviderEnum("provider").notNull(),
+		publicKey: d.varchar({ length: 255 }).notNull(),
+		encryptedSecretKey: d.text().notNull(),
+		encryptedWebhookSecret: d.text().notNull(),
+		isActive: d.boolean().default(false).notNull(),
+		isTestMode: d.boolean().default(true).notNull(),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.$onUpdate(() => new Date())
+			.notNull(),
+	}),
+	(t) => [
+		uniqueIndex("tenant_payment_gateway_org_provider_idx").on(
+			t.organizationId,
+			t.provider,
+		),
+	],
+);
+
+// ============================================================================
+// PHASE 71: MULTI-CURRENCY & EXCHANGE RATES CACHE
+// ============================================================================
+
+export const exchangeRates = createTable(
+	"exchange_rate",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		baseCurrency: d.varchar({ length: 3 }).notNull(),
+		quoteCurrency: d.varchar({ length: 3 }).notNull(),
+		rate: d.numeric({ precision: 18, scale: 6 }).notNull(),
+		provider: d.varchar({ length: 50 }).default("FRANKFURTER_V2").notNull(),
+		fetchedAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+	}),
+	(t) => [
+		uniqueIndex("exchange_rate_base_quote_idx").on(
+			t.baseCurrency,
+			t.quoteCurrency,
+		),
 	],
 );

@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { checkRateLimit, getClientIp } from "~/lib/redis";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import {
 	contacts,
@@ -13,8 +14,14 @@ import {
 	products,
 	quotes,
 	statements,
+	tenantPaymentGateways,
 } from "~/server/db/schema";
 import { emitDomainEvent } from "~/server/events/event-bus";
+import {
+	createTenantRazorpayOrder,
+	createTenantStripeCheckoutSession,
+} from "~/server/payments/tenant-gateway";
+import { decryptSecret } from "~/server/security/encryption";
 
 export const publicRouter = createTRPCRouter({
 	signQuote: publicProcedure
@@ -124,6 +131,10 @@ export const publicRouter = createTRPCRouter({
 				});
 			}
 
+			const org = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, invoice.organizationId),
+			});
+
 			const paymentsList = await ctx.db.query.payments.findMany({
 				where: eq(payments.invoiceId, invoice.id),
 			});
@@ -135,10 +146,146 @@ export const publicRouter = createTRPCRouter({
 				});
 			}
 
+			const activeGatewayRows =
+				await ctx.db.query.tenantPaymentGateways.findMany({
+					where: and(
+						eq(tenantPaymentGateways.organizationId, invoice.organizationId),
+						eq(tenantPaymentGateways.isActive, true),
+					),
+				});
+
 			return {
 				...invoice,
+				organization: org
+					? {
+							id: org.id,
+							name: org.name,
+							logoUrl: org.logoUrl,
+							currency: org.currency,
+							baseCurrency: org.baseCurrency,
+						}
+					: undefined,
 				payments: paymentsList,
+				activeGateways: activeGatewayRows.map((gw) => ({
+					provider: gw.provider,
+					publicKey: gw.publicKey,
+					isTestMode: gw.isTestMode,
+				})),
 			};
+		}),
+
+	createInvoiceCheckout: publicProcedure
+		.input(
+			z.object({
+				invoiceId: z.string(),
+				provider: z.enum(["RAZORPAY", "STRIPE"]).optional(),
+				amountCents: z.number().int().positive().optional(),
+				returnUrl: z.string().url().optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const ip = getClientIp(ctx.headers ?? new Headers());
+			const rl = await checkRateLimit(ip, {
+				prefix: "public-invoice-checkout",
+				maxRequests: 20,
+				windowMs: 60_000,
+				windowLabel: "1 m",
+			});
+			if (!rl.success) {
+				throw new TRPCError({
+					code: "TOO_MANY_REQUESTS",
+					message: "Too many payment attempts. Please try again shortly.",
+				});
+			}
+
+			const invoice = await ctx.db.query.invoices.findFirst({
+				where: eq(invoices.id, input.invoiceId),
+			});
+
+			if (!invoice) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Invoice not found",
+				});
+			}
+
+			const org = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, invoice.organizationId),
+			});
+
+			const payableStatuses = ["SENT", "VIEWED", "PARTIALLY_PAID", "OVERDUE"];
+			if (
+				!payableStatuses.includes(invoice.status) ||
+				invoice.balanceDue <= 0
+			) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: `Invoice in status ${invoice.status} with balance ${invoice.balanceDue} is not payable.`,
+				});
+			}
+
+			const chargeAmount = input.amountCents ?? invoice.balanceDue;
+			if (chargeAmount <= 0 || chargeAmount > invoice.balanceDue) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"Payment amount must be greater than 0 and at most balance due.",
+				});
+			}
+
+			const activeGateways = await ctx.db.query.tenantPaymentGateways.findMany({
+				where: and(
+					eq(tenantPaymentGateways.organizationId, invoice.organizationId),
+					eq(tenantPaymentGateways.isActive, true),
+				),
+			});
+
+			const gateway = input.provider
+				? activeGateways.find((g) => g.provider === input.provider)
+				: activeGateways[0];
+
+			if (!gateway) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message:
+						"No active online payment gateway configured for this merchant.",
+				});
+			}
+
+			const secretKey = decryptSecret(gateway.encryptedSecretKey);
+			const currency =
+				org?.currency || (gateway.provider === "RAZORPAY" ? "INR" : "USD");
+
+			if (gateway.provider === "RAZORPAY") {
+				return createTenantRazorpayOrder({
+					keyId: gateway.publicKey,
+					keySecret: secretKey,
+					amountCents: chargeAmount,
+					currency,
+					invoiceId: invoice.id,
+					organizationId: invoice.organizationId,
+					invoiceNumber: invoice.invoiceNumber,
+					isTestMode: gateway.isTestMode,
+				});
+			}
+
+			const baseUrl =
+				input.returnUrl ||
+				`${process.env.NEXTAUTH_URL || "http://localhost:3000"}/public/invoice/${invoice.id}`;
+
+			return createTenantStripeCheckoutSession({
+				publicKey: gateway.publicKey,
+				secretKey,
+				amountCents: chargeAmount,
+				currency,
+				invoiceId: invoice.id,
+				organizationId: invoice.organizationId,
+				invoiceNumber: invoice.invoiceNumber,
+				successUrl: baseUrl,
+				cancelUrl: baseUrl,
+				customerEmail: invoice.contactEmail,
+				isTestMode: gateway.isTestMode,
+			});
 		}),
 
 	getPublicStatement: publicProcedure

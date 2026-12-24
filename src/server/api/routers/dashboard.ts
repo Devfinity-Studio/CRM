@@ -25,6 +25,7 @@ import {
 	contacts,
 	crmTasks,
 	deals,
+	globalSettings,
 	invoices,
 	organizationMembers,
 	organizations,
@@ -99,6 +100,12 @@ export const dashboardRouter = createTRPCRouter({
 					role: activeMembership?.role || "MEMBER",
 				};
 
+		const globalSetting = ctx.db.query?.globalSettings?.findFirst
+			? await ctx.db.query.globalSettings.findFirst()
+			: null;
+		const isMaintenance =
+			Boolean(ctx.maintenanceMode) || Boolean(globalSetting?.maintenanceMode);
+
 		return {
 			user: {
 				...ctx.session.user,
@@ -121,6 +128,7 @@ export const dashboardRouter = createTRPCRouter({
 				? "SUPER_ADMIN"
 				: (activeMembership?.role ?? "MEMBER"),
 			onboardingComplete: userDb?.onboardingComplete ?? false,
+			maintenanceMode: isMaintenance,
 			entitlements: activeOrganization.id
 				? await getTenantEntitlements(ctx.db, activeOrganization.id)
 				: null,
@@ -169,7 +177,7 @@ export const dashboardRouter = createTRPCRouter({
 
 			const [currentRevenueResult] = await ctx.db
 				.select({
-					total: sql<number>`cast(coalesce(sum(${invoices.amountPaid}), 0) as integer)`,
+					total: sql<number>`cast(coalesce(sum(${invoices.amountPaid} * coalesce(cast(${invoices.exchangeRate} as double precision), 1)), 0) as integer)`,
 				})
 				.from(invoices)
 				.where(and(...currentRevenueConditions));
@@ -181,7 +189,7 @@ export const dashboardRouter = createTRPCRouter({
 			if (priorStartDate && priorEndDate) {
 				const [priorRevenueResult] = await ctx.db
 					.select({
-						total: sql<number>`cast(coalesce(sum(${invoices.amountPaid}), 0) as integer)`,
+						total: sql<number>`cast(coalesce(sum(${invoices.amountPaid} * coalesce(cast(${invoices.exchangeRate} as double precision), 1)), 0) as integer)`,
 					})
 					.from(invoices)
 					.where(
