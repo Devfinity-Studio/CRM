@@ -617,6 +617,9 @@ export function DocumentViewer({ type, data }: DocumentViewerProps) {
 										<th className="px-4 py-2 font-medium">Date</th>
 										<th className="px-4 py-2 font-medium">Method</th>
 										<th className="px-4 py-2 text-right font-medium">Amount</th>
+										<th className="px-4 py-2 text-right font-medium">
+											Receipt
+										</th>
 									</tr>
 								</thead>
 								<tbody className="divide-y">
@@ -631,8 +634,18 @@ export function DocumentViewer({ type, data }: DocumentViewerProps) {
 											<td className="px-4 py-2 text-right font-medium text-slate-700">
 												{new Intl.NumberFormat("en-US", {
 													style: "currency",
-													currency: "USD",
+													currency: docCurrency,
 												}).format(p.amount / 100)}
+											</td>
+											<td className="px-4 py-2 text-right">
+												<a
+													className="text-primary text-xs font-medium underline"
+													href={`/public/receipt/${p.id}`}
+													rel="noreferrer"
+													target="_blank"
+												>
+													Download
+												</a>
 											</td>
 										</tr>
 									))}

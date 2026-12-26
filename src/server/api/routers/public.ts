@@ -1,9 +1,11 @@
 import { TRPCError } from "@trpc/server";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { checkRateLimit, getClientIp } from "~/lib/redis";
 import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
 import {
+	clientSubscriptions,
+	companies,
 	contacts,
 	deals,
 	invoices,
@@ -443,5 +445,298 @@ export const publicRouter = createTRPCRouter({
 			}
 
 			return { success: true, quoteId: quote.id };
+		}),
+
+	getClientPortalOverview: publicProcedure
+		.input(
+			z.object({
+				orgId: z.string().min(1),
+				email: z.string().email(),
+			}),
+		)
+		.query(async ({ ctx, input }) => {
+			const ip = getClientIp(ctx.headers ?? new Headers());
+			const rl = await checkRateLimit(ip, {
+				prefix: "public-portal-overview",
+				maxRequests: 30,
+				windowMs: 60_000,
+				windowLabel: "1 m",
+			});
+			if (!rl.success) {
+				throw new TRPCError({
+					code: "TOO_MANY_REQUESTS",
+					message: "Too many portal requests. Please try again shortly.",
+				});
+			}
+
+			const org = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, input.orgId),
+			});
+			if (!org || !org.isActive) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Workspace not found",
+				});
+			}
+
+			const normalizedEmail = input.email.trim().toLowerCase();
+			let company = await ctx.db.query.companies.findFirst({
+				where: and(
+					eq(companies.organizationId, input.orgId),
+					eq(companies.email, normalizedEmail),
+				),
+			});
+
+			if (!company) {
+				const contact = await ctx.db.query.contacts.findFirst({
+					where: and(
+						eq(contacts.organizationId, input.orgId),
+						eq(contacts.email, normalizedEmail),
+					),
+				});
+				if (contact?.companyId) {
+					company = await ctx.db.query.companies.findFirst({
+						where: and(
+							eq(companies.id, contact.companyId),
+							eq(companies.organizationId, input.orgId),
+						),
+					});
+				}
+			}
+
+			if (!company) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "No client account found for that email in this workspace.",
+				});
+			}
+
+			const [subs, clientInvoices] = await Promise.all([
+				ctx.db.query.clientSubscriptions.findMany({
+					where: and(
+						eq(clientSubscriptions.organizationId, input.orgId),
+						eq(clientSubscriptions.companyId, company.id),
+					),
+					with: {
+						product: true,
+					},
+					orderBy: [desc(clientSubscriptions.createdAt)],
+				}),
+				ctx.db.query.invoices.findMany({
+					where: and(
+						eq(invoices.organizationId, input.orgId),
+						eq(invoices.companyId, company.id),
+					),
+					orderBy: [desc(invoices.createdAt)],
+				}),
+			]);
+
+			const visibleInvoices = clientInvoices.filter(
+				(i) => i.status !== "DRAFT",
+			);
+			const invoiceIds = visibleInvoices.map((i) => i.id);
+
+			const clientPayments =
+				invoiceIds.length > 0
+					? await ctx.db.query.payments.findMany({
+							where: and(
+								eq(payments.organizationId, input.orgId),
+								inArray(payments.invoiceId, invoiceIds),
+							),
+							orderBy: [desc(payments.paymentDate)],
+						})
+					: [];
+
+			return {
+				organization: {
+					id: org.id,
+					name: org.name,
+					logoUrl: org.logoUrl,
+					baseCurrency: org.baseCurrency,
+				},
+				company: {
+					id: company.id,
+					name: company.name,
+					email: company.email || normalizedEmail,
+				},
+				subscriptions: subs.map((s) => ({
+					id: s.id,
+					productName: s.product?.name || "Recurring Plan",
+					status: s.status,
+					billingCycle: s.billingCycle,
+					price: s.price,
+					nextRenewalDate: s.nextRenewalDate,
+					dunningStatus: s.dunningStatus,
+				})),
+				invoices: visibleInvoices.map((inv) => ({
+					id: inv.id,
+					invoiceNumber: inv.invoiceNumber,
+					status: inv.status,
+					totalAmount: inv.totalAmount,
+					amountPaid: inv.amountPaid,
+					balanceDue: inv.balanceDue,
+					currency: inv.currency,
+					dueDate: inv.dueDate,
+					paidAt: inv.paidAt,
+				})),
+				payments: clientPayments.map((p) => ({
+					id: p.id,
+					invoiceId: p.invoiceId,
+					amount: p.amount,
+					currency: p.currency,
+					paymentMethod: p.paymentMethod,
+					referenceNumber: p.referenceNumber,
+					paymentDate: p.paymentDate,
+				})),
+			};
+		}),
+
+	updateClientSubscriptionStatus: publicProcedure
+		.input(
+			z.object({
+				orgId: z.string().min(1),
+				email: z.string().email(),
+				subscriptionId: z.string().min(1),
+				action: z.enum(["CANCEL", "REACTIVATE"]),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const ip = getClientIp(ctx.headers ?? new Headers());
+			const rl = await checkRateLimit(ip, {
+				prefix: "public-portal-sub-toggle",
+				maxRequests: 20,
+				windowMs: 60_000,
+				windowLabel: "1 m",
+			});
+			if (!rl.success) {
+				throw new TRPCError({
+					code: "TOO_MANY_REQUESTS",
+					message: "Too many requests. Please try again shortly.",
+				});
+			}
+
+			const normalizedEmail = input.email.trim().toLowerCase();
+			let company = await ctx.db.query.companies.findFirst({
+				where: and(
+					eq(companies.organizationId, input.orgId),
+					eq(companies.email, normalizedEmail),
+				),
+			});
+			if (!company) {
+				const contact = await ctx.db.query.contacts.findFirst({
+					where: and(
+						eq(contacts.organizationId, input.orgId),
+						eq(contacts.email, normalizedEmail),
+					),
+				});
+				if (contact?.companyId) {
+					company = await ctx.db.query.companies.findFirst({
+						where: and(
+							eq(companies.id, contact.companyId),
+							eq(companies.organizationId, input.orgId),
+						),
+					});
+				}
+			}
+
+			if (!company) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Unauthorized client email.",
+				});
+			}
+
+			const sub = await ctx.db.query.clientSubscriptions.findFirst({
+				where: and(
+					eq(clientSubscriptions.id, input.subscriptionId),
+					eq(clientSubscriptions.organizationId, input.orgId),
+					eq(clientSubscriptions.companyId, company.id),
+				),
+			});
+
+			if (!sub) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Subscription not found.",
+				});
+			}
+
+			const nextStatus = input.action === "CANCEL" ? "CANCELLED" : "ACTIVE";
+
+			const [updated] = await ctx.db
+				.update(clientSubscriptions)
+				.set({
+					status: nextStatus,
+					updatedAt: new Date(),
+				})
+				.where(eq(clientSubscriptions.id, sub.id))
+				.returning();
+
+			await emitDomainEvent(ctx.db, {
+				type:
+					nextStatus === "CANCELLED"
+						? "subscription.cancelled"
+						: "subscription.active",
+				organizationId: input.orgId,
+				targetEntityId: sub.id,
+				payload: {
+					subscriptionId: sub.id,
+					companyId: company.id,
+					action: input.action,
+					status: nextStatus,
+				},
+			}).catch(() => {});
+
+			return { success: true, status: updated?.status ?? nextStatus };
+		}),
+
+	getPublicPaymentReceipt: publicProcedure
+		.input(z.object({ paymentId: z.string().min(1) }))
+		.query(async ({ ctx, input }) => {
+			const payment = await ctx.db.query.payments.findFirst({
+				where: eq(payments.id, input.paymentId),
+			});
+			if (!payment) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Payment receipt not found",
+				});
+			}
+
+			const [invoice, org] = await Promise.all([
+				ctx.db.query.invoices.findFirst({
+					where: eq(invoices.id, payment.invoiceId),
+					with: { company: true },
+				}),
+				ctx.db.query.organizations.findFirst({
+					where: eq(organizations.id, payment.organizationId),
+				}),
+			]);
+
+			return {
+				payment,
+				invoice: invoice
+					? {
+							id: invoice.id,
+							invoiceNumber: invoice.invoiceNumber,
+							totalAmount: invoice.totalAmount,
+							balanceDue: invoice.balanceDue,
+							status: invoice.status,
+							company: invoice.company,
+						}
+					: null,
+				organization: org
+					? {
+							id: org.id,
+							name: org.name,
+							logoUrl: org.logoUrl,
+							gstin: org.gstin,
+							addressStreet: org.addressStreet,
+							addressCity: org.addressCity,
+							addressState: org.addressState,
+							addressCountry: org.addressCountry,
+						}
+					: null,
+			};
 		}),
 });

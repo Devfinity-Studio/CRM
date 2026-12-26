@@ -25,9 +25,12 @@
   - **Requirements**: REQ-68-01 (Encrypted Tenant Gateway Credentials), REQ-68-02 (Tenant Payment Settings UI), REQ-68-03 (Public Invoice Pay Now Checkout), REQ-68-04 (Idempotent Tenant Payment Webhook Reconciliation)
   - **Plans**: 1 plan (completed)
     - [x] 68-01: Tenant Online Invoice Payments
-- [ ] **Phase 69: Client Self-Serve Portal & Recurring Billing Experience**
+- [x] **Phase 69: Client Self-Serve Portal & Recurring Billing Experience**
   - **Goal**: Enhance client portal self-service for subscriptions, saved payment methods, and downloadable receipts.
   - **Depends on**: Phase 68
+  - **Requirements**: REQ-69-01 (Client Portal APIs), REQ-69-02 (Self-Serve Portal & Receipt Views)
+  - **Plans**: 1 plan (completed)
+    - [x] 69-01: Client Self-Serve Portal & Recurring Billing Experience
 - [x] **Phase 70: Automated Playwright E2E Suite**
   - **Goal**: Establish a deterministic Playwright E2E test suite covering auth/onboarding gating, CRM-to-revenue flow, SuperAdmin control plane + maintenance mode, and security guardrails, wired into CI.
   - **Depends on**: Phase 68
