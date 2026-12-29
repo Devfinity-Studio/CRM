@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import NextAuth from "next-auth";
 import {
 	AUTH_ROUTES,
 	MAINTENANCE_BYPASS_ROUTES,
@@ -7,7 +8,9 @@ import {
 } from "~/config/routes";
 import { SITE_CONFIG } from "~/config/site";
 import { checkRateLimit, getClientIp, getMaintenanceMode } from "~/lib/redis";
-import { auth } from "~/server/auth";
+import authConfig from "~/server/auth.config";
+
+const { auth } = NextAuth(authConfig);
 
 function buildRedirectUrl(
 	pathname: string,

@@ -105,13 +105,23 @@ export async function checkRateLimit(
 			rateLimiters.set(config.prefix, limiter);
 		}
 
-		const res = await limiter.limit(identifier);
-		return {
-			success: res.success,
-			limit: res.limit,
-			remaining: res.remaining,
-			reset: res.reset,
-		};
+		try {
+			const res = await limiter.limit(identifier);
+			return {
+				success: res.success,
+				limit: res.limit,
+				remaining: res.remaining,
+				reset: res.reset,
+			};
+		} catch (err) {
+			console.error(`[RateLimit] Redis error for ${config.prefix}:`, err);
+			return {
+				success: true,
+				limit: config.maxRequests,
+				remaining: config.maxRequests,
+				reset: Date.now() + config.windowMs,
+			};
+		}
 	}
 
 	// Fail closed in production if Redis is not configured

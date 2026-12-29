@@ -1,11 +1,11 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import bcrypt from "bcryptjs";
-import { eq } from "drizzle-orm";
-import NextAuth, { type DefaultSession } from "next-auth";
+import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GitHubProvider from "next-auth/providers/github";
 import GoogleProvider from "next-auth/providers/google";
 import { env } from "~/env";
+import authConfig from "~/server/auth.config";
 import { db } from "~/server/db";
 import {
 	accounts,
@@ -14,28 +14,14 @@ import {
 	verificationTokens,
 } from "~/server/db/schema";
 
-declare module "next-auth" {
-	interface Session extends DefaultSession {
-		user: {
-			id: string;
-			systemRole: "SUPER_ADMIN" | "USER";
-			organizationId: string;
-		} & DefaultSession["user"];
-	}
-
-	interface User {
-		systemRole?: "SUPER_ADMIN" | "USER";
-	}
-}
-
 export const { handlers, auth, signIn, signOut } = NextAuth({
+	...authConfig,
 	adapter: DrizzleAdapter(db, {
 		usersTable: users,
 		accountsTable: accounts,
 		sessionsTable: sessions,
 		verificationTokensTable: verificationTokens,
 	}),
-	session: { strategy: "jwt" },
 	secret: env.AUTH_SECRET,
 	providers: [
 		...(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
@@ -91,21 +77,4 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 			},
 		}),
 	],
-	callbacks: {
-		jwt({ token, user }) {
-			if (user) {
-				token.id = user.id;
-				token.systemRole = user.systemRole ?? "USER";
-			}
-			return token;
-		},
-		session({ session, token }) {
-			if (session.user && token.id) {
-				session.user.id = token.id as string;
-				session.user.systemRole =
-					(token.systemRole as "SUPER_ADMIN" | "USER") ?? "USER";
-			}
-			return session;
-		},
-	},
 });
