@@ -5,7 +5,7 @@ import { CMS_CONTENT } from "../content";
 describe("Brand Configuration", () => {
 	it("exposes expected static brand identity constants", () => {
 		expect(BRAND_CONFIG.name).toBe("DevCRM");
-		expect(BRAND_CONFIG.assets.icon).toBe("/devfinity.png");
+		expect(BRAND_CONFIG.assets.icon).toBe("/logo-indigo.svg");
 		expect(BRAND_CONFIG.primaryNav).toHaveLength(2);
 		expect(BRAND_CONFIG.footerNav.length).toBeGreaterThanOrEqual(3);
 		expect(BRAND_CONFIG.supportEmail).toContain("@");
@@ -34,7 +34,7 @@ describe("CMS Content Configuration", () => {
 			expect(card.title).toBeTruthy();
 			expect(card.description).toBeTruthy();
 			expect(["primary", "emerald", "sky", "amber", "purple"]).toContain(
-				card.colorVariant
+				card.colorVariant,
 			);
 		}
 	});

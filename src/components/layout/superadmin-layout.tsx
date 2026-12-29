@@ -11,12 +11,12 @@ import {
 	ToggleLeft,
 	Users,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import type React from "react";
 import { useState } from "react";
+import { BrandLogo } from "~/components/brand/brand-logo";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -47,7 +47,11 @@ export function SuperAdminLayout({
 		{ label: "Organizations", href: "/admin/organizations", icon: Building2 },
 		{ label: "Global Users", href: "/admin/users", icon: Users },
 		{ label: "Subscription Tiers", href: "/admin/plans", icon: CreditCard },
-		{ label: "Features & Toggles", href: "/superadmin/features", icon: ToggleLeft },
+		{
+			label: "Features & Toggles",
+			href: "/superadmin/features",
+			icon: ToggleLeft,
+		},
 		{ label: "System Settings", href: "/admin/settings", icon: Settings },
 	];
 
@@ -56,16 +60,7 @@ export function SuperAdminLayout({
 			<div>
 				<div className="border-border/70 mb-6 flex items-center justify-between border-b px-2 pt-1 pb-4">
 					<div className="flex items-center gap-2.5">
-						<div className="bg-card border-border/80 flex h-9 w-9 items-center justify-center rounded-xl border p-1 shadow-xs">
-							<Image
-								alt="DevCRM"
-								className="h-full w-full object-contain"
-								height={28}
-								priority
-								src="/devfinity.png"
-								width={28}
-							/>
-						</div>
+						<BrandLogo size="sm" variant="badge" />
 						<div className="flex flex-col">
 							<span className="text-foreground text-sm font-bold tracking-tight">
 								DevCRM

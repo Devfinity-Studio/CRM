@@ -9,9 +9,9 @@ import {
 	Loader2,
 	Phone,
 } from "lucide-react";
-import Image from "next/image";
 import type React from "react";
 import { useState } from "react";
+import { BrandLogo } from "~/components/brand/brand-logo";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -121,16 +121,7 @@ export function OnboardingWizard() {
 				onPointerDownOutside={(e) => e.preventDefault()}
 			>
 				<DialogHeader className="flex flex-col items-center">
-					<div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-700/80 bg-slate-800 p-1.5 shadow-sm">
-						<Image
-							alt="DevCRM"
-							className="h-full w-full object-contain"
-							height={36}
-							priority
-							src="/devfinity.png"
-							width={36}
-						/>
-					</div>
+					<BrandLogo className="mb-2" size="md" variant="badge" />
 					<DialogTitle className="mb-1 text-center text-2xl font-bold">
 						Welcome to DevCRM
 					</DialogTitle>

@@ -32,10 +32,10 @@ export const BRAND_CONFIG = {
 	supportEmail: "support@devfinity.net",
 	websiteUrl: "https://crm.devfinity.net",
 	assets: {
-		icon: "/devfinity.png",
-		logo: "/devfinity.png",
+		icon: "/logo-indigo.svg",
+		logo: "/logo-mark.png",
 		favicon: "/favicon.ico",
-		alt: "Devfinity Logo",
+		alt: "DevCRM Logo",
 	} as BrandLogoAssets,
 	primaryNav: [
 		{ label: "Sign In", href: "/login" },

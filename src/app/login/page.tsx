@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import type * as React from "react";
 import { useState } from "react";
+import { BrandLogo } from "~/components/brand/brand-logo";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -45,16 +45,7 @@ export default function LoginPage() {
 		<div className="bg-background flex min-h-dvh items-center justify-center px-4 py-12">
 			<div className="border-border/70 bg-card/85 w-full max-w-md space-y-8 rounded-3xl border p-6 shadow-xl backdrop-blur-md sm:p-8">
 				<div className="space-y-2 text-center">
-					<div className="bg-card border-border/80 mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border p-2 shadow-sm">
-						<Image
-							alt="DevCRM"
-							className="h-full w-full object-contain"
-							height={48}
-							priority
-							src="/devfinity.png"
-							width={48}
-						/>
-					</div>
+					<BrandLogo className="mx-auto" size="lg" variant="badge" />
 					<h2 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
 						Welcome to DevCRM
 					</h2>

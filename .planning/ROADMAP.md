@@ -16,6 +16,18 @@
   - **Requirements**: REQ-73-01 (Landing & Live Pricing), REQ-73-02 (Legal Pages & Public Whitelist), REQ-73-03 (Launch SEO & Metadata), REQ-73-04 (E2E & Milestone 25 Closeout)
   - **Plans**: 1 plan (completed)
     - [x] 73-01: Commercial Launch Pages, Live Pricing & Launch SEO
+- [x] **Phase 74: Brand Identity Refresh (`Logo.svg`), Recolored Assets & Favicons/App Icons**
+  - **Goal**: Replace all `devfinity.png` references with `public/Logo.svg`-derived vector and raster assets, recolored and sized per section, and regenerate all favicons, Apple Touch icons, Android Chrome PWA icons, and OpenGraph imagery.
+  - **Depends on**: Phase 73
+  - **Requirements**: REQ-74-01 (SVG/PNG/OG/ICO Asset Generation), REQ-74-02 (Theme-Adaptive `<BrandLogo />` Component & UI Wiring), REQ-74-03 (Config, Metadata & Test Verification)
+  - **Plans**: 1 plan (completed)
+    - [x] 74-01: Generate brand assets from Logo.svg and replace all devfinity.png usages
+- [x] **Phase 75: Devfinity Studio Design System Replication (`DevfinityFrontend` Parity)**
+  - **Goal**: Replicate the exact typography (`Outfit` + `JetBrains Mono`), color tokens (`#0A84FF` / `#FAFAFA` / `#0d1117`), glassmorphic surfaces (`.glass-panel`, `.glass-card`, `.bg-radial-dots`, `.text-gradient-future`), adaptive monochrome `<BrandLogo />`, pill navbar, rainbow-accent footer, and hero styling from `DevfinityFrontend` (`devfinity.net`).
+  - **Depends on**: Phase 74
+  - **Requirements**: REQ-75-01 (Fonts & CSS Tokens), REQ-75-02 (Adaptive BrandLogo, Header & Footer), REQ-75-03 (Landing & Auth UI Parity)
+  - **Plans**: 1 plan (completed)
+    - [x] 75-01: Replicate DevfinityFrontend design tokens, typography, shell, and hero styling
 
 ### Milestone 24: Monetization, Portal & Customer Experience (Completed)
 

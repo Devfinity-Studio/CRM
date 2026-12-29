@@ -1,60 +1,75 @@
 import { ArrowRight } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import type React from "react";
+import { BrandLogo } from "~/components/brand/brand-logo";
 import { Button } from "~/components/ui/button";
 import { SITE_CONFIG } from "~/config/site";
 
 export function MarketingShell({ children }: { children: React.ReactNode }) {
 	return (
 		<div className="bg-background text-foreground flex min-h-dvh flex-col">
-			{/* Sticky Glassmorphic Navbar */}
-			<header className="border-border/60 bg-background/80 sticky top-0 z-50 border-b backdrop-blur-xl">
-				<div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-					<Link className="flex items-center gap-2.5" href="/">
-						<div className="border-border/80 bg-card flex h-9 w-9 items-center justify-center rounded-xl border p-1.5 shadow-xs">
-							<Image
-								alt={SITE_CONFIG.name}
-								className="h-full w-full object-contain"
-								height={28}
-								src="/devfinity.png"
-								width={28}
-							/>
+			{/* Sticky Glassmorphic Navbar (Devfinity Studio Parity) */}
+			<header className="sticky top-0 z-50 w-full border-b border-black/[0.06] bg-white/75 backdrop-blur-md transition-all duration-300 supports-[backdrop-filter]:bg-white/60 dark:border-white/10 dark:bg-zinc-950/80 dark:supports-[backdrop-filter]:bg-zinc-950/70">
+				<div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+					<Link
+						className="group flex items-center space-x-2.5 select-none"
+						href="/"
+					>
+						<BrandLogo
+							className="group-hover:border-zinc-900/35 group-hover:shadow-md dark:group-hover:border-white/40"
+							iconClassName="transition-transform duration-300 group-hover:scale-110"
+							size="sm"
+							variant="badge"
+						/>
+						<div className="flex flex-col">
+							<span className="text-xl font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-blue-600 dark:text-zinc-100 dark:group-hover:text-blue-400">
+								Devfinity
+							</span>
+							<span className="-mt-1 font-mono text-[10px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-400">
+								CRM
+							</span>
 						</div>
-						<span className="text-lg font-bold tracking-tight">
-							{SITE_CONFIG.name}
-						</span>
 					</Link>
 
-					<nav className="text-muted-foreground hidden items-center gap-7 text-sm font-medium md:flex">
+					<nav
+						aria-label="Main navigation"
+						className="hidden items-center space-x-1 rounded-full border border-black/[0.05] bg-black/[0.03] p-1.5 md:flex dark:border-white/10 dark:bg-white/[0.05]"
+					>
 						<Link
-							className="hover:text-foreground transition-colors"
+							className="relative rounded-full px-5 py-2 text-sm font-medium text-zinc-600 transition-all duration-200 hover:bg-white hover:text-zinc-900 hover:shadow-sm dark:text-zinc-300 dark:hover:bg-zinc-800/90 dark:hover:text-white"
 							href="/#features"
 						>
 							Features
 						</Link>
 						<Link
-							className="hover:text-foreground transition-colors"
+							className="relative rounded-full px-5 py-2 text-sm font-medium text-zinc-600 transition-all duration-200 hover:bg-white hover:text-zinc-900 hover:shadow-sm dark:text-zinc-300 dark:hover:bg-zinc-800/90 dark:hover:text-white"
 							href="/pricing"
 						>
 							Pricing
 						</Link>
 						<Link
-							className="hover:text-foreground transition-colors"
+							className="relative rounded-full px-5 py-2 text-sm font-medium text-zinc-600 transition-all duration-200 hover:bg-white hover:text-zinc-900 hover:shadow-sm dark:text-zinc-300 dark:hover:bg-zinc-800/90 dark:hover:text-white"
 							href="/solutions/invoicing/tech-agencies"
 						>
-							Docs / Solutions
+							Solutions
 						</Link>
 					</nav>
 
 					<div className="flex items-center gap-2.5">
 						<Link href="/login">
-							<Button size="sm" variant="ghost">
+							<Button
+								className="rounded-full px-4 font-medium"
+								size="sm"
+								variant="ghost"
+							>
 								Log In
 							</Button>
 						</Link>
 						<Link href="/register">
-							<Button className="gap-1.5 rounded-xl shadow-xs" size="sm">
+							<Button
+								className="glow-btn-primary hover-shimmer-sweep gap-1.5 rounded-full bg-gradient-to-r from-[#0A84FF] to-indigo-600 px-5 text-white hover:from-blue-600 hover:to-indigo-700"
+								size="sm"
+							>
 								Start Free
 								<ArrowRight className="h-3.5 w-3.5" />
 							</Button>
@@ -65,21 +80,26 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 
 			<main className="flex-1">{children}</main>
 
-			{/* Structured Footer */}
-			<footer className="border-border/70 bg-card/40 border-t">
+			{/* Structured Footer (Devfinity Studio Parity) */}
+			<footer className="relative overflow-hidden border-t border-black/[0.06] bg-white/75 backdrop-blur-md transition-colors dark:border-white/10 dark:bg-zinc-950/80">
+				<div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-blue-500/40 via-orange-400/40 via-violet-500/40 to-emerald-500/40" />
 				<div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
 					<div className="space-y-3">
-						<div className="flex items-center gap-2">
-							<Image
-								alt={SITE_CONFIG.name}
-								className="h-6 w-6 object-contain"
-								height={24}
-								src="/devfinity.png"
-								width={24}
-							/>
-							<span className="text-base font-bold">{SITE_CONFIG.name}</span>
-						</div>
-						<p className="text-muted-foreground text-xs leading-relaxed">
+						<Link
+							className="group flex items-center space-x-2.5 select-none"
+							href="/"
+						>
+							<BrandLogo size="xs" variant="badge" />
+							<div className="flex items-center space-x-2">
+								<span className="text-lg font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400">
+									Devfinity
+								</span>
+								<span className="rounded-full border border-blue-200/70 bg-gradient-to-r from-blue-50 to-purple-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-600 dark:border-blue-500/30 dark:from-blue-950/60 dark:to-purple-950/60 dark:text-blue-300">
+									CRM
+								</span>
+							</div>
+						</Link>
+						<p className="text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
 							{SITE_CONFIG.tagline}. Built for high-velocity B2B teams across
 							sales, invoicing, and compliance.
 						</p>
@@ -149,9 +169,8 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 						</a>
 					</div>
 				</div>
-				<div className="border-border/60 text-muted-foreground border-t py-5 text-center text-xs">
-					© {new Date().getFullYear()} {SITE_CONFIG.name} (Devfinity). All
-					rights reserved.
+				<div className="border-t border-black/[0.05] py-5 text-center font-mono text-xs text-zinc-600 dark:border-white/10 dark:text-zinc-400">
+					© {new Date().getFullYear()} Devfinity Studio. All rights reserved.
 				</div>
 			</footer>
 		</div>

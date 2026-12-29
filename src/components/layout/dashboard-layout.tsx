@@ -114,7 +114,7 @@ export function DashboardLayout({
 		name: "DevCRM HQ",
 		slug: "hq",
 		role: "OWNER",
-		logoUrl: "/devfinity.png",
+		logoUrl: "/logo-indigo.svg",
 	};
 	const orgList = layoutData?.organizations || [activeOrg];
 	const features = layoutData?.entitlements?.features;
@@ -181,7 +181,7 @@ export function DashboardLayout({
 								)}
 								type="button"
 							>
-								<div className="bg-card border-border/80 ring-border/50 flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border p-1 shadow-xs ring-1">
+								<div className="bg-card border-border/80 ring-border/50 flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border p-0.5 shadow-xs ring-1">
 									{activeOrg.logoUrl ? (
 										// biome-ignore lint/performance/noImgElement: user organization logo
 										<img
@@ -194,7 +194,7 @@ export function DashboardLayout({
 										<img
 											alt="DevCRM"
 											className="h-full w-full object-contain"
-											src="/devfinity.png"
+											src="/logo-indigo.svg"
 										/>
 									)}
 								</div>

@@ -14,13 +14,13 @@ import {
 	ShieldCheck,
 	Sparkles,
 } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { isValidPhoneNumber } from "react-phone-number-input";
 import { toast } from "sonner";
 import * as z from "zod";
+import { BrandLogo } from "~/components/brand/brand-logo";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -230,16 +230,7 @@ export default function OnboardingPage() {
 			<div className="border-border bg-card hidden flex-col justify-between border-r p-10 shadow-sm lg:flex lg:w-1/3">
 				<div className="space-y-8">
 					<div className="flex items-center gap-3">
-						<div className="bg-card border-border/80 flex h-11 w-11 items-center justify-center rounded-xl border p-1.5 shadow-sm">
-							<Image
-								alt="DevCRM"
-								className="h-full w-full object-contain"
-								height={36}
-								priority
-								src="/devfinity.png"
-								width={36}
-							/>
-						</div>
+						<BrandLogo size="md" variant="badge" />
 						<span className="text-foreground text-2xl font-bold tracking-tight">
 							DevCRM
 						</span>
@@ -319,16 +310,7 @@ export default function OnboardingPage() {
 					{/* Mobile Header */}
 					<div className="mb-6 space-y-1 lg:hidden">
 						<div className="mb-2 flex items-center gap-2">
-							<div className="bg-card border-border/80 flex h-9 w-9 items-center justify-center rounded-lg border p-1 shadow-xs">
-								<Image
-									alt="DevCRM"
-									className="h-full w-full object-contain"
-									height={28}
-									priority
-									src="/devfinity.png"
-									width={28}
-								/>
-							</div>
+							<BrandLogo size="sm" variant="badge" />
 							<span className="text-foreground text-xl font-bold">DevCRM</span>
 						</div>
 						<h2 className="text-foreground text-2xl font-bold">

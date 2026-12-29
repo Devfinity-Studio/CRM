@@ -1,7 +1,7 @@
 import "@/styles/globals.css";
 
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
+import { JetBrains_Mono, Outfit } from "next/font/google";
 
 import { SessionProvider } from "next-auth/react";
 import { Toaster } from "@/components/ui/sonner";
@@ -38,9 +38,9 @@ export const metadata: Metadata = {
 			"Close deals, sign quotes, and get paid faster with multi-currency GST/VAT invoicing, Razorpay/Stripe checkouts, and GSTR-1 exports.",
 		images: [
 			{
-				url: "/devfinity.png",
-				width: 512,
-				height: 512,
+				url: "/og-image.png",
+				width: 1200,
+				height: 630,
 				alt: "DevCRM Platform",
 			},
 		],
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
 		title: "DevCRM — Flagship B2B CRM & Revenue Platform",
 		description:
 			"Multi-tenant B2B CRM, Quote E-Sign, Multi-Currency Invoicing, and GSTR-1 Exports.",
-		images: ["/devfinity.png"],
+		images: ["/og-image.png"],
 	},
 	manifest: "/site.webmanifest",
 	icons: {
@@ -85,21 +85,29 @@ export const viewport: Viewport = {
 	initialScale: 1,
 	maximumScale: 5,
 	themeColor: [
-		{ media: "(prefers-color-scheme: light)", color: "#ffffff" },
-		{ media: "(prefers-color-scheme: dark)", color: "#090d16" },
+		{ media: "(prefers-color-scheme: light)", color: "#fafafa" },
+		{ media: "(prefers-color-scheme: dark)", color: "#0d1117" },
 	],
 };
 
-const geist = Geist({
+const outfit = Outfit({
 	subsets: ["latin"],
-	variable: "--font-geist-sans",
+	variable: "--font-outfit",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+	subsets: ["latin"],
+	variable: "--font-jetbrains-mono",
 });
 
 export default async function RootLayout({
 	children,
 }: Readonly<{ children: React.ReactNode }>) {
 	return (
-		<html className={`${geist.variable}`} lang="en">
+		<html
+			className={`${outfit.variable} ${jetbrainsMono.variable} scroll-smooth`}
+			lang="en"
+		>
 			<body className="bg-background text-foreground flex min-h-dvh flex-col">
 				<SessionProvider>
 					<TRPCReactProvider>

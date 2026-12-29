@@ -321,7 +321,7 @@ export function OrganizationProfileForm() {
 												<img
 													alt="Default Brand Mark"
 													className="border-border bg-background max-h-[80px] max-w-full rounded-xl border object-contain p-2 shadow-xs"
-													src="/devfinity.png"
+													src="/logo-indigo.svg"
 												/>
 												<p className="text-muted-foreground text-xs">
 													PNG, SVG or WEBP up to 2MB recommended.

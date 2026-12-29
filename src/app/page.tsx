@@ -105,25 +105,25 @@ export default async function HomePage() {
 				</div>
 			)}
 
-			{/* Hero Section */}
-			<section className="border-border/60 relative overflow-hidden border-b">
-				<div className="from-primary/15 via-background to-background pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))]" />
+			{/* Hero Section (Devfinity Studio Parity) */}
+			<section className="bg-radial-dots border-border/60 relative overflow-hidden border-b">
+				<div className="from-primary/10 via-background to-background pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))]" />
 				<div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-2 lg:px-8">
 					<div className="space-y-6">
-						<Badge
-							className="border-primary/30 bg-primary/10 text-primary gap-1.5 rounded-full px-3 py-1"
-							variant="outline"
-						>
+						<div className="inline-flex items-center space-x-2 rounded-full border border-blue-200/60 bg-blue-50/80 px-4 py-1.5 font-mono text-xs font-semibold tracking-wider text-blue-600 uppercase shadow-xs dark:border-blue-500/30 dark:bg-blue-950/60 dark:text-blue-300">
 							<Sparkles className="h-3.5 w-3.5" />
-							Multi-Tenant B2B CRM &amp; Revenue Engine
-						</Badge>
+							<span>[ MULTI-TENANT B2B CRM &amp; REVENUE ENGINE ]</span>
+						</div>
 
-						<h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+						<h1 className="text-4xl font-black tracking-tighter text-zinc-900 sm:text-5xl lg:text-6xl dark:text-white">
 							Close deals, sign quotes, and{" "}
-							<span className="text-primary">get paid faster</span>.
+							<span className="text-gradient-future inline-block">
+								get paid faster
+							</span>
+							.
 						</h1>
 
-						<p className="text-muted-foreground max-w-xl text-base leading-relaxed sm:text-lg">
+						<p className="max-w-xl text-base leading-relaxed text-zinc-600 sm:text-lg dark:text-zinc-300">
 							DevCRM unifies your sales pipeline, e-sign proposals,
 							multi-currency GST/VAT invoicing, online Razorpay/Stripe
 							checkouts, and GSTR-1 exports in one isolated workspace.
@@ -131,14 +131,14 @@ export default async function HomePage() {
 
 						<div className="flex flex-wrap items-center gap-3">
 							<Link href="/register">
-								<Button className="min-h-[48px] gap-2 rounded-xl px-6 text-sm font-semibold shadow-md">
+								<Button className="glow-btn-primary hover-shimmer-sweep min-h-[48px] gap-2 rounded-full bg-gradient-to-r from-[#0A84FF] to-indigo-600 px-7 text-sm font-semibold text-white hover:from-blue-600 hover:to-indigo-700">
 									Start Free Workspace
 									<ArrowRight className="h-4 w-4" />
 								</Button>
 							</Link>
 							<Link href="/pricing">
 								<Button
-									className="min-h-[48px] rounded-xl px-6 text-sm font-semibold"
+									className="min-h-[48px] rounded-full border-zinc-200 bg-white/80 px-7 font-mono text-sm font-medium text-zinc-700 shadow-sm hover:bg-zinc-900 hover:text-white dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-200 dark:hover:bg-white dark:hover:text-zinc-900"
 									variant="outline"
 								>
 									View Live Pricing
@@ -148,22 +148,28 @@ export default async function HomePage() {
 
 						<div className="border-border/60 grid grid-cols-3 gap-4 border-t pt-6 text-xs">
 							<div>
-								<p className="text-foreground text-lg font-bold">99.95%</p>
+								<p className="text-foreground font-mono text-lg font-bold">
+									99.95%
+								</p>
 								<p className="text-muted-foreground">Outbox Delivery SLA</p>
 							</div>
 							<div>
-								<p className="text-foreground text-lg font-bold">AES-256</p>
+								<p className="text-foreground font-mono text-lg font-bold">
+									AES-256
+								</p>
 								<p className="text-muted-foreground">Encrypted Gateways</p>
 							</div>
 							<div>
-								<p className="text-foreground text-lg font-bold">GSTR-1</p>
+								<p className="text-foreground font-mono text-lg font-bold">
+									GSTR-1
+								</p>
 								<p className="text-muted-foreground">1-Click JSON &amp; CSV</p>
 							</div>
 						</div>
 					</div>
 
 					{/* Visual Product Preview */}
-					<div className="border-border/80 bg-card/85 rounded-3xl border p-6 shadow-2xl backdrop-blur-md">
+					<div className="glass-panel rounded-3xl p-6 shadow-2xl">
 						<div className="border-border/60 mb-4 flex items-center justify-between border-b pb-3">
 							<div className="flex items-center gap-2">
 								<span className="h-3 w-3 rounded-full bg-rose-500/80" />
@@ -235,7 +241,7 @@ export default async function HomePage() {
 						const Icon = feat.icon;
 						return (
 							<Link
-								className="group border-border/70 bg-card/70 hover:border-primary/40 rounded-3xl border p-6 transition-all hover:shadow-md"
+								className="glass-card group rounded-3xl p-6"
 								href={feat.href}
 								key={feat.title}
 							>
@@ -266,10 +272,7 @@ export default async function HomePage() {
 				</h2>
 				<div className="space-y-3">
 					{FAQS.map((item) => (
-						<details
-							className="group border-border/70 bg-card/70 rounded-2xl border p-5"
-							key={item.q}
-						>
+						<details className="glass-card group rounded-2xl p-5" key={item.q}>
 							<summary className="cursor-pointer list-none text-sm font-semibold sm:text-base">
 								{item.q}
 							</summary>
