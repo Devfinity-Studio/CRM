@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type React from "react";
+import { useState } from "react";
 import { BrandLogo } from "~/components/brand/brand-logo";
 import { Button } from "~/components/ui/button";
 import { SITE_CONFIG } from "~/config/site";
@@ -28,6 +29,7 @@ export function MarketingShell({
 	registerHref = "/register",
 }: MarketingShellProps) {
 	const pathname = usePathname();
+	const [mobileOpen, setMobileOpen] = useState(false);
 
 	return (
 		<div className="bg-background text-foreground flex min-h-dvh flex-col">
@@ -81,8 +83,8 @@ export function MarketingShell({
 						})}
 					</nav>
 
-					<div className="flex items-center gap-2.5">
-						<Link href="/login">
+					<div className="flex items-center gap-2">
+						<Link className="hidden sm:inline-flex" href="/login">
 							<Button
 								className="rounded-full px-4 font-medium"
 								size="sm"
@@ -100,8 +102,56 @@ export function MarketingShell({
 								<ArrowRight className="h-3.5 w-3.5" />
 							</Button>
 						</Link>
+						<button
+							aria-expanded={mobileOpen}
+							aria-label={
+								mobileOpen ? "Close navigation menu" : "Open navigation menu"
+							}
+							className="inline-flex items-center justify-center rounded-xl p-2 text-zinc-700 transition-colors hover:bg-black/[0.05] md:hidden dark:text-zinc-200 dark:hover:bg-white/10"
+							onClick={() => setMobileOpen((prev) => !prev)}
+							type="button"
+						>
+							{mobileOpen ? (
+								<X className="h-5 w-5" />
+							) : (
+								<Menu className="h-5 w-5" />
+							)}
+						</button>
 					</div>
 				</div>
+
+				{mobileOpen && (
+					<div className="border-t border-black/[0.06] bg-white/95 px-4 py-4 backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-zinc-950/95">
+						<nav aria-label="Mobile navigation" className="space-y-1.5">
+							{NAV_ITEMS.map((item) => {
+								const isActive =
+									pathname === item.matchPrefix ||
+									pathname?.startsWith(`${item.matchPrefix}/`);
+								return (
+									<Link
+										className={`block rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+											isActive
+												? "bg-blue-50 font-semibold text-blue-600 dark:bg-blue-950/60 dark:text-blue-300"
+												: "text-zinc-700 hover:bg-black/[0.04] dark:text-zinc-300 dark:hover:bg-white/10"
+										}`}
+										href={item.href}
+										key={item.href}
+										onClick={() => setMobileOpen(false)}
+									>
+										{item.label}
+									</Link>
+								);
+							})}
+							<Link
+								className="block rounded-xl px-4 py-2.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-black/[0.04] dark:text-zinc-300 dark:hover:bg-white/10"
+								href="/login"
+								onClick={() => setMobileOpen(false)}
+							>
+								Log In
+							</Link>
+						</nav>
+					</div>
+				)}
 			</header>
 
 			<main className="flex-1">{children}</main>
