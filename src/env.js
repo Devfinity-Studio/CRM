@@ -39,7 +39,12 @@ export const env = createEnv({
 		UPSTASH_REDIS_REST_URL: z.string().url().optional(),
 		UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
 		RESEND_API_KEY: z.string().optional(),
-		NEXTAUTH_URL: z.string().url().optional(),
+		NEXTAUTH_URL: z.preprocess((val) => {
+			if (typeof val !== "string") return val;
+			const cleaned = val.trim().replace(/^["']|["']$/g, "");
+			if (!cleaned) return undefined;
+			return /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+		}, z.string().url().optional()),
 		ENCRYPTION_KEY:
 			process.env.NODE_ENV === "production"
 				? z

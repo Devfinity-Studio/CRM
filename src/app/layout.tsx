@@ -8,7 +8,18 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TRPCReactProvider } from "@/trpc/react";
 
-const baseSiteUrl = process.env.NEXTAUTH_URL ?? "https://crm.devfinity.net";
+function resolveBaseSiteUrl(): string {
+	const raw = process.env.NEXTAUTH_URL?.trim().replace(/^["']|["']$/g, "");
+	if (!raw) return "https://crm.devfinity.net";
+	const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+	try {
+		return new URL(candidate).toString().replace(/\/$/, "");
+	} catch {
+		return "https://crm.devfinity.net";
+	}
+}
+
+const baseSiteUrl = resolveBaseSiteUrl();
 
 export const metadata: Metadata = {
 	metadataBase: new URL(baseSiteUrl),
