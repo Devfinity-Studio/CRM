@@ -79,7 +79,7 @@ export function BrandLogo({
 	return (
 		<div
 			className={cn(
-				"flex shrink-0 items-center justify-center border border-zinc-200/90 bg-white shadow-xs transition-all duration-300 dark:border-zinc-700/80 dark:bg-zinc-950",
+				"relative flex shrink-0 items-center justify-center overflow-hidden border border-zinc-200/90 bg-white shadow-xs transition-all duration-300 dark:border-zinc-700/80 dark:bg-zinc-950",
 				SIZE_CLASSES[size].badge,
 				className,
 			)}

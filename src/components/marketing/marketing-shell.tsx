@@ -39,13 +39,13 @@ export function MarketingShell({
 						href="/"
 					>
 						<BrandLogo
-							className="group-hover:border-zinc-900/35 group-hover:shadow-md dark:group-hover:border-white/40"
+							className="group-hover:border-zinc-900/35 group-hover:shadow-md group-hover:shadow-black/5 dark:group-hover:border-white/40 dark:group-hover:shadow-white/5"
 							iconClassName="transition-transform duration-300 group-hover:scale-110"
 							size="sm"
 							variant="badge"
 						/>
 						<div className="flex flex-col">
-							<span className="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
+							<span className="text-xl font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-blue-600 dark:text-zinc-100 dark:group-hover:text-blue-400">
 								Dev<span className="text-primary">CRM</span>
 							</span>
 							<span className="-mt-1 font-mono text-[10px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-400">
@@ -115,9 +115,14 @@ export function MarketingShell({
 							className="group flex items-center space-x-2.5 select-none"
 							href="/"
 						>
-							<BrandLogo size="xs" variant="badge" />
+							<BrandLogo
+								className="group-hover:border-zinc-900/35 group-hover:shadow-md group-hover:shadow-black/5 dark:group-hover:border-white/40 dark:group-hover:shadow-white/5"
+								iconClassName="transition-transform duration-300 group-hover:scale-110"
+								size="xs"
+								variant="badge"
+							/>
 							<div className="flex items-center space-x-2">
-								<span className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white">
+								<span className="text-lg font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400">
 									Dev<span className="text-primary">CRM</span>
 								</span>
 								<span className="rounded-full border border-blue-200/70 bg-gradient-to-r from-blue-50 to-purple-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-600 dark:border-blue-500/30 dark:from-blue-950/60 dark:to-purple-950/60 dark:text-blue-300">
