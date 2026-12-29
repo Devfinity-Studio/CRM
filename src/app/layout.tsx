@@ -55,7 +55,8 @@ export const metadata: Metadata = {
 	manifest: "/site.webmanifest",
 	icons: {
 		icon: [
-			{ url: "/favicon.ico" },
+			{ url: "/favicons/favicon.svg", type: "image/svg+xml" },
+			{ url: "/favicons/favicon.ico" },
 			{ url: "/favicons/favicon-16x16.png", sizes: "16x16", type: "image/png" },
 			{ url: "/favicons/favicon-32x32.png", sizes: "32x32", type: "image/png" },
 			{

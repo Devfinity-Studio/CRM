@@ -42,6 +42,7 @@ export const PROTECTED_ROUTES = [
 export const AUTH_ROUTES = ["/login", "/register"] as const;
 
 export const PUBLIC_ROUTES = [
+	"/features",
 	"/pricing",
 	"/privacy",
 	"/terms",

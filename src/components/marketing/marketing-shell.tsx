@@ -1,11 +1,34 @@
+"use client";
+
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type React from "react";
 import { BrandLogo } from "~/components/brand/brand-logo";
 import { Button } from "~/components/ui/button";
 import { SITE_CONFIG } from "~/config/site";
 
-export function MarketingShell({ children }: { children: React.ReactNode }) {
+export interface MarketingShellProps {
+	children: React.ReactNode;
+	registerHref?: string;
+}
+
+const NAV_ITEMS = [
+	{ label: "Features", href: "/features", matchPrefix: "/features" },
+	{ label: "Pricing", href: "/pricing", matchPrefix: "/pricing" },
+	{
+		label: "Solutions",
+		href: "/solutions/invoicing/tech-agencies",
+		matchPrefix: "/solutions",
+	},
+] as const;
+
+export function MarketingShell({
+	children,
+	registerHref = "/register",
+}: MarketingShellProps) {
+	const pathname = usePathname();
+
 	return (
 		<div className="bg-background text-foreground flex min-h-dvh flex-col">
 			{/* Sticky Glassmorphic Navbar (Devfinity Studio Parity) */}
@@ -22,11 +45,11 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 							variant="badge"
 						/>
 						<div className="flex flex-col">
-							<span className="text-xl font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-blue-600 dark:text-zinc-100 dark:group-hover:text-blue-400">
-								Devfinity
+							<span className="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
+								Dev<span className="text-primary">CRM</span>
 							</span>
 							<span className="-mt-1 font-mono text-[10px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-400">
-								CRM
+								Devfinity
 							</span>
 						</div>
 					</Link>
@@ -35,24 +58,27 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 						aria-label="Main navigation"
 						className="hidden items-center space-x-1 rounded-full border border-black/[0.05] bg-black/[0.03] p-1.5 md:flex dark:border-white/10 dark:bg-white/[0.05]"
 					>
-						<Link
-							className="relative rounded-full px-5 py-2 text-sm font-medium text-zinc-600 transition-all duration-200 hover:bg-white hover:text-zinc-900 hover:shadow-sm dark:text-zinc-300 dark:hover:bg-zinc-800/90 dark:hover:text-white"
-							href="/#features"
-						>
-							Features
-						</Link>
-						<Link
-							className="relative rounded-full px-5 py-2 text-sm font-medium text-zinc-600 transition-all duration-200 hover:bg-white hover:text-zinc-900 hover:shadow-sm dark:text-zinc-300 dark:hover:bg-zinc-800/90 dark:hover:text-white"
-							href="/pricing"
-						>
-							Pricing
-						</Link>
-						<Link
-							className="relative rounded-full px-5 py-2 text-sm font-medium text-zinc-600 transition-all duration-200 hover:bg-white hover:text-zinc-900 hover:shadow-sm dark:text-zinc-300 dark:hover:bg-zinc-800/90 dark:hover:text-white"
-							href="/solutions/invoicing/tech-agencies"
-						>
-							Solutions
-						</Link>
+						{NAV_ITEMS.map((item) => {
+							const isActive =
+								pathname === item.matchPrefix ||
+								pathname?.startsWith(`${item.matchPrefix}/`);
+							return (
+								<Link
+									className={`relative rounded-full px-5 py-2 text-sm font-medium transition-all duration-200 ${
+										isActive
+											? "border border-blue-200/70 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 font-semibold text-blue-700 shadow-xs dark:border-blue-500/40 dark:from-blue-950/80 dark:via-indigo-950/80 dark:to-purple-950/80 dark:text-blue-300"
+											: "text-zinc-600 hover:bg-white hover:text-zinc-900 hover:shadow-sm dark:text-zinc-300 dark:hover:bg-zinc-800/90 dark:hover:text-white"
+									}`}
+									href={item.href}
+									key={item.href}
+								>
+									{item.label}
+									{isActive && (
+										<span className="absolute bottom-1 left-1/2 h-1 w-4 -translate-x-1/2 rounded-full bg-gradient-to-r from-blue-600 via-violet-600 to-emerald-500" />
+									)}
+								</Link>
+							);
+						})}
 					</nav>
 
 					<div className="flex items-center gap-2.5">
@@ -65,7 +91,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 								Log In
 							</Button>
 						</Link>
-						<Link href="/register">
+						<Link href={registerHref}>
 							<Button
 								className="glow-btn-primary hover-shimmer-sweep gap-1.5 rounded-full bg-gradient-to-r from-[#0A84FF] to-indigo-600 px-5 text-white hover:from-blue-600 hover:to-indigo-700"
 								size="sm"
@@ -91,11 +117,11 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 						>
 							<BrandLogo size="xs" variant="badge" />
 							<div className="flex items-center space-x-2">
-								<span className="text-lg font-extrabold tracking-tight text-zinc-900 transition-colors group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400">
-									Devfinity
+								<span className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-white">
+									Dev<span className="text-primary">CRM</span>
 								</span>
 								<span className="rounded-full border border-blue-200/70 bg-gradient-to-r from-blue-50 to-purple-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-600 dark:border-blue-500/30 dark:from-blue-950/60 dark:to-purple-950/60 dark:text-blue-300">
-									CRM
+									Devfinity
 								</span>
 							</div>
 						</Link>
@@ -111,7 +137,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 						</p>
 						<ul className="text-muted-foreground space-y-2">
 							<li>
-								<Link className="hover:text-foreground" href="/#features">
+								<Link className="hover:text-foreground" href="/features">
 									Features
 								</Link>
 							</li>
@@ -123,7 +149,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
 							<li>
 								<Link
 									className="hover:text-foreground"
-									href="/solutions/deals/saas-startups"
+									href="/solutions/invoicing/tech-agencies"
 								>
 									Solutions
 								</Link>
