@@ -16,12 +16,22 @@ const rateLimiters = new Map<string, Ratelimit>();
 export function getRedisClient(): Redis | null {
 	if (redisClient) return redisClient;
 
-	const url = process.env.UPSTASH_REDIS_REST_URL;
-	const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+	const rawUrl = process.env.UPSTASH_REDIS_REST_URL;
+	const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+	const url = rawUrl
+		?.trim()
+		.replace(/^["']|["']$/g, "")
+		.trim();
 
 	if (url && token) {
-		redisClient = new Redis({ url, token });
-		return redisClient;
+		try {
+			new URL(url);
+			redisClient = new Redis({ url, token });
+			return redisClient;
+		} catch (err) {
+			console.error("[Redis] Invalid UPSTASH_REDIS_REST_URL:", err);
+			return null;
+		}
 	}
 
 	return null;

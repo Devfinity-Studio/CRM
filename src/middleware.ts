@@ -1,3 +1,4 @@
+import type { NextFetchEvent, NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import NextAuth from "next-auth";
 import {
@@ -10,30 +11,83 @@ import { SITE_CONFIG } from "~/config/site";
 import { checkRateLimit, getClientIp, getMaintenanceMode } from "~/lib/redis";
 import authConfig from "~/server/auth.config";
 
+function normalizeEnvUrl(raw: string | undefined): string | undefined {
+	if (!raw) return undefined;
+	let cleaned = raw
+		.trim()
+		.replace(/^["']|["']$/g, "")
+		.trim();
+	if (!cleaned) return undefined;
+	if (!/^https?:\/\//i.test(cleaned)) {
+		cleaned = `https://${cleaned}`;
+	}
+	try {
+		new URL(cleaned);
+		return cleaned;
+	} catch {
+		return undefined;
+	}
+}
+
+function ensureValidAuthEnvUrls() {
+	try {
+		if (process.env.NEXTAUTH_URL !== undefined) {
+			const normalized = normalizeEnvUrl(process.env.NEXTAUTH_URL);
+			if (normalized) {
+				process.env.NEXTAUTH_URL = normalized;
+			} else {
+				delete process.env.NEXTAUTH_URL;
+			}
+		}
+		if (process.env.AUTH_URL !== undefined) {
+			const normalized = normalizeEnvUrl(process.env.AUTH_URL);
+			if (normalized) {
+				process.env.AUTH_URL = normalized;
+			} else {
+				delete process.env.AUTH_URL;
+			}
+		}
+	} catch {
+		// Ignore if process.env is immutable in this runtime
+	}
+}
+
+ensureValidAuthEnvUrls();
+
 const { auth } = NextAuth(authConfig);
+
+function getFirstHeaderValue(value: string | null): string | undefined {
+	return value?.split(",")[0]?.trim() || undefined;
+}
 
 function buildRedirectUrl(
 	pathname: string,
 	req: { headers: Headers; nextUrl: URL },
 ): URL {
 	const rawHost =
-		req.headers.get("x-forwarded-host") ??
-		req.headers.get("host") ??
+		getFirstHeaderValue(req.headers.get("x-forwarded-host")) ??
+		getFirstHeaderValue(req.headers.get("host")) ??
 		req.nextUrl.host;
 	const isLocal =
 		rawHost.startsWith("localhost") || rawHost.startsWith("127.0.0.1");
 	if (isLocal) {
 		return new URL(pathname, req.nextUrl);
 	}
-	const proto = req.headers.get("x-forwarded-proto") ?? "https";
+	const rawProto = getFirstHeaderValue(req.headers.get("x-forwarded-proto"));
+	const proto =
+		rawProto === "http" || rawProto === "https" ? rawProto : "https";
 	const targetHost =
 		rawHost === `www.${SITE_CONFIG.domain}` || rawHost.endsWith(".vercel.app")
 			? rawHost
 			: SITE_CONFIG.domain;
-	return new URL(pathname, `${proto}://${targetHost}`);
+	try {
+		return new URL(pathname, `${proto}://${targetHost}`);
+	} catch {
+		return new URL(pathname, `https://${SITE_CONFIG.domain}`);
+	}
 }
 
-export default auth(async (req) => {
+const authMiddleware = auth(async (req) => {
 	const isLoggedIn = !!req.auth;
 	const isSuperAdmin = req.auth?.user?.systemRole === "SUPER_ADMIN";
 	const { nextUrl } = req;
@@ -41,7 +95,9 @@ export default auth(async (req) => {
 
 	// 0. Canonical domain enforcement for www.crm.devfinity.net -> crm.devfinity.net
 	const requestHost =
-		req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
+		getFirstHeaderValue(req.headers.get("x-forwarded-host")) ??
+		getFirstHeaderValue(req.headers.get("host")) ??
+		"";
 	if (requestHost === `www.${SITE_CONFIG.domain}`) {
 		return NextResponse.redirect(
 			new URL(
@@ -133,6 +189,11 @@ export default auth(async (req) => {
 
 	return NextResponse.next();
 });
+
+export default function middleware(req: NextRequest, event: NextFetchEvent) {
+	ensureValidAuthEnvUrls();
+	return authMiddleware(req, event as never);
+}
 
 export const config = {
 	matcher: [
