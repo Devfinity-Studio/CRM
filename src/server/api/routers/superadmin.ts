@@ -46,6 +46,8 @@ import {
 } from "~/server/db/schema";
 import { sendTransactionalEmail } from "~/server/notifications/mailer";
 import {
+	autoSyncPlansFromDodo,
+	deletePlanFromDodo,
 	syncPlansWithDodo,
 	syncPlanToDodo,
 } from "~/server/payments/dodo-plan-sync";
@@ -155,6 +157,7 @@ export const superadminRouter = createTRPCRouter({
 
 	// --- SAAS PLAN BUILDER PROCEDURES ---
 	getPlans: superAdminProcedure.query(async ({ ctx }) => {
+		await autoSyncPlansFromDodo(ctx.db);
 		return ctx.db.query.subscriptionPlans.findMany({
 			orderBy: (plans, { asc }) => [asc(plans.priceMonthly)],
 		});
@@ -292,6 +295,8 @@ export const superadminRouter = createTRPCRouter({
 			await ctx.db
 				.delete(subscriptionPlans)
 				.where(eq(subscriptionPlans.id, input.id));
+
+			await deletePlanFromDodo(ctx.db, input.id).catch(() => null);
 
 			await logSuperAdminAction(ctx.db, {
 				actorId: ctx.session.user.id,

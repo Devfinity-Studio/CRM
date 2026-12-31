@@ -116,10 +116,18 @@ export async function POST(req: NextRequest) {
 			data: payload.data || payload,
 		};
 
-		// 4. Handle Platform Billing & Quota Upgrade
+		// 4. Handle Platform Billing & Quota Upgrade (or Dodo Product Sync)
 		let result: { success: boolean; handled: boolean; updatedPlan?: string };
 		try {
-			result = await handlePlatformBillingWebhook(db, event);
+			if (String(eventType).startsWith("product.")) {
+				const { autoSyncPlansFromDodo } = await import(
+					"~/server/payments/dodo-plan-sync"
+				);
+				await autoSyncPlansFromDodo(db, { force: true });
+				result = { success: true, handled: true };
+			} else {
+				result = await handlePlatformBillingWebhook(db, event);
+			}
 			await db
 				.update(paymentWebhookEvents)
 				.set({ status: "PROCESSED" })

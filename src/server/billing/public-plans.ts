@@ -1,6 +1,8 @@
 import { asc, eq } from "drizzle-orm";
+import { autoSyncPlansFromDodo } from "~/server/payments/dodo-plan-sync";
 import { db } from "~/server/db";
 import { subscriptionPlans } from "~/server/db/schema";
+import { autoSyncPlansFromDodo } from "~/server/payments/dodo-plan-sync";
 
 export interface PublicPlanItem {
 	id: string;
@@ -51,6 +53,7 @@ const FALLBACK_PLANS: PublicPlanItem[] = [
 
 export async function getActivePublicPlans(): Promise<PublicPlanItem[]> {
 	try {
+		await autoSyncPlansFromDodo(db);
 		const rows = await db.query.subscriptionPlans.findMany({
 			where: eq(subscriptionPlans.isActive, true),
 			orderBy: [asc(subscriptionPlans.priceMonthly)],

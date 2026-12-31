@@ -21,6 +21,10 @@ export type DodoProductMap = Record<
 	}
 >;
 
+const AUTO_SYNC_TTL_MS = 30_000;
+let lastAutoSyncAt = 0;
+let inFlightAutoSync: Promise<void> | null = null;
+
 async function loadDodoProductMap(
 	db: PostgresJsDatabase<typeof schema>,
 ): Promise<DodoProductMap> {
@@ -59,8 +63,8 @@ async function saveDodoProductMap(
 }
 
 /**
- * Pushes a DevCRM subscription plan to Dodo Payments (creating or updating
- * monthly & yearly recurring products) and persists the mapping.
+ * Pushes a DevCRM subscription plan to Dodo Payments (creating, updating,
+ * or archiving monthly & yearly recurring products) and persists the mapping.
  */
 export async function syncPlanToDodo(
 	db: PostgresJsDatabase<typeof schema>,
@@ -71,6 +75,7 @@ export async function syncPlanToDodo(
 		description: string | null;
 		priceMonthly: number;
 		priceYearly: number;
+		isActive?: boolean;
 	},
 ): Promise<{
 	synced: boolean;
@@ -86,6 +91,21 @@ export async function syncPlanToDodo(
 		const client = getDodoClient();
 		const map = await loadDodoProductMap(db);
 		const entry = { ...(map[plan.id] ?? {}) };
+
+		if (plan.isActive === false) {
+			if (entry.monthlyProductId) {
+				await client.products.archive(entry.monthlyProductId).catch(() => null);
+			}
+			if (entry.yearlyProductId) {
+				await client.products.archive(entry.yearlyProductId).catch(() => null);
+			}
+			return {
+				synced: true,
+				monthlyProductId: entry.monthlyProductId,
+				yearlyProductId: entry.yearlyProductId,
+			};
+		}
+
 		const platformCurrency = (
 			await getSystemConfig<string>(
 				db,
@@ -117,6 +137,9 @@ export async function syncPlanToDodo(
 			};
 
 			if (entry.monthlyProductId) {
+				await client.products
+					.unarchive(entry.monthlyProductId)
+					.catch(() => null);
 				await client.products.update(entry.monthlyProductId, monthlyPayload);
 			} else {
 				const created = await client.products.create(monthlyPayload);
@@ -147,6 +170,9 @@ export async function syncPlanToDodo(
 			};
 
 			if (entry.yearlyProductId) {
+				await client.products
+					.unarchive(entry.yearlyProductId)
+					.catch(() => null);
 				await client.products.update(entry.yearlyProductId, yearlyPayload);
 			} else {
 				const created = await client.products.create(yearlyPayload);
@@ -172,9 +198,36 @@ export async function syncPlanToDodo(
 }
 
 /**
+ * Archives mapped Dodo products when a plan is deleted in SuperAdmin
+ * and removes the mapping entry.
+ */
+export async function deletePlanFromDodo(
+	db: PostgresJsDatabase<typeof schema>,
+	planId: string,
+): Promise<void> {
+	const map = await loadDodoProductMap(db);
+	const entry = map[planId];
+	if (!entry) return;
+
+	if (isDodoConfigured()) {
+		const client = getDodoClient();
+		if (entry.monthlyProductId) {
+			await client.products.archive(entry.monthlyProductId).catch(() => null);
+		}
+		if (entry.yearlyProductId) {
+			await client.products.archive(entry.yearlyProductId).catch(() => null);
+		}
+	}
+
+	delete map[planId];
+	await saveDodoProductMap(db, map);
+}
+
+/**
  * Two-way sync between Dodo Payments products and DevCRM subscriptionPlans:
- * 1. Imports any products created in the Dodo Payments portal into subscriptionPlans.
- * 2. Pushes any local paid plans that don't yet have Dodo product IDs up to Dodo.
+ * 1. Imports/updates active products from Dodo into subscriptionPlans.
+ * 2. Hides local plans whose mapped Dodo products were archived in Dodo.
+ * 3. Pushes any active local paid plans missing Dodo product IDs up to Dodo.
  */
 export async function syncPlansWithDodo(
 	db: PostgresJsDatabase<typeof schema>,
@@ -202,12 +255,16 @@ export async function syncPlansWithDodo(
 	let pushedCount = 0;
 	let totalDodoProducts = 0;
 
-	// 1. Pull products from Dodo Payments
-	for await (const prod of client.products.list()) {
+	const activeProductIds = new Set<string>();
+	const archivedProductIds = new Set<string>();
+
+	// 1. Pull active products from Dodo Payments
+	for await (const prod of client.products.list({ archived: false })) {
 		totalDodoProducts++;
 		const prodAny = prod as unknown as Record<string, unknown>;
 		const productId = String(prodAny.product_id ?? "");
 		if (!productId) continue;
+		activeProductIds.add(productId);
 
 		const meta = (prodAny.metadata as Record<string, string> | undefined) ?? {};
 		const rawName = String(prodAny.name ?? "Dodo Plan");
@@ -242,12 +299,15 @@ export async function syncPlansWithDodo(
 				// Keep raw unitPrice if FX rate is unavailable
 			}
 		}
+
 		const isYearly =
 			meta.billingCycle === "yearly" ||
 			priceObj?.payment_frequency_interval?.toLowerCase() === "year" ||
 			/\(yearly\)/i.test(rawName);
+		const description = prodAny.description
+			? String(prodAny.description)
+			: null;
 
-		// Check if already mapped
 		let matchedPlan = existingPlans.find(
 			(p) =>
 				p.id === meta.planId ||
@@ -262,7 +322,7 @@ export async function syncPlansWithDodo(
 				.values({
 					name: cleanName || rawName,
 					code,
-					description: prodAny.description ? String(prodAny.description) : null,
+					description,
 					priceMonthly: isYearly ? Math.round(unitPrice / 10) : unitPrice,
 					priceYearly: isYearly ? unitPrice : unitPrice * 10,
 					isActive: true,
@@ -272,6 +332,34 @@ export async function syncPlansWithDodo(
 				matchedPlan = created;
 				existingPlans.push(created);
 				importedCount++;
+			}
+		} else {
+			// Propagate edits from Dodo back to DevCRM
+			const nextName = cleanName || rawName;
+			const nextPriceMonthly = isYearly ? matchedPlan.priceMonthly : unitPrice;
+			const nextPriceYearly = isYearly ? unitPrice : matchedPlan.priceYearly;
+			const needsUpdate =
+				matchedPlan.name !== nextName ||
+				(description !== null && matchedPlan.description !== description) ||
+				matchedPlan.priceMonthly !== nextPriceMonthly ||
+				matchedPlan.priceYearly !== nextPriceYearly ||
+				!matchedPlan.isActive;
+
+			if (needsUpdate) {
+				const [updated] = await db
+					.update(subscriptionPlans)
+					.set({
+						name: nextName,
+						description: description ?? matchedPlan.description,
+						priceMonthly: nextPriceMonthly,
+						priceYearly: nextPriceYearly,
+						isActive: true,
+					})
+					.where(eq(subscriptionPlans.id, matchedPlan.id))
+					.returning();
+				if (updated) {
+					matchedPlan = updated;
+				}
 			}
 		}
 
@@ -286,10 +374,39 @@ export async function syncPlansWithDodo(
 		}
 	}
 
+	// 2. Check archived Dodo products so archiving in Dodo hides the local plan
+	for await (const prod of client.products.list({ archived: true })) {
+		const prodAny = prod as unknown as Record<string, unknown>;
+		const productId = String(prodAny.product_id ?? "");
+		if (productId) archivedProductIds.add(productId);
+	}
+
+	for (const plan of existingPlans) {
+		const entry = map[plan.id];
+		if (!entry) continue;
+		const mappedIds = [entry.monthlyProductId, entry.yearlyProductId].filter(
+			Boolean,
+		) as string[];
+		if (mappedIds.length === 0) continue;
+
+		const hasActiveInDodo = mappedIds.some((id) => activeProductIds.has(id));
+		const allArchivedOrMissing = mappedIds.every(
+			(id) => archivedProductIds.has(id) || !activeProductIds.has(id),
+		);
+		if (!hasActiveInDodo && allArchivedOrMissing && plan.isActive) {
+			await db
+				.update(subscriptionPlans)
+				.set({ isActive: false })
+				.where(eq(subscriptionPlans.id, plan.id));
+			plan.isActive = false;
+		}
+	}
+
 	await saveDodoProductMap(db, map);
 
-	// 2. Push any local paid plans missing a Dodo product ID
+	// 3. Push any active local paid plans missing a Dodo product ID
 	for (const plan of existingPlans) {
+		if (!plan.isActive) continue;
 		if (plan.priceMonthly <= 0 && plan.priceYearly <= 0) continue;
 		const entry = map[plan.id];
 		const needsMonthly = plan.priceMonthly > 0 && !entry?.monthlyProductId;
@@ -300,5 +417,37 @@ export async function syncPlansWithDodo(
 		}
 	}
 
+	lastAutoSyncAt = Date.now();
 	return { importedCount, pushedCount, totalDodoProducts };
+}
+
+/**
+ * Automatically runs two-way Dodo sync if stale (30s TTL) and Dodo is configured.
+ * Safe to call on read paths; deduplicates concurrent callers and swallows errors.
+ */
+export async function autoSyncPlansFromDodo(
+	db: PostgresJsDatabase<typeof schema>,
+	options?: { force?: boolean },
+): Promise<void> {
+	if (process.env.NODE_ENV === "test" || !isDodoConfigured()) {
+		return;
+	}
+	const now = Date.now();
+	if (!options?.force && now - lastAutoSyncAt < AUTO_SYNC_TTL_MS) {
+		return;
+	}
+	if (inFlightAutoSync) {
+		await inFlightAutoSync;
+		return;
+	}
+	inFlightAutoSync = (async () => {
+		try {
+			await syncPlansWithDodo(db);
+		} catch (err) {
+			console.warn("[DodoAutoSync] Background sync skipped:", err);
+		} finally {
+			inFlightAutoSync = null;
+		}
+	})();
+	await inFlightAutoSync;
 }
