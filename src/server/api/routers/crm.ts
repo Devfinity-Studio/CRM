@@ -531,4 +531,71 @@ export const crmRouter = createTRPCRouter({
 				},
 			};
 		}),
+
+	updateCompany: protectedProcedure
+		.input(
+			z.object({
+				companyId: z.string(),
+				name: z.string().min(1).optional(),
+				industry: z.string().optional(),
+				website: z.string().optional(),
+				taxId: z.string().optional(),
+				gstin: z.string().optional(),
+				billingAddress: z.string().optional(),
+				notes: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			const { companyId, ...fields } = input;
+			const [updated] = await ctx.db
+				.update(companies)
+				.set({
+					...fields,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(companies.id, companyId),
+						eq(companies.organizationId, tenant.organizationId),
+					),
+				)
+				.returning();
+			return updated ?? null;
+		}),
+
+	updateContact: protectedProcedure
+		.input(
+			z.object({
+				contactId: z.string(),
+				firstName: z.string().min(1).optional(),
+				lastName: z.string().optional(),
+				email: z.string().email().optional().or(z.literal("")),
+				phone: z.string().optional(),
+				jobTitle: z.string().optional(),
+				qualificationStatus: z
+					.enum(["NONE", "MQL", "SQL", "DISQUALIFIED"])
+					.optional(),
+				leadScore: z.number().int().min(0).max(100).optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			const { contactId, ...fields } = input;
+			const [updated] = await ctx.db
+				.update(contacts)
+				.set({
+					...fields,
+					email: fields.email === "" ? null : fields.email,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(contacts.id, contactId),
+						eq(contacts.organizationId, tenant.organizationId),
+					),
+				)
+				.returning();
+			return updated ?? null;
+		}),
 });

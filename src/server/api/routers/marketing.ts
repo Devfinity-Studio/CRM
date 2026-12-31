@@ -1,8 +1,17 @@
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
-import { adCampaigns, crmTasks, notifications, organizationMembers } from "~/server/db/schema";
+import {
+	createTRPCRouter,
+	protectedProcedure,
+	resolveTenantContext,
+} from "~/server/api/trpc";
+import {
+	adCampaigns,
+	crmTasks,
+	notifications,
+	organizationMembers,
+} from "~/server/db/schema";
 
 async function verifyOrgMembership(ctx: any, organizationId: string) {
 	if (ctx.session?.user?.systemRole === "SUPER_ADMIN") return true;
@@ -69,23 +78,35 @@ export const marketingRouter = createTRPCRouter({
 			return campaign;
 		}),
 
-	// Get tasks
+	// Get tasks (tenant-isolated)
 	getTasks: protectedProcedure
-		.input(z.object({ organizationId: z.string() }))
+		.input(
+			z
+				.object({
+					organizationId: z.string().optional(),
+					status: z
+						.enum(["ALL", "PENDING", "IN_PROGRESS", "COMPLETED", "CANCELLED"])
+						.optional(),
+				})
+				.optional(),
+		)
 		.query(async ({ ctx, input }) => {
-			await verifyOrgMembership(ctx, input.organizationId);
+			const tenant = await resolveTenantContext(ctx, input?.organizationId);
+			const conditions = [eq(crmTasks.organizationId, tenant.organizationId)];
+			if (input?.status && input.status !== "ALL") {
+				conditions.push(eq(crmTasks.status, input.status));
+			}
 			return ctx.db
 				.select()
 				.from(crmTasks)
-				.where(eq(crmTasks.organizationId, input.organizationId))
+				.where(and(...conditions))
 				.orderBy(desc(crmTasks.dueDate));
 		}),
 
 	createTask: protectedProcedure
 		.input(
 			z.object({
-				organizationId: z.string(),
-				contactId: z.string().optional(),
+				organizationId: z.string().optional(),
 				dealId: z.string().optional(),
 				title: z.string().min(1),
 				description: z.string().optional(),
@@ -94,18 +115,23 @@ export const marketingRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			await verifyOrgMembership(ctx, input.organizationId);
+			const tenant = await resolveTenantContext(ctx, input.organizationId);
 			const [task] = await ctx.db
 				.insert(crmTasks)
 				.values({
-					...input,
+					title: input.title,
+					description: input.description,
+					dueDate: input.dueDate,
+					priority: input.priority,
+					dealId: input.dealId,
+					organizationId: tenant.organizationId,
 					assignedUserId: ctx.session.user.id,
 				})
 				.returning();
 			return task;
 		}),
 
-	// Toggle task status
+	// Toggle task status (tenant-isolated)
 	toggleTaskStatus: protectedProcedure
 		.input(
 			z.object({
@@ -114,19 +140,40 @@ export const marketingRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			const task = await ctx.db.query.crmTasks.findFirst({
-				where: eq(crmTasks.id, input.taskId),
-			});
-			if (!task) {
-				throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" });
-			}
-			await verifyOrgMembership(ctx, task.organizationId);
-
+			const tenant = await resolveTenantContext(ctx);
 			const [updated] = await ctx.db
 				.update(crmTasks)
 				.set({ status: input.status })
-				.where(eq(crmTasks.id, input.taskId))
+				.where(
+					and(
+						eq(crmTasks.id, input.taskId),
+						eq(crmTasks.organizationId, tenant.organizationId),
+					),
+				)
 				.returning();
+			if (!updated) {
+				throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" });
+			}
 			return updated;
+		}),
+
+	// Delete task (tenant-isolated)
+	deleteTask: protectedProcedure
+		.input(z.object({ taskId: z.string() }))
+		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			const [deleted] = await ctx.db
+				.delete(crmTasks)
+				.where(
+					and(
+						eq(crmTasks.id, input.taskId),
+						eq(crmTasks.organizationId, tenant.organizationId),
+					),
+				)
+				.returning({ id: crmTasks.id });
+			if (!deleted) {
+				throw new TRPCError({ code: "NOT_FOUND", message: "Task not found" });
+			}
+			return deleted;
 		}),
 });

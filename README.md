@@ -1,29 +1,54 @@
-# Create T3 App
+# DevCRM — Flagship Multi-Tenant B2B CRM & Revenue Platform
 
-This is a [T3 Stack](https://create.t3.gg/) project bootstrapped with `create-t3-app`.
+DevCRM (`crm.devfinity.net`) is a multi-tenant B2B CRM, sales pipeline, quoting, multi-currency invoicing, and compliance platform engineered by **Devfinity Studio**.
 
-## What's next? How do I make an app with this?
+## Core Capabilities
 
-We try to keep this project as simple as possible, so you can start with just the scaffolding we set up for you, and add additional things later when they become necessary.
+- **Multi-Tenant Workspace Isolation:** Strict `organizationId` scoping via server-side `resolveTenantContext` / `tenantProcedure`, role-based member access (`OWNER`, `ADMIN`, `MEMBER`), and SuperAdmin governance (`/superadmin`).
+- **CRM & Pipeline Management:** Companies, Contacts/POCs with lead scoring, interactive Kanban Deal Pipeline with soft SKU inventory holds, unified Activity Timeline (`NOTE`, `CALL`, `EMAIL`, `MEETING`), and Tasks & Follow-up Reminders (`/tasks`).
+- **Quotes & E-Signatures:** Branded proposal builder with public 1-click digital signature acceptance (`/public/quote/[id]`) and automatic deal conversion.
+- **Multi-Currency Invoicing & Online Payments:** Locked historical FX rates via Frankfurter v2 API (`INR`, `USD`, `EUR`, `GBP`, etc.), AES-256-GCM encrypted tenant Razorpay/Stripe gateway credentials, public Pay Now checkouts (`/public/invoice/[id]`), and idempotent webhook reconciliation.
+- **Accounting & Compliance:** Automated tax engine (`CGST`/`SGST`/`IGST`/VAT), GSTR-1 compliance exports (Tables 4, 5, 6A, 7, 9B, 12 in JSON/CSV), Tally Sales Register CSV (`/billing/reports`), and 1-click tenant data portability exports.
+- **Automations & Outbox:** Event-driven automation rules with cycle/depth guards, durable `outbox_jobs` queue with exponential backoff, Svix webhook dispatch, and Resend transactional emails.
+- **Feature Flags & Programmatic SEO:** 5-layer feature resolution (kill switch, tenant override, plan entitlement, percentage rollout, ConfigCat/default), live DB-backed `/pricing`, `/features`, and programmatic `/solutions/[feature]/[vertical]` pages.
 
-If you are not familiar with the different technologies used in this project, please refer to the respective docs. If you still are in the wind, please join our [Discord](https://t3.gg/discord) and ask for help.
+## Tech Stack
 
-- [Next.js](https://nextjs.org)
-- [NextAuth.js](https://next-auth.js.org)
-- [Prisma](https://prisma.io)
-- [Drizzle](https://orm.drizzle.team)
-- [Tailwind CSS](https://tailwindcss.com)
-- [tRPC](https://trpc.io)
+- **Framework:** Next.js 15 (App Router), React 19, TypeScript
+- **Styling:** Tailwind CSS v4 (`Outfit` + `JetBrains Mono`)
+- **API & Auth:** tRPC v11, NextAuth v5 (Edge-safe JWT middleware), Better Auth / Session isolation
+- **Database:** PostgreSQL (Neon) + Drizzle ORM
+- **Infrastructure:** Upstash Redis (rate limiting, locks, maintenance mode, caching), Resend, Svix, ConfigCat, Razorpay, Dodo Payments, Stripe
+- **Testing & Linting:** Vitest, Playwright E2E, Biome
 
-## Learn More
+## Getting Started
 
-To learn more about the [T3 Stack](https://create.t3.gg/), take a look at the following resources:
+```bash
+# 1. Install dependencies (pnpm only)
+pnpm install
 
-- [Documentation](https://create.t3.gg/)
-- [Learn the T3 Stack](https://create.t3.gg/en/faq#what-learning-resources-are-currently-available) — Check out these awesome tutorials
+# 2. Copy environment template and configure local dev values
+cp .env.example .env
 
-You can check out the [create-t3-app GitHub repository](https://github.com/t3-oss/create-t3-app) — your feedback and contributions are welcome!
+# 3. Apply database migrations
+pnpm db:migrate
 
-## How do I deploy this?
+# 4. Run development server
+pnpm dev
+```
 
-Follow our deployment guides for [Vercel](https://create.t3.gg/en/deployment/vercel), [Netlify](https://create.t3.gg/en/deployment/netlify) and [Docker](https://create.t3.gg/en/deployment/docker) for more information.
+## Verification Commands
+
+```bash
+pnpm biome check
+pnpm tsc --noEmit
+pnpm vitest run
+pnpm test:e2e
+pnpm build
+```
+
+## Documentation & Governance
+
+- [License (MIT)](./LICENSE)
+- [Contributing Guide](./CONTRIBUTING.md)
+- [Security Policy](./SECURITY.md)

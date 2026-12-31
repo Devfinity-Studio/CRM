@@ -2,7 +2,11 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { syncDealInventoryHolds } from "~/server/api/services/deal-inventory";
-import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
+import {
+	createTRPCRouter,
+	protectedProcedure,
+	resolveTenantContext,
+} from "~/server/api/trpc";
 import {
 	companies,
 	contacts,
@@ -48,10 +52,26 @@ export const dealsRouter = createTRPCRouter({
 				.where(eq(pipelines.organizationId, input.organizationId));
 		}),
 
-	// Get stages for a pipeline
+	// Get stages for a pipeline (tenant-isolated)
 	getStages: protectedProcedure
 		.input(z.object({ pipelineId: z.string() }))
 		.query(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			const [pipeline] = await ctx.db
+				.select({ id: pipelines.id })
+				.from(pipelines)
+				.where(
+					and(
+						eq(pipelines.id, input.pipelineId),
+						eq(pipelines.organizationId, tenant.organizationId),
+					),
+				);
+			if (!pipeline) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Pipeline not found in active organization.",
+				});
+			}
 			return ctx.db
 				.select()
 				.from(pipelineStages)
@@ -161,6 +181,7 @@ export const dealsRouter = createTRPCRouter({
 	getDeal: protectedProcedure
 		.input(z.object({ dealId: z.string() }))
 		.query(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
 			const [result] = await ctx.db
 				.select({
 					deal: deals,
@@ -184,7 +205,7 @@ export const dealsRouter = createTRPCRouter({
 				.where(
 					and(
 						eq(deals.id, input.dealId),
-						eq(deals.organizationId, ctx.session.user.organizationId),
+						eq(deals.organizationId, tenant.organizationId),
 					),
 				);
 
@@ -209,6 +230,7 @@ export const dealsRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
 			const [updatedDeal] = await ctx.db
 				.update(deals)
 				.set({
@@ -219,16 +241,16 @@ export const dealsRouter = createTRPCRouter({
 				.where(
 					and(
 						eq(deals.id, input.dealId),
-						eq(deals.organizationId, ctx.session.user.organizationId),
+						eq(deals.organizationId, tenant.organizationId),
 					),
 				)
 				.returning();
 
 			if (updatedDeal) {
-				await syncDealInventoryHolds(ctx.db, ctx.session.user.organizationId);
+				await syncDealInventoryHolds(ctx.db, tenant.organizationId);
 				await emitDomainEvent(ctx.db, {
 					type: "deal.stage_changed",
-					organizationId: ctx.session.user.organizationId,
+					organizationId: tenant.organizationId,
 					targetEntityId: updatedDeal.id,
 					payload: updatedDeal,
 				});
@@ -246,6 +268,7 @@ export const dealsRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
 			const [updatedDeal] = await ctx.db
 				.update(deals)
 				.set({
@@ -256,13 +279,13 @@ export const dealsRouter = createTRPCRouter({
 				.where(
 					and(
 						eq(deals.id, input.dealId),
-						eq(deals.organizationId, ctx.session.user.organizationId),
+						eq(deals.organizationId, tenant.organizationId),
 					),
 				)
 				.returning();
 
 			if (updatedDeal) {
-				await syncDealInventoryHolds(ctx.db, ctx.session.user.organizationId);
+				await syncDealInventoryHolds(ctx.db, tenant.organizationId);
 			}
 			return updatedDeal;
 		}),

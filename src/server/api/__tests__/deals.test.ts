@@ -197,6 +197,12 @@ describe("Deals Router", () => {
 		};
 
 		// biome-ignore lint/suspicious/noExplicitAny: test mock
+		(db.query.organizationMembers.findFirst as any).mockResolvedValue({
+			organizationId: "org-1",
+			role: "OWNER",
+		});
+
+		// biome-ignore lint/suspicious/noExplicitAny: test mock
 		(db.update as any).mockReturnValue({
 			set: vi.fn().mockReturnValue({
 				where: vi.fn().mockReturnValue({
