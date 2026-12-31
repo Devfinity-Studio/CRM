@@ -243,7 +243,16 @@ export async function createPlatformCheckoutSession(
 					string,
 					unknown
 				>) || {};
+			const dodoProductMap = await getSystemConfig<
+				Record<string, { monthlyProductId?: string; yearlyProductId?: string }>
+			>(db, "billing.dodo_product_map", {});
+			const mapped = dodoProductMap[plan.id];
 			const productId =
+				(input.billingCycle === "yearly"
+					? mapped?.yearlyProductId
+					: mapped?.monthlyProductId) ||
+				mapped?.monthlyProductId ||
+				mapped?.yearlyProductId ||
 				(planMetadata.dodoProductId as string) ||
 				process.env.DODO_DEFAULT_PRODUCT_ID;
 

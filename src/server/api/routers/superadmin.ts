@@ -45,6 +45,10 @@ import {
 	users,
 } from "~/server/db/schema";
 import { sendTransactionalEmail } from "~/server/notifications/mailer";
+import {
+	syncPlansWithDodo,
+	syncPlanToDodo,
+} from "~/server/payments/dodo-plan-sync";
 import { logSuperAdminAction } from "~/server/security/audit";
 
 export const superadminRouter = createTRPCRouter({
@@ -209,6 +213,7 @@ export const superadminRouter = createTRPCRouter({
 					targetId: plan.id,
 					metadata: { name: plan.name, code: plan.code },
 				});
+				await syncPlanToDodo(ctx.db, plan).catch(() => null);
 			}
 
 			return plan;
@@ -253,8 +258,16 @@ export const superadminRouter = createTRPCRouter({
 				metadata: updates,
 			});
 
+			if (updated) {
+				await syncPlanToDodo(ctx.db, updated).catch(() => null);
+			}
+
 			return updated;
 		}),
+
+	syncDodoPlans: superAdminProcedure.mutation(async ({ ctx }) => {
+		return syncPlansWithDodo(ctx.db);
+	}),
 
 	// --- PER-TENANT OVERRIDES PROCEDURES ---
 	getTenantOverrides: superAdminProcedure
@@ -426,11 +439,16 @@ export const superadminRouter = createTRPCRouter({
 
 				return {
 					id: org.id,
+					organizationId: org.id,
 					name: org.name,
+					organizationName: org.name,
 					slug: org.slug,
+					organizationSlug: org.slug,
 					planName: entitlements.planName,
 					planCode: entitlements.planCode,
 					features: entitlements.features,
+					planFeatures: entitlements.features,
+					effectiveFeatures: entitlements.features,
 					overrides: parsedOverrides,
 				};
 			}),

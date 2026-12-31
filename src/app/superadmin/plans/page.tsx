@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, Edit, Layers, Plus, Shield, Sparkles, X } from "lucide-react";
-import React, { useState } from "react";
+import type React from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -70,6 +71,16 @@ export default function PlansPage() {
 			resetForm();
 		},
 		onError: (err) => toast.error(err.message),
+	});
+
+	const syncDodoMutation = api.superadmin.syncDodoPlans.useMutation({
+		onSuccess: (res) => {
+			toast.success(
+				`Synced with Dodo: ${res.importedCount} imported, ${res.pushedCount} pushed (${res.totalDodoProducts} Dodo products)`,
+			);
+			utils.superadmin.getPlans.invalidate();
+		},
+		onError: (err) => toast.error(err.message || "Dodo sync failed"),
 	});
 
 	const resetForm = () => {
@@ -158,77 +169,117 @@ export default function PlansPage() {
 
 	return (
 		<div className="space-y-8">
-			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+			<div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
 				<div>
-					<h1 className="font-bold text-3xl tracking-tight">SaaS Plan Builder</h1>
-					<p className="mt-1 text-muted-foreground text-sm">
-						Create and manage subscription tiers, pricing, quotas, and feature entitlements.
+					<h1 className="text-3xl font-bold tracking-tight">
+						SaaS Plan Builder
+					</h1>
+					<p className="text-muted-foreground mt-1 text-sm">
+						Create and manage subscription tiers, pricing, quotas, and feature
+						entitlements.
 					</p>
 				</div>
-				<Button
-					onClick={() => {
-						resetForm();
-						setDialogOpen(true);
-					}}
-					className="min-h-[44px] gap-2 font-medium"
-				>
-					<Plus className="h-4 w-4" />
-					Create New Plan
-				</Button>
+				<div className="flex flex-wrap items-center gap-2">
+					<Button
+						className="min-h-[44px] gap-2 font-medium"
+						disabled={syncDodoMutation.isPending}
+						onClick={() => syncDodoMutation.mutate()}
+						variant="outline"
+					>
+						{syncDodoMutation.isPending ? "Syncing Dodo..." : "Sync with Dodo"}
+					</Button>
+					<Button
+						className="min-h-[44px] gap-2 font-medium"
+						onClick={() => {
+							resetForm();
+							setDialogOpen(true);
+						}}
+					>
+						<Plus className="h-4 w-4" />
+						Create New Plan
+					</Button>
+				</div>
 			</div>
 
 			{/* Plans Grid */}
-			<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+			<div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
 				{isLoading ? (
 					<p className="text-muted-foreground text-sm">Loading plans...</p>
 				) : plans && plans.length > 0 ? (
 					plans.map((plan) => (
-						<Card key={plan.id} className="relative flex flex-col justify-between border-border/80 shadow-sm">
+						<Card
+							className="border-border/80 relative flex flex-col justify-between shadow-sm"
+							key={plan.id}
+						>
 							<CardHeader>
 								<div className="flex items-center justify-between">
-									<Badge variant="outline" className="font-mono text-xs uppercase">
+									<Badge
+										className="font-mono text-xs uppercase"
+										variant="outline"
+									>
 										{plan.code}
 									</Badge>
 									<Button
-										variant="ghost"
-										size="sm"
-										onClick={() => handleEdit(plan)}
 										className="h-8 w-8 p-0"
+										onClick={() => handleEdit(plan)}
+										size="sm"
+										variant="ghost"
 									>
 										<Edit className="h-4 w-4" />
 									</Button>
 								</div>
-								<CardTitle className="text-xl mt-2">{plan.name}</CardTitle>
-								<CardDescription>{plan.description || "No description provided."}</CardDescription>
+								<CardTitle className="mt-2 text-xl">{plan.name}</CardTitle>
+								<CardDescription>
+									{plan.description || "No description provided."}
+								</CardDescription>
 							</CardHeader>
 							<CardContent className="space-y-4">
 								<div className="flex items-baseline gap-1">
-									<span className="font-extrabold text-3xl">${plan.priceMonthly}</span>
+									<span className="text-3xl font-extrabold">
+										${plan.priceMonthly}
+									</span>
 									<span className="text-muted-foreground text-sm">/ month</span>
-									<span className="text-muted-foreground text-xs ml-2">(${plan.priceYearly}/yr)</span>
+									<span className="text-muted-foreground ml-2 text-xs">
+										(${plan.priceYearly}/yr)
+									</span>
 								</div>
 
 								{/* Quotas */}
-								<div className="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-3 text-xs">
+								<div className="border-border/60 bg-muted/20 space-y-2 rounded-xl border p-3 text-xs">
 									<div className="flex justify-between">
 										<span className="text-muted-foreground">Team Seats:</span>
 										<span className="font-semibold">{plan.maxUsers}</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-muted-foreground">Max Contacts:</span>
-										<span className="font-semibold">{plan.maxContacts.toLocaleString()}</span>
+										<span className="font-semibold">
+											{plan.maxContacts.toLocaleString()}
+										</span>
 									</div>
 									<div className="flex justify-between">
-										<span className="text-muted-foreground">Monthly Invoices:</span>
-										<span className="font-semibold">{(plan as Record<string, any>).maxInvoicesPerMonth || 100}</span>
+										<span className="text-muted-foreground">
+											Monthly Invoices:
+										</span>
+										<span className="font-semibold">
+											{(plan as Record<string, any>).maxInvoicesPerMonth || 100}
+										</span>
 									</div>
 									<div className="flex justify-between">
-										<span className="text-muted-foreground">Monthly Automations:</span>
-										<span className="font-semibold">{(plan as Record<string, any>).maxAutomationsPerMonth || 500}</span>
+										<span className="text-muted-foreground">
+											Monthly Automations:
+										</span>
+										<span className="font-semibold">
+											{(plan as Record<string, any>).maxAutomationsPerMonth ||
+												500}
+										</span>
 									</div>
 									<div className="flex justify-between">
 										<span className="text-muted-foreground">Storage:</span>
-										<span className="font-semibold">{((plan as Record<string, any>).maxStorageMb || 1024) / 1024} GB</span>
+										<span className="font-semibold">
+											{((plan as Record<string, any>).maxStorageMb || 1024) /
+												1024}{" "}
+											GB
+										</span>
 									</div>
 								</div>
 
@@ -238,9 +289,15 @@ export default function PlansPage() {
 										{(plan as Record<string, any>).hasInventory ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
-											<X className="h-4 w-4 text-muted-foreground/40" />
+											<X className="text-muted-foreground/40 h-4 w-4" />
 										)}
-										<span className={(plan as Record<string, any>).hasInventory ? "font-medium" : "text-muted-foreground"}>
+										<span
+											className={
+												(plan as Record<string, any>).hasInventory
+													? "font-medium"
+													: "text-muted-foreground"
+											}
+										>
 											Inventory & Stock Ledger
 										</span>
 									</div>
@@ -248,9 +305,15 @@ export default function PlansPage() {
 										{(plan as Record<string, any>).hasSubscriptions ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
-											<X className="h-4 w-4 text-muted-foreground/40" />
+											<X className="text-muted-foreground/40 h-4 w-4" />
 										)}
-										<span className={(plan as Record<string, any>).hasSubscriptions ? "font-medium" : "text-muted-foreground"}>
+										<span
+											className={
+												(plan as Record<string, any>).hasSubscriptions
+													? "font-medium"
+													: "text-muted-foreground"
+											}
+										>
 											Recurring Subscriptions
 										</span>
 									</div>
@@ -258,9 +321,15 @@ export default function PlansPage() {
 										{(plan as Record<string, any>).hasAutomations ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
-											<X className="h-4 w-4 text-muted-foreground/40" />
+											<X className="text-muted-foreground/40 h-4 w-4" />
 										)}
-										<span className={(plan as Record<string, any>).hasAutomations ? "font-medium" : "text-muted-foreground"}>
+										<span
+											className={
+												(plan as Record<string, any>).hasAutomations
+													? "font-medium"
+													: "text-muted-foreground"
+											}
+										>
 											Automations Engine
 										</span>
 									</div>
@@ -268,9 +337,15 @@ export default function PlansPage() {
 										{(plan as Record<string, any>).hasCustomDomains ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
-											<X className="h-4 w-4 text-muted-foreground/40" />
+											<X className="text-muted-foreground/40 h-4 w-4" />
 										)}
-										<span className={(plan as Record<string, any>).hasCustomDomains ? "font-medium" : "text-muted-foreground"}>
+										<span
+											className={
+												(plan as Record<string, any>).hasCustomDomains
+													? "font-medium"
+													: "text-muted-foreground"
+											}
+										>
 											Custom Domains
 										</span>
 									</div>
@@ -278,15 +353,21 @@ export default function PlansPage() {
 										{(plan as Record<string, any>).hasWebhooks ? (
 											<Check className="h-4 w-4 text-emerald-500" />
 										) : (
-											<X className="h-4 w-4 text-muted-foreground/40" />
+											<X className="text-muted-foreground/40 h-4 w-4" />
 										)}
-										<span className={(plan as Record<string, any>).hasWebhooks ? "font-medium" : "text-muted-foreground"}>
+										<span
+											className={
+												(plan as Record<string, any>).hasWebhooks
+													? "font-medium"
+													: "text-muted-foreground"
+											}
+										>
 											Outbound Webhooks (Svix)
 										</span>
 									</div>
 								</div>
 							</CardContent>
-							<CardFooter className="border-t border-border/40 pt-4">
+							<CardFooter className="border-border/40 border-t pt-4">
 								<Badge variant={plan.isActive ? "default" : "secondary"}>
 									{plan.isActive ? "Active Plan" : "Draft / Archived"}
 								</Badge>
@@ -294,182 +375,239 @@ export default function PlansPage() {
 						</Card>
 					))
 				) : (
-					<p className="text-muted-foreground text-sm col-span-3">No plans created yet.</p>
+					<p className="text-muted-foreground col-span-3 text-sm">
+						No plans created yet.
+					</p>
 				)}
 			</div>
 
 			{/* Create / Edit Dialog */}
-			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-				<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+			<Dialog onOpenChange={setDialogOpen} open={dialogOpen}>
+				<DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
 					<DialogHeader>
-						<DialogTitle>{editingPlan ? "Edit Subscription Plan" : "Create New Plan"}</DialogTitle>
+						<DialogTitle>
+							{editingPlan ? "Edit Subscription Plan" : "Create New Plan"}
+						</DialogTitle>
 						<DialogDescription>
 							Define plan pricing, resource quotas, and feature entitlements.
 						</DialogDescription>
 					</DialogHeader>
 
-					<form onSubmit={handleSubmit} className="space-y-4 py-2">
-						<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+					<form className="space-y-4 py-2" onSubmit={handleSubmit}>
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 							<div className="space-y-1">
-								<label className="text-xs font-semibold">Plan Name</label>
+								<label className="text-xs font-semibold" htmlFor="plan-name">
+									Plan Name
+								</label>
 								<Input
-									placeholder="e.g. Enterprise Tier"
-									value={name}
+									id="plan-name"
 									onChange={(e) => setName(e.target.value)}
+									placeholder="e.g. Enterprise Tier"
 									required
+									value={name}
 								/>
 							</div>
 							<div className="space-y-1">
-								<label className="text-xs font-semibold">Code / Slug</label>
+								<label className="text-xs font-semibold" htmlFor="plan-code">
+									Code / Slug
+								</label>
 								<Input
-									placeholder="e.g. enterprise"
-									value={code}
-									onChange={(e) => setCode(e.target.value)}
 									disabled={!!editingPlan}
+									id="plan-code"
+									onChange={(e) => setCode(e.target.value)}
+									placeholder="e.g. enterprise"
 									required
+									value={code}
 								/>
 							</div>
 						</div>
 
 						<div className="space-y-1">
-							<label className="text-xs font-semibold">Description</label>
+							<label className="text-xs font-semibold" htmlFor="plan-desc">
+								Description
+							</label>
 							<Input
+								id="plan-desc"
+								onChange={(e) => setDescription(e.target.value)}
 								placeholder="Ideal for scaling organizations with advanced needs."
 								value={description}
-								onChange={(e) => setDescription(e.target.value)}
 							/>
 						</div>
 
-						<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 							<div className="space-y-1">
-								<label className="text-xs font-semibold">Monthly Price ($)</label>
+								<label
+									className="text-xs font-semibold"
+									htmlFor="plan-price-monthly"
+								>
+									Monthly Price ($)
+								</label>
 								<Input
-									type="number"
+									id="plan-price-monthly"
 									min="0"
-									value={priceMonthly}
 									onChange={(e) => setPriceMonthly(Number(e.target.value))}
 									required
+									type="number"
+									value={priceMonthly}
 								/>
 							</div>
 							<div className="space-y-1">
-								<label className="text-xs font-semibold">Yearly Price ($)</label>
+								<label
+									className="text-xs font-semibold"
+									htmlFor="plan-price-yearly"
+								>
+									Yearly Price ($)
+								</label>
 								<Input
-									type="number"
+									id="plan-price-yearly"
 									min="0"
-									value={priceYearly}
 									onChange={(e) => setPriceYearly(Number(e.target.value))}
 									required
+									type="number"
+									value={priceYearly}
 								/>
 							</div>
 						</div>
 
 						{/* Quotas */}
-						<div className="border-t border-border pt-4">
-							<h4 className="font-semibold text-sm mb-3">Resource Quotas</h4>
-							<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+						<div className="border-border border-t pt-4">
+							<h4 className="mb-3 text-sm font-semibold">Resource Quotas</h4>
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
 								<div className="space-y-1">
-									<label className="text-xs font-medium">Max Team Users</label>
+									<label
+										className="text-xs font-medium"
+										htmlFor="plan-max-users"
+									>
+										Max Team Users
+									</label>
 									<Input
-										type="number"
+										id="plan-max-users"
 										min="1"
-										value={maxUsers}
 										onChange={(e) => setMaxUsers(Number(e.target.value))}
+										type="number"
+										value={maxUsers}
 									/>
 								</div>
 								<div className="space-y-1">
-									<label className="text-xs font-medium">Max Contacts</label>
+									<label
+										className="text-xs font-medium"
+										htmlFor="plan-max-contacts"
+									>
+										Max Contacts
+									</label>
 									<Input
-										type="number"
+										id="plan-max-contacts"
 										min="10"
-										value={maxContacts}
 										onChange={(e) => setMaxContacts(Number(e.target.value))}
+										type="number"
+										value={maxContacts}
 									/>
 								</div>
 								<div className="space-y-1">
-									<label className="text-xs font-medium">Monthly Invoices</label>
+									<label
+										className="text-xs font-medium"
+										htmlFor="plan-max-invoices"
+									>
+										Monthly Invoices
+									</label>
 									<Input
-										type="number"
+										id="plan-max-invoices"
 										min="1"
-										value={maxInvoices}
 										onChange={(e) => setMaxInvoices(Number(e.target.value))}
+										type="number"
+										value={maxInvoices}
 									/>
 								</div>
 								<div className="space-y-1">
-									<label className="text-xs font-medium">Monthly Automations</label>
+									<label
+										className="text-xs font-medium"
+										htmlFor="plan-max-automations"
+									>
+										Monthly Automations
+									</label>
 									<Input
-										type="number"
+										id="plan-max-automations"
 										min="1"
-										value={maxAutomations}
 										onChange={(e) => setMaxAutomations(Number(e.target.value))}
+										type="number"
+										value={maxAutomations}
 									/>
 								</div>
 								<div className="space-y-1">
-									<label className="text-xs font-medium">Storage (MB)</label>
+									<label
+										className="text-xs font-medium"
+										htmlFor="plan-max-storage"
+									>
+										Storage (MB)
+									</label>
 									<Input
-										type="number"
+										id="plan-max-storage"
 										min="100"
-										value={maxStorageMb}
 										onChange={(e) => setMaxStorageMb(Number(e.target.value))}
+										type="number"
+										value={maxStorageMb}
 									/>
 								</div>
 							</div>
 						</div>
 
 						{/* Feature Toggles */}
-						<div className="border-t border-border pt-4">
-							<h4 className="font-semibold text-sm mb-3">Feature Entitlements</h4>
-							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-								<label className="flex items-center gap-2 cursor-pointer">
+						<div className="border-border border-t pt-4">
+							<h4 className="mb-3 text-sm font-semibold">
+								Feature Entitlements
+							</h4>
+							<div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+								<label className="flex cursor-pointer items-center gap-2">
 									<input
-										type="checkbox"
 										checked={hasInventory}
+										className="border-border text-primary rounded"
 										onChange={(e) => setHasInventory(e.target.checked)}
-										className="rounded border-border text-primary"
+										type="checkbox"
 									/>
 									<span>Inventory & Stock Control</span>
 								</label>
-								<label className="flex items-center gap-2 cursor-pointer">
+								<label className="flex cursor-pointer items-center gap-2">
 									<input
-										type="checkbox"
 										checked={hasSubscriptions}
+										className="border-border text-primary rounded"
 										onChange={(e) => setHasSubscriptions(e.target.checked)}
-										className="rounded border-border text-primary"
+										type="checkbox"
 									/>
 									<span>Recurring Subscriptions</span>
 								</label>
-								<label className="flex items-center gap-2 cursor-pointer">
+								<label className="flex cursor-pointer items-center gap-2">
 									<input
-										type="checkbox"
 										checked={hasAutomations}
+										className="border-border text-primary rounded"
 										onChange={(e) => setHasAutomations(e.target.checked)}
-										className="rounded border-border text-primary"
+										type="checkbox"
 									/>
 									<span>Automations Event Bus</span>
 								</label>
-								<label className="flex items-center gap-2 cursor-pointer">
+								<label className="flex cursor-pointer items-center gap-2">
 									<input
-										type="checkbox"
 										checked={hasCustomDomains}
+										className="border-border text-primary rounded"
 										onChange={(e) => setHasCustomDomains(e.target.checked)}
-										className="rounded border-border text-primary"
+										type="checkbox"
 									/>
 									<span>Custom Domains</span>
 								</label>
-								<label className="flex items-center gap-2 cursor-pointer">
+								<label className="flex cursor-pointer items-center gap-2">
 									<input
-										type="checkbox"
 										checked={hasWebhooks}
+										className="border-border text-primary rounded"
 										onChange={(e) => setHasWebhooks(e.target.checked)}
-										className="rounded border-border text-primary"
+										type="checkbox"
 									/>
 									<span>Outbound Webhooks</span>
 								</label>
-								<label className="flex items-center gap-2 cursor-pointer">
+								<label className="flex cursor-pointer items-center gap-2">
 									<input
-										type="checkbox"
 										checked={hasApiKeys}
+										className="border-border text-primary rounded"
 										onChange={(e) => setHasApiKeys(e.target.checked)}
-										className="rounded border-border text-primary"
+										type="checkbox"
 									/>
 									<span>Developer API Keys</span>
 								</label>
@@ -478,17 +616,17 @@ export default function PlansPage() {
 
 						<DialogFooter className="pt-4">
 							<Button
+								className="min-h-[44px]"
+								onClick={() => setDialogOpen(false)}
 								type="button"
 								variant="outline"
-								onClick={() => setDialogOpen(false)}
-								className="min-h-[44px]"
 							>
 								Cancel
 							</Button>
 							<Button
-								type="submit"
-								disabled={createMutation.isPending || updateMutation.isPending}
 								className="min-h-[44px] font-semibold"
+								disabled={createMutation.isPending || updateMutation.isPending}
+								type="submit"
 							>
 								{editingPlan ? "Save Changes" : "Create Plan"}
 							</Button>
@@ -499,4 +637,3 @@ export default function PlansPage() {
 		</div>
 	);
 }
-

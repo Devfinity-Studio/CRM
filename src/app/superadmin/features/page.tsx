@@ -578,14 +578,18 @@ export default function FeaturesManagementPage() {
 													<Badge
 														className="text-xs font-medium"
 														variant={
-															t.planName.toLowerCase().includes("enterprise")
+															(t.planName ?? "")
+																.toLowerCase()
+																.includes("enterprise")
 																? "default"
-																: t.planName.toLowerCase().includes("pro")
+																: (t.planName ?? "")
+																			.toLowerCase()
+																			.includes("pro")
 																	? "secondary"
 																	: "outline"
 														}
 													>
-														{t.planName}
+														{t.planName ?? "Starter"}
 													</Badge>
 												</TableCell>
 												{/* Commerce features (Inventory, Subscriptions) */}
@@ -594,24 +598,24 @@ export default function FeaturesManagementPage() {
 														<Badge
 															className="text-[10px]"
 															variant={
-																t.effectiveFeatures.hasInventory
+																t.effectiveFeatures?.hasInventory
 																	? "success"
 																	: "secondary"
 															}
 														>
 															Inv:{" "}
-															{t.effectiveFeatures.hasInventory ? "ON" : "OFF"}
+															{t.effectiveFeatures?.hasInventory ? "ON" : "OFF"}
 														</Badge>
 														<Badge
 															className="text-[10px]"
 															variant={
-																t.effectiveFeatures.hasSubscriptions
+																t.effectiveFeatures?.hasSubscriptions
 																	? "success"
 																	: "secondary"
 															}
 														>
 															Sub:{" "}
-															{t.effectiveFeatures.hasSubscriptions
+															{t.effectiveFeatures?.hasSubscriptions
 																? "ON"
 																: "OFF"}
 														</Badge>
@@ -623,24 +627,24 @@ export default function FeaturesManagementPage() {
 														<Badge
 															className="text-[10px]"
 															variant={
-																t.effectiveFeatures.hasInvoicing
+																t.effectiveFeatures?.hasInvoicing
 																	? "success"
 																	: "secondary"
 															}
 														>
 															Inv:{" "}
-															{t.effectiveFeatures.hasInvoicing ? "ON" : "OFF"}
+															{t.effectiveFeatures?.hasInvoicing ? "ON" : "OFF"}
 														</Badge>
 														<Badge
 															className="text-[10px]"
 															variant={
-																t.effectiveFeatures.hasAutomations
+																t.effectiveFeatures?.hasAutomations
 																	? "success"
 																	: "secondary"
 															}
 														>
 															Auto:{" "}
-															{t.effectiveFeatures.hasAutomations
+															{t.effectiveFeatures?.hasAutomations
 																? "ON"
 																: "OFF"}
 														</Badge>
@@ -652,24 +656,26 @@ export default function FeaturesManagementPage() {
 														<Badge
 															className="text-[10px]"
 															variant={
-																t.effectiveFeatures.hasAiInsights
+																t.effectiveFeatures?.hasAiInsights
 																	? "success"
 																	: "secondary"
 															}
 														>
 															AI:{" "}
-															{t.effectiveFeatures.hasAiInsights ? "ON" : "OFF"}
+															{t.effectiveFeatures?.hasAiInsights
+																? "ON"
+																: "OFF"}
 														</Badge>
 														<Badge
 															className="text-[10px]"
 															variant={
-																t.effectiveFeatures.hasWebhooks
+																t.effectiveFeatures?.hasWebhooks
 																	? "success"
 																	: "secondary"
 															}
 														>
 															Hooks:{" "}
-															{t.effectiveFeatures.hasWebhooks ? "ON" : "OFF"}
+															{t.effectiveFeatures?.hasWebhooks ? "ON" : "OFF"}
 														</Badge>
 													</div>
 												</TableCell>
