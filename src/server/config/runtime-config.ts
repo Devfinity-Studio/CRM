@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { eq } from "drizzle-orm";
 import { CANONICAL_FEATURES, type RuntimeFeatureKey } from "~/config/features";
+import { evaluateFeatureFlagWithDetails } from "~/lib/flags/configcat";
 import { getRedisClient } from "~/lib/redis";
 import {
 	globalSettings,
@@ -39,6 +40,7 @@ export interface FeatureResolutionResult {
 		| "TENANT_OVERRIDE"
 		| "PLAN_ENTITLEMENT"
 		| "PERCENTAGE_ROLLOUT"
+		| "CONFIGCAT"
 		| "STATIC_DEFAULT";
 }
 
@@ -132,7 +134,21 @@ export async function resolveFeatureFlag(
 		return { enabled: false, layer: "PLAN_ENTITLEMENT" };
 	}
 
-	// Layer 5: Static default
+	// Layer 5: ConfigCat remote flag (feature_<key>_enabled) falling back to Static Default
+	const ccEval = await evaluateFeatureFlagWithDetails(
+		`feature_${key}_enabled`,
+		canonical.defaultEnabled,
+		ctx.organizationId
+			? {
+					organizationId: ctx.organizationId,
+					planCode,
+				}
+			: undefined,
+	);
+	if (ccEval.source === "CONFIGCAT") {
+		return { enabled: ccEval.value, layer: "CONFIGCAT" };
+	}
+
 	return { enabled: canonical.defaultEnabled, layer: "STATIC_DEFAULT" };
 }
 

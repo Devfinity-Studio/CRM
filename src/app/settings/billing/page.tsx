@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -32,6 +33,9 @@ export default function SettingsBillingPage() {
 		"yearly",
 	);
 	const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+	const [selectedProvider, setSelectedProvider] = useState<
+		"DODO" | "RAZORPAY" | null
+	>(null);
 
 	const {
 		data: subData,
@@ -42,12 +46,106 @@ export default function SettingsBillingPage() {
 	const { data: availablePlans, isLoading: isLoadingPlans } =
 		api.billing.getAvailablePlans.useQuery();
 
+	const { data: gatewayConfig } =
+		api.billing.getAvailablePlatformGateways.useQuery();
+
+	const effectiveProvider: "DODO" | "RAZORPAY" =
+		selectedProvider ?? gatewayConfig?.defaultGateway ?? "DODO";
+
+	const verifyRazorpayMutation =
+		api.billing.verifyRazorpayPlatformPayment.useMutation({
+			onSuccess: (res) => {
+				toast.success(`Upgraded to ${res.planName} via Razorpay`);
+				void refetchSub();
+			},
+			onError: (err) => {
+				toast.error(err.message || "Razorpay payment verification failed");
+			},
+		});
+
+	const openRazorpayModal = async (
+		order: {
+			orderId: string;
+			amount: number;
+			currency: string;
+			keyId: string;
+			planName: string;
+			customerEmail: string;
+			customerName: string;
+		},
+		planId: string,
+	) => {
+		const loadScript = () =>
+			new Promise<boolean>((resolve) => {
+				if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+					resolve(true);
+					return;
+				}
+				const script = document.createElement("script");
+				script.src = "https://checkout.razorpay.com/v1/checkout.js";
+				script.onload = () => resolve(true);
+				script.onerror = () => resolve(false);
+				document.body.appendChild(script);
+			});
+
+		const loaded = await loadScript();
+		if (!loaded) {
+			toast.error("Could not load Razorpay Checkout script.");
+			return;
+		}
+
+		const RazorpayCtor = (
+			window as unknown as {
+				Razorpay: new (
+					opts: Record<string, unknown>,
+				) => {
+					open: () => void;
+				};
+			}
+		).Razorpay;
+
+		const rzp = new RazorpayCtor({
+			key: order.keyId,
+			amount: order.amount,
+			currency: order.currency,
+			name: "DevCRM by Devfinity",
+			description: `${order.planName} (${billingCycle})`,
+			order_id: order.orderId,
+			prefill: {
+				name: order.customerName,
+				email: order.customerEmail,
+			},
+			handler: (response: {
+				razorpay_order_id: string;
+				razorpay_payment_id: string;
+				razorpay_signature: string;
+			}) => {
+				verifyRazorpayMutation.mutate({
+					planId,
+					billingCycle,
+					razorpayOrderId: response.razorpay_order_id,
+					razorpayPaymentId: response.razorpay_payment_id,
+					razorpaySignature: response.razorpay_signature,
+				});
+			},
+			theme: { color: "#0A84FF" },
+		});
+		rzp.open();
+	};
+
 	const checkoutMutation =
 		api.billing.createPlatformCheckoutSession.useMutation({
-			onSuccess: (data) => {
+			onSuccess: (data, variables) => {
+				if (data.provider === "RAZORPAY" && data.razorpayOrder) {
+					void openRazorpayModal(data.razorpayOrder, variables.planId);
+					return;
+				}
 				if (data.checkoutUrl) {
 					window.location.href = data.checkoutUrl;
 				}
+			},
+			onError: (err) => {
+				toast.error(err.message || "Checkout initialization failed");
 			},
 		});
 
@@ -64,6 +162,7 @@ export default function SettingsBillingPage() {
 		checkoutMutation.mutate({
 			planId,
 			billingCycle,
+			provider: effectiveProvider,
 			returnUrl: `${window.location.origin}/settings/billing`,
 		});
 	};
@@ -78,7 +177,7 @@ export default function SettingsBillingPage() {
 		return (
 			<div className="flex h-96 items-center justify-center">
 				<div className="flex flex-col items-center gap-3">
-					<Loader2 className="h-8 w-8 animate-spin text-primary" />
+					<Loader2 className="text-primary h-8 w-8 animate-spin" />
 					<p className="text-muted-foreground text-sm">
 						Loading billing & subscription details...
 					</p>
@@ -120,13 +219,13 @@ export default function SettingsBillingPage() {
 			)}
 
 			{/* Current Subscription Hero */}
-			<Card className="rounded-3xl border border-border/70 bg-gradient-to-br from-card to-card/60 shadow-xs">
+			<Card className="border-border/70 from-card to-card/60 rounded-3xl border bg-gradient-to-br shadow-xs">
 				<CardHeader className="pb-4">
 					<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 						<div>
 							<div className="flex items-center gap-2">
 								<Badge
-									className="rounded-lg border-primary/30 bg-primary/10 font-semibold text-primary"
+									className="border-primary/30 bg-primary/10 text-primary rounded-lg font-semibold"
 									variant="outline"
 								>
 									Current Plan
@@ -142,10 +241,10 @@ export default function SettingsBillingPage() {
 									{subscription?.status || org?.status || "ACTIVE"}
 								</Badge>
 							</div>
-							<CardTitle className="mt-2 font-bold text-2xl text-foreground tracking-tight sm:text-3xl">
+							<CardTitle className="text-foreground mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
 								{currentPlan?.name || org?.plan || "Free Tier"}
 							</CardTitle>
-							<CardDescription className="mt-1 text-muted-foreground text-xs sm:text-sm">
+							<CardDescription className="text-muted-foreground mt-1 text-xs sm:text-sm">
 								{subscription?.currentPeriodEnd
 									? `Renews on ${new Date(
 											subscription.currentPeriodEnd,
@@ -160,7 +259,7 @@ export default function SettingsBillingPage() {
 
 						<div className="flex items-center gap-2">
 							<Button
-								className="rounded-2xl border-border/80 font-medium text-foreground text-xs hover:bg-muted sm:text-sm"
+								className="border-border/80 text-foreground hover:bg-muted rounded-2xl text-xs font-medium sm:text-sm"
 								disabled={portalMutation.isPending}
 								onClick={handleOpenPortal}
 								variant="outline"
@@ -168,7 +267,7 @@ export default function SettingsBillingPage() {
 								{portalMutation.isPending ? (
 									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
 								) : (
-									<CreditCard className="mr-2 h-4 w-4 text-primary" />
+									<CreditCard className="text-primary mr-2 h-4 w-4" />
 								)}
 								Manage in Customer Portal
 								<ExternalLink className="ml-1.5 h-3.5 w-3.5 opacity-60" />
@@ -179,15 +278,15 @@ export default function SettingsBillingPage() {
 
 				<CardContent className="pt-2">
 					<div className="border-border/50 border-t pt-4">
-						<h4 className="mb-4 font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+						<h4 className="text-muted-foreground mb-4 text-xs font-semibold tracking-wider uppercase">
 							Resource & Quota Usage
 						</h4>
 						<div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
 							{/* Contacts Meter */}
-							<div className="space-y-2 rounded-2xl border border-border/60 bg-background/50 p-4">
-								<div className="flex justify-between font-medium text-xs">
+							<div className="border-border/60 bg-background/50 space-y-2 rounded-2xl border p-4">
+								<div className="flex justify-between text-xs font-medium">
 									<span className="text-muted-foreground">Contacts</span>
-									<span className="font-semibold text-foreground">
+									<span className="text-foreground font-semibold">
 										{usage?.contacts.used} / {usage?.contacts.max}
 									</span>
 								</div>
@@ -198,7 +297,7 @@ export default function SettingsBillingPage() {
 										usage?.contacts.max ?? 100,
 									)}
 								/>
-								<div className="text-[11px] text-muted-foreground">
+								<div className="text-muted-foreground text-[11px]">
 									{calculatePercentage(
 										usage?.contacts.used ?? 0,
 										usage?.contacts.max ?? 100,
@@ -208,12 +307,12 @@ export default function SettingsBillingPage() {
 							</div>
 
 							{/* Invoices Meter */}
-							<div className="space-y-2 rounded-2xl border border-border/60 bg-background/50 p-4">
-								<div className="flex justify-between font-medium text-xs">
+							<div className="border-border/60 bg-background/50 space-y-2 rounded-2xl border p-4">
+								<div className="flex justify-between text-xs font-medium">
 									<span className="text-muted-foreground">
 										Monthly Invoices
 									</span>
-									<span className="font-semibold text-foreground">
+									<span className="text-foreground font-semibold">
 										{usage?.invoices.used} / {usage?.invoices.max}
 									</span>
 								</div>
@@ -224,7 +323,7 @@ export default function SettingsBillingPage() {
 										usage?.invoices.max ?? 50,
 									)}
 								/>
-								<div className="text-[11px] text-muted-foreground">
+								<div className="text-muted-foreground text-[11px]">
 									{calculatePercentage(
 										usage?.invoices.used ?? 0,
 										usage?.invoices.max ?? 50,
@@ -234,10 +333,10 @@ export default function SettingsBillingPage() {
 							</div>
 
 							{/* Team Seats Meter */}
-							<div className="space-y-2 rounded-2xl border border-border/60 bg-background/50 p-4">
-								<div className="flex justify-between font-medium text-xs">
+							<div className="border-border/60 bg-background/50 space-y-2 rounded-2xl border p-4">
+								<div className="flex justify-between text-xs font-medium">
 									<span className="text-muted-foreground">Team Seats</span>
-									<span className="font-semibold text-foreground">
+									<span className="text-foreground font-semibold">
 										{usage?.teamSeats.used} / {usage?.teamSeats.max}
 									</span>
 								</div>
@@ -248,7 +347,7 @@ export default function SettingsBillingPage() {
 										usage?.teamSeats.max ?? 3,
 									)}
 								/>
-								<div className="text-[11px] text-muted-foreground">
+								<div className="text-muted-foreground text-[11px]">
 									{calculatePercentage(
 										usage?.teamSeats.used ?? 1,
 										usage?.teamSeats.max ?? 3,
@@ -258,12 +357,12 @@ export default function SettingsBillingPage() {
 							</div>
 
 							{/* Automations Meter */}
-							<div className="space-y-2 rounded-2xl border border-border/60 bg-background/50 p-4">
-								<div className="flex justify-between font-medium text-xs">
+							<div className="border-border/60 bg-background/50 space-y-2 rounded-2xl border p-4">
+								<div className="flex justify-between text-xs font-medium">
 									<span className="text-muted-foreground">
 										Monthly Automations
 									</span>
-									<span className="font-semibold text-foreground">
+									<span className="text-foreground font-semibold">
 										{usage?.automations.used} / {usage?.automations.max}
 									</span>
 								</div>
@@ -274,7 +373,7 @@ export default function SettingsBillingPage() {
 										usage?.automations.max ?? 500,
 									)}
 								/>
-								<div className="text-[11px] text-muted-foreground">
+								<div className="text-muted-foreground text-[11px]">
 									{calculatePercentage(
 										usage?.automations.used ?? 0,
 										usage?.automations.max ?? 500,
@@ -291,19 +390,19 @@ export default function SettingsBillingPage() {
 			<div className="space-y-6">
 				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 					<div>
-						<h3 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
+						<h3 className="text-foreground text-xl font-bold tracking-tight sm:text-2xl">
 							Upgrade or Change Your Plan
 						</h3>
-						<p className="mt-0.5 text-muted-foreground text-xs sm:text-sm">
+						<p className="text-muted-foreground mt-0.5 text-xs sm:text-sm">
 							Choose the plan that fits your business volume. Quotas and team
 							seats scale immediately upon payment.
 						</p>
 					</div>
 
 					{/* Billing Cycle Switcher */}
-					<div className="flex items-center self-start rounded-2xl border border-border/80 bg-muted/60 p-1 sm:self-auto">
+					<div className="border-border/80 bg-muted/60 flex items-center self-start rounded-2xl border p-1 sm:self-auto">
 						<button
-							className={`rounded-xl px-3 py-1.5 font-medium text-xs transition-all ${
+							className={`rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
 								billingCycle === "monthly"
 									? "bg-background text-foreground shadow-xs"
 									: "text-muted-foreground hover:text-foreground"
@@ -314,7 +413,7 @@ export default function SettingsBillingPage() {
 							Monthly
 						</button>
 						<button
-							className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-medium text-xs transition-all ${
+							className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
 								billingCycle === "yearly"
 									? "bg-background text-foreground shadow-xs"
 									: "text-muted-foreground hover:text-foreground"
@@ -323,7 +422,7 @@ export default function SettingsBillingPage() {
 							type="button"
 						>
 							Annual
-							<span className="rounded-full bg-emerald-500/20 px-1.5 py-0.2 font-semibold text-[10px] text-emerald-600 dark:text-emerald-400">
+							<span className="py-0.2 rounded-full bg-emerald-500/20 px-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
 								Save ~20%
 							</span>
 						</button>
@@ -331,10 +430,43 @@ export default function SettingsBillingPage() {
 				</div>
 
 				<div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+					{/* Gateway Selector Strip */}
+					{gatewayConfig && gatewayConfig.gateways.length > 0 && (
+						<div className="border-border/70 bg-card/70 col-span-full flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
+							<div>
+								<p className="text-foreground text-sm font-semibold">
+									Checkout Payment Gateway
+								</p>
+								<p className="text-muted-foreground text-xs">
+									Choose Dodo Payments for global cards or Razorpay for INR /
+									UPI / NetBanking.
+								</p>
+							</div>
+							<div className="flex flex-wrap items-center gap-2">
+								{gatewayConfig.gateways.map((gw) => (
+									<Button
+										disabled={!gatewayConfig.allowGatewaySwitching}
+										key={gw.id}
+										onClick={() => setSelectedProvider(gw.id)}
+										size="sm"
+										variant={
+											effectiveProvider === gw.id ? "default" : "outline"
+										}
+									>
+										<span>{gw.name}</span>
+										<Badge className="ml-2 text-[10px]" variant="secondary">
+											{gw.badge}
+										</Badge>
+									</Button>
+								))}
+							</div>
+						</div>
+					)}
 					{availablePlans?.map((plan) => {
 						const planAny = plan as Record<string, any>;
 						const isCurrent =
-							currentPlan?.id === plan.id || (org as Record<string, any>)?.planId === plan.id;
+							currentPlan?.id === plan.id ||
+							(org as Record<string, any>)?.planId === plan.id;
 						const price =
 							billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
 						const formattedPrice = new Intl.NumberFormat("en-US", {
@@ -350,29 +482,29 @@ export default function SettingsBillingPage() {
 							<Card
 								className={`flex flex-col justify-between rounded-3xl border transition-all ${
 									planAny.isPopular
-										? "border-primary/50 shadow-md ring-1 ring-primary/30"
+										? "border-primary/50 ring-primary/30 shadow-md ring-1"
 										: "border-border/70 hover:border-border"
 								}`}
 								key={plan.id}
 							>
 								<CardHeader className="pb-4">
 									<div className="flex items-center justify-between">
-										<CardTitle className="font-bold text-foreground text-xl">
+										<CardTitle className="text-foreground text-xl font-bold">
 											{plan.name}
 										</CardTitle>
 										{planAny.isPopular && (
-											<Badge className="rounded-lg bg-primary font-semibold text-primary-foreground text-xs">
+											<Badge className="bg-primary text-primary-foreground rounded-lg text-xs font-semibold">
 												Most Popular
 											</Badge>
 										)}
 									</div>
-									<CardDescription className="mt-1 line-clamp-2 text-muted-foreground text-xs">
+									<CardDescription className="text-muted-foreground mt-1 line-clamp-2 text-xs">
 										{plan.description ||
 											"Empower your sales, inventory, and billing operations."}
 									</CardDescription>
 
 									<div className="mt-4 flex items-baseline gap-1">
-										<span className="font-extrabold text-3xl text-foreground tracking-tight">
+										<span className="text-foreground text-3xl font-extrabold tracking-tight">
 											{formattedPrice}
 										</span>
 										<span className="text-muted-foreground text-xs">
@@ -382,12 +514,12 @@ export default function SettingsBillingPage() {
 								</CardHeader>
 
 								<CardContent className="space-y-3 pt-2 pb-6">
-									<div className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+									<div className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
 										Included Quotas:
 									</div>
-									<ul className="space-y-2 text-foreground/90 text-xs">
+									<ul className="text-foreground/90 space-y-2 text-xs">
 										<li className="flex items-center gap-2">
-											<Check className="h-4 w-4 shrink-0 text-primary" />
+											<Check className="text-primary h-4 w-4 shrink-0" />
 											<span>
 												Up to{" "}
 												<strong>{plan.maxContacts.toLocaleString()}</strong>{" "}
@@ -395,30 +527,35 @@ export default function SettingsBillingPage() {
 											</span>
 										</li>
 										<li className="flex items-center gap-2">
-											<Check className="h-4 w-4 shrink-0 text-primary" />
+											<Check className="text-primary h-4 w-4 shrink-0" />
 											<span>
 												Up to{" "}
-												<strong>{(planAny.maxInvoices ?? 100).toLocaleString()}</strong>{" "}
+												<strong>
+													{(planAny.maxInvoices ?? 100).toLocaleString()}
+												</strong>{" "}
 												invoices
 											</span>
 										</li>
 										<li className="flex items-center gap-2">
-											<Check className="h-4 w-4 shrink-0 text-primary" />
+											<Check className="text-primary h-4 w-4 shrink-0" />
 											<span>
-												<strong>{planAny.maxTeamSeats ?? plan.maxUsers}</strong> team seats included
+												<strong>{planAny.maxTeamSeats ?? plan.maxUsers}</strong>{" "}
+												team seats included
 											</span>
 										</li>
 										<li className="flex items-center gap-2">
-											<Check className="h-4 w-4 shrink-0 text-primary" />
+											<Check className="text-primary h-4 w-4 shrink-0" />
 											<span>
 												<strong>
-													{(planAny.maxAutomationsMonthly ?? 500).toLocaleString()}
+													{(
+														planAny.maxAutomationsMonthly ?? 500
+													).toLocaleString()}
 												</strong>{" "}
 												monthly automations
 											</span>
 										</li>
 										<li className="flex items-center gap-2">
-											<Check className="h-4 w-4 shrink-0 text-primary" />
+											<Check className="text-primary h-4 w-4 shrink-0" />
 											<span>Standard Webhooks & domain event bus</span>
 										</li>
 									</ul>
@@ -426,7 +563,7 @@ export default function SettingsBillingPage() {
 
 								<CardFooter className="pt-2">
 									<Button
-										className="w-full rounded-2xl py-5 font-semibold text-xs sm:text-sm"
+										className="w-full rounded-2xl py-5 text-xs font-semibold sm:text-sm"
 										disabled={isCurrent || checkoutMutation.isPending}
 										onClick={() => handleUpgrade(plan.id)}
 										type="button"
@@ -460,10 +597,10 @@ export default function SettingsBillingPage() {
 			</div>
 
 			{/* Dodo Payments Trust & Merchant of Record Note */}
-			<div className="flex flex-col items-center gap-4 rounded-3xl border border-border/60 bg-muted/30 p-6 text-muted-foreground text-xs sm:flex-row">
-				<ShieldCheck className="h-8 w-8 shrink-0 text-primary" />
+			<div className="border-border/60 bg-muted/30 text-muted-foreground flex flex-col items-center gap-4 rounded-3xl border p-6 text-xs sm:flex-row">
+				<ShieldCheck className="text-primary h-8 w-8 shrink-0" />
 				<div className="space-y-1">
-					<p className="font-semibold text-foreground text-sm">
+					<p className="text-foreground text-sm font-semibold">
 						Enterprise-Grade Payment Security & Compliance
 					</p>
 					<p>

@@ -1,23 +1,10 @@
 import { z } from "zod";
+import { FEATURE_KEYS } from "./features";
 
 export const navItemConfigSchema = z.object({
 	label: z.string(),
 	href: z.string(),
-	featureKey: z
-		.enum([
-			"hasInventory",
-			"hasSubscriptions",
-			"hasAutomations",
-			"hasCustomDomains",
-			"hasWebhooks",
-			"hasApiKeys",
-			"hasQuotes",
-			"hasInvoicing",
-			"hasAiInsights",
-			"online_invoice_payments",
-			"accounting_reports",
-		])
-		.optional(),
+	featureKey: z.enum(FEATURE_KEYS).optional(),
 });
 
 export type NavItemConfig = z.infer<typeof navItemConfigSchema>;
@@ -65,8 +52,9 @@ export const ALLOWED_UNONBOARDED_ROUTES = [
 
 export const DASHBOARD_NAV_CONFIG: NavItemConfig[] = [
 	{ label: "Dashboard", href: "/dashboard" },
-	{ label: "Deals", href: "/deals" },
-	{ label: "Contacts", href: "/clients" },
+	{ label: "Deals", href: "/deals", featureKey: "hasDeals" },
+	{ label: "Contacts", href: "/clients", featureKey: "hasClients" },
+	{ label: "Tasks", href: "/tasks", featureKey: "hasTasks" },
 	{
 		label: "Invoices & Quotes",
 		href: "/billing/invoices",

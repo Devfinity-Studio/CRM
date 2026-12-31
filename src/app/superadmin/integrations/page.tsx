@@ -80,6 +80,17 @@ export default function SuperAdminIntegrationsPage() {
 		onError: (err) => toast.error(err.message),
 	});
 
+	const testRazorpay = api.superadmin.testRazorpayConnection.useMutation({
+		onSuccess: (data) => {
+			if (data.status === "OPERATIONAL") {
+				toast.success(`Razorpay operational (${data.latencyMs}ms)`);
+			} else {
+				toast.error(`Razorpay: ${data.error || data.status}`);
+			}
+		},
+		onError: (err) => toast.error(err.message),
+	});
+
 	const testSvix = api.superadmin.testSvixConnection.useMutation({
 		onSuccess: (data) => {
 			if (data.status === "OPERATIONAL") {
@@ -132,19 +143,19 @@ export default function SuperAdminIntegrationsPage() {
 		switch (status) {
 			case "OPERATIONAL":
 				return (
-					<Badge className="bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/25 border-emerald-500/30 gap-1.5 font-medium">
+					<Badge className="gap-1.5 border-emerald-500/30 bg-emerald-500/15 font-medium text-emerald-600 hover:bg-emerald-500/25">
 						<CheckCircle2 className="h-3 w-3" /> Operational
 					</Badge>
 				);
 			case "MOCK_ACTIVE":
 				return (
-					<Badge className="bg-blue-500/15 text-blue-600 hover:bg-blue-500/25 border-blue-500/30 gap-1.5 font-medium">
+					<Badge className="gap-1.5 border-blue-500/30 bg-blue-500/15 font-medium text-blue-600 hover:bg-blue-500/25">
 						<Server className="h-3 w-3" /> Mock Active
 					</Badge>
 				);
 			case "DEGRADED":
 				return (
-					<Badge className="bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 border-amber-500/30 gap-1.5 font-medium">
+					<Badge className="gap-1.5 border-amber-500/30 bg-amber-500/15 font-medium text-amber-600 hover:bg-amber-500/25">
 						<AlertTriangle className="h-3 w-3" /> Degraded
 					</Badge>
 				);
@@ -157,7 +168,7 @@ export default function SuperAdminIntegrationsPage() {
 			case "ERROR":
 			default:
 				return (
-					<Badge variant="destructive" className="gap-1.5 font-medium">
+					<Badge className="gap-1.5 font-medium" variant="destructive">
 						<AlertCircle className="h-3 w-3" /> Error
 					</Badge>
 				);
@@ -169,21 +180,21 @@ export default function SuperAdminIntegrationsPage() {
 			{/* Header */}
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div>
-					<h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+					<h1 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
 						Global Integration Center
 					</h1>
-					<p className="text-sm text-muted-foreground mt-1">
+					<p className="text-muted-foreground mt-1 text-sm">
 						Monitor connectivity, latency, credentials, and health across
 						critical infrastructure providers.
 					</p>
 				</div>
 				<div className="flex items-center gap-2">
 					<Button
-						variant="outline"
-						size="sm"
-						onClick={handleRefreshAll}
-						disabled={isHealthLoading || isRefetching}
 						className="gap-2"
+						disabled={isHealthLoading || isRefetching}
+						onClick={handleRefreshAll}
+						size="sm"
+						variant="outline"
 					>
 						<RefreshCw
 							className={`h-4 w-4 ${isRefetching ? "animate-spin" : ""}`}
@@ -204,10 +215,10 @@ export default function SuperAdminIntegrationsPage() {
 								: "border-red-500/30 bg-red-500/5"
 					}`}
 				>
-					<CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+					<CardContent className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:p-6">
 						<div className="flex items-center gap-3">
 							<div
-								className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${
+								className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
 									healthData.overallStatus === "OPERATIONAL"
 										? "bg-emerald-500/20 text-emerald-600"
 										: healthData.overallStatus === "DEGRADED"
@@ -219,21 +230,21 @@ export default function SuperAdminIntegrationsPage() {
 							</div>
 							<div>
 								<div className="flex items-center gap-2">
-									<h3 className="font-semibold text-foreground text-base">
+									<h3 className="text-foreground text-base font-semibold">
 										Platform Health: {healthData.overallStatus}
 									</h3>
 									{getStatusBadge(healthData.overallStatus)}
 								</div>
-								<p className="text-xs text-muted-foreground mt-0.5">
+								<p className="text-muted-foreground mt-0.5 text-xs">
 									{healthData.summary.operational} of {healthData.summary.total}{" "}
 									integrations healthy and responding to probes.
 								</p>
 							</div>
 						</div>
-						<div className="flex items-center gap-4 text-xs font-mono">
+						<div className="flex items-center gap-4 font-mono text-xs">
 							<div className="text-right">
 								<span className="text-muted-foreground">Auto-probe:</span>{" "}
-								<span className="font-medium text-foreground">30s active</span>
+								<span className="text-foreground font-medium">30s active</span>
 							</div>
 						</div>
 					</CardContent>
@@ -241,12 +252,12 @@ export default function SuperAdminIntegrationsPage() {
 			)}
 
 			{/* Service Cards Grid */}
-			<div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
+			<div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
 				{/* 1. Dodo Payments */}
-				<Card className="border border-border/70 hover:border-border transition-colors">
-					<CardHeader className="pb-3 flex flex-row items-start justify-between">
+				<Card className="border-border/70 hover:border-border border transition-colors">
+					<CardHeader className="flex flex-row items-start justify-between pb-3">
 						<div className="flex items-center gap-3">
-							<div className="h-10 w-10 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0">
+							<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-600">
 								<CreditCard className="h-5 w-5" />
 							</div>
 							<div>
@@ -268,38 +279,38 @@ export default function SuperAdminIntegrationsPage() {
 							return (
 								<>
 									<div className="grid grid-cols-2 gap-2 text-xs">
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Environment
 											</span>
-											<span className="font-semibold font-mono text-foreground uppercase mt-0.5 block">
+											<span className="text-foreground mt-0.5 block font-mono font-semibold uppercase">
 												{dodo?.details?.environment || "test_mode"}
 											</span>
 										</div>
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Latency
 											</span>
-											<span className="font-semibold font-mono text-foreground mt-0.5 flex items-center gap-1">
-												<Clock className="h-3 w-3 text-muted-foreground" />
+											<span className="text-foreground mt-0.5 flex items-center gap-1 font-mono font-semibold">
+												<Clock className="text-muted-foreground h-3 w-3" />
 												{dodo?.latencyMs ? `${dodo.latencyMs} ms` : "—"}
 											</span>
 										</div>
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Webhook Secret
 											</span>
-											<span className="font-semibold text-foreground mt-0.5 block">
+											<span className="text-foreground mt-0.5 block font-semibold">
 												{dodo?.details?.webhookConfigured
 													? "Configured"
 													: "Missing"}
 											</span>
 										</div>
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												API Key
 											</span>
-											<span className="font-semibold text-foreground mt-0.5 block">
+											<span className="text-foreground mt-0.5 block font-semibold">
 												{dodo?.details?.apiKeyConfigured !== false
 													? "Active"
 													: "Unset"}
@@ -308,17 +319,17 @@ export default function SuperAdminIntegrationsPage() {
 									</div>
 
 									{dodo?.error && (
-										<div className="rounded-lg bg-destructive/10 border border-destructive/20 p-2.5 text-xs text-destructive">
+										<div className="bg-destructive/10 border-destructive/20 text-destructive rounded-lg border p-2.5 text-xs">
 											{dodo.error}
 										</div>
 									)}
 
 									<Button
-										variant="outline"
-										size="sm"
 										className="w-full gap-2 text-xs"
 										disabled={testDodo.isPending}
 										onClick={() => testDodo.mutate()}
+										size="sm"
+										variant="outline"
 									>
 										<RefreshCw
 											className={`h-3.5 w-3.5 ${
@@ -333,11 +344,73 @@ export default function SuperAdminIntegrationsPage() {
 					</CardContent>
 				</Card>
 
-				{/* 2. Svix Webhooks */}
-				<Card className="border border-border/70 hover:border-border transition-colors">
-					<CardHeader className="pb-3 flex flex-row items-start justify-between">
+				{/* 1b. Razorpay Gateway */}
+				<Card className="border-border/70 hover:border-border border transition-colors">
+					<CardHeader className="flex flex-row items-start justify-between pb-3">
 						<div className="flex items-center gap-3">
-							<div className="h-10 w-10 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center shrink-0">
+							<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600">
+								<CreditCard className="h-5 w-5" />
+							</div>
+							<div>
+								<CardTitle className="text-base font-semibold">
+									Razorpay
+								</CardTitle>
+								<CardDescription className="text-xs">
+									INR, UPI &amp; Domestic Checkout
+								</CardDescription>
+							</div>
+						</div>
+						{getStatusBadge(testRazorpay.data?.status)}
+					</CardHeader>
+					<CardContent className="space-y-4 text-sm">
+						<div className="grid grid-cols-2 gap-2 text-xs">
+							<div className="bg-muted/40 rounded-lg p-2.5">
+								<span className="text-muted-foreground block text-[11px]">
+									Mode
+								</span>
+								<span className="text-foreground mt-0.5 block font-mono font-semibold uppercase">
+									{testRazorpay.data?.details?.mode || "Run Probe"}
+								</span>
+							</div>
+							<div className="bg-muted/40 rounded-lg p-2.5">
+								<span className="text-muted-foreground block text-[11px]">
+									Latency
+								</span>
+								<span className="text-foreground mt-0.5 flex items-center gap-1 font-mono font-semibold">
+									<Clock className="text-muted-foreground h-3 w-3" />
+									{testRazorpay.data?.latencyMs
+										? `${testRazorpay.data.latencyMs} ms`
+										: "—"}
+								</span>
+							</div>
+						</div>
+						{testRazorpay.data?.error && (
+							<div className="bg-destructive/10 border-destructive/20 text-destructive rounded-lg border p-2.5 text-xs">
+								{testRazorpay.data.error}
+							</div>
+						)}
+						<Button
+							className="w-full gap-2 text-xs"
+							disabled={testRazorpay.isPending}
+							onClick={() => testRazorpay.mutate()}
+							size="sm"
+							variant="outline"
+						>
+							<RefreshCw
+								className={`h-3.5 w-3.5 ${
+									testRazorpay.isPending ? "animate-spin" : ""
+								}`}
+							/>
+							Test Razorpay API Probe
+						</Button>
+					</CardContent>
+				</Card>
+
+				{/* 2. Svix Webhooks */}
+				<Card className="border-border/70 hover:border-border border transition-colors">
+					<CardHeader className="flex flex-row items-start justify-between pb-3">
+						<div className="flex items-center gap-3">
+							<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600">
 								<Webhook className="h-5 w-5" />
 							</div>
 							<div>
@@ -361,22 +434,22 @@ export default function SuperAdminIntegrationsPage() {
 							return (
 								<>
 									<div className="grid grid-cols-2 gap-2 text-xs">
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Token Status
 											</span>
-											<span className="font-semibold text-foreground mt-0.5 block">
+											<span className="text-foreground mt-0.5 block font-semibold">
 												{svixHealth?.details?.isProductionReady
 													? "Production Key"
 													: "Mock Dev Token"}
 											</span>
 										</div>
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Latency
 											</span>
-											<span className="font-semibold font-mono text-foreground mt-0.5 flex items-center gap-1">
-												<Clock className="h-3 w-3 text-muted-foreground" />
+											<span className="text-foreground mt-0.5 flex items-center gap-1 font-mono font-semibold">
+												<Clock className="text-muted-foreground h-3 w-3" />
 												{svixHealth?.latencyMs
 													? `${svixHealth.latencyMs} ms`
 													: "—"}
@@ -385,17 +458,17 @@ export default function SuperAdminIntegrationsPage() {
 									</div>
 
 									{svixHealth?.error && (
-										<div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-2.5 text-xs text-amber-700 dark:text-amber-400">
+										<div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">
 											{svixHealth.error}
 										</div>
 									)}
 
 									<Button
-										variant="outline"
-										size="sm"
 										className="w-full gap-2 text-xs"
 										disabled={testSvix.isPending}
 										onClick={() => testSvix.mutate()}
+										size="sm"
+										variant="outline"
 									>
 										<RefreshCw
 											className={`h-3.5 w-3.5 ${
@@ -411,10 +484,10 @@ export default function SuperAdminIntegrationsPage() {
 				</Card>
 
 				{/* 3. Neon Object Storage */}
-				<Card className="border border-border/70 hover:border-border transition-colors">
-					<CardHeader className="pb-3 flex flex-row items-start justify-between">
+				<Card className="border-border/70 hover:border-border border transition-colors">
+					<CardHeader className="flex flex-row items-start justify-between pb-3">
 						<div className="flex items-center gap-3">
-							<div className="h-10 w-10 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0">
+							<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600">
 								<HardDrive className="h-5 w-5" />
 							</div>
 							<div>
@@ -438,45 +511,45 @@ export default function SuperAdminIntegrationsPage() {
 							return (
 								<>
 									<div className="grid grid-cols-2 gap-2 text-xs">
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Bucket Name
 											</span>
-											<span className="font-semibold font-mono text-foreground mt-0.5 block truncate">
+											<span className="text-foreground mt-0.5 block truncate font-mono font-semibold">
 												{storage?.details?.bucket || "—"}
 											</span>
 										</div>
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Latency
 											</span>
-											<span className="font-semibold font-mono text-foreground mt-0.5 flex items-center gap-1">
-												<Clock className="h-3 w-3 text-muted-foreground" />
+											<span className="text-foreground mt-0.5 flex items-center gap-1 font-mono font-semibold">
+												<Clock className="text-muted-foreground h-3 w-3" />
 												{storage?.latencyMs ? `${storage.latencyMs} ms` : "—"}
 											</span>
 										</div>
-										<div className="rounded-lg bg-muted/40 p-2.5 col-span-2">
+										<div className="bg-muted/40 col-span-2 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Endpoint URL
 											</span>
-											<span className="font-mono text-foreground text-[11px] mt-0.5 block truncate">
+											<span className="text-foreground mt-0.5 block truncate font-mono text-[11px]">
 												{storage?.details?.endpoint || "—"}
 											</span>
 										</div>
 									</div>
 
 									{storage?.error && (
-										<div className="rounded-lg bg-destructive/10 border border-destructive/20 p-2.5 text-xs text-destructive">
+										<div className="bg-destructive/10 border-destructive/20 text-destructive rounded-lg border p-2.5 text-xs">
 											{storage.error}
 										</div>
 									)}
 
 									<Button
-										variant="outline"
-										size="sm"
 										className="w-full gap-2 text-xs"
 										disabled={testStorage.isPending}
 										onClick={() => testStorage.mutate()}
+										size="sm"
+										variant="outline"
 									>
 										<RefreshCw
 											className={`h-3.5 w-3.5 ${
@@ -492,10 +565,10 @@ export default function SuperAdminIntegrationsPage() {
 				</Card>
 
 				{/* 4. Email Delivery */}
-				<Card className="border border-border/70 hover:border-border transition-colors">
-					<CardHeader className="pb-3 flex flex-row items-start justify-between">
+				<Card className="border-border/70 hover:border-border border transition-colors">
+					<CardHeader className="flex flex-row items-start justify-between pb-3">
 						<div className="flex items-center gap-3">
-							<div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
+							<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600">
 								<Mail className="h-5 w-5" />
 							</div>
 							<div>
@@ -517,37 +590,37 @@ export default function SuperAdminIntegrationsPage() {
 							return (
 								<>
 									<div className="grid grid-cols-2 gap-2 text-xs">
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Active Provider
 											</span>
-											<span className="font-semibold text-foreground mt-0.5 block">
+											<span className="text-foreground mt-0.5 block font-semibold">
 												{email?.details?.provider || "Mock Dispatcher"}
 											</span>
 										</div>
-										<div className="rounded-lg bg-muted/40 p-2.5">
+										<div className="bg-muted/40 rounded-lg p-2.5">
 											<span className="text-muted-foreground block text-[11px]">
 												Latency
 											</span>
-											<span className="font-semibold font-mono text-foreground mt-0.5 flex items-center gap-1">
-												<Clock className="h-3 w-3 text-muted-foreground" />
+											<span className="text-foreground mt-0.5 flex items-center gap-1 font-mono font-semibold">
+												<Clock className="text-muted-foreground h-3 w-3" />
 												{email?.latencyMs ? `${email.latencyMs} ms` : "1 ms"}
 											</span>
 										</div>
 									</div>
 
 									{email?.details?.note && (
-										<p className="text-xs text-muted-foreground italic">
+										<p className="text-muted-foreground text-xs italic">
 											{email.details.note}
 										</p>
 									)}
 
 									<Button
-										variant="outline"
-										size="sm"
 										className="w-full gap-2 text-xs"
 										disabled={testEmail.isPending}
 										onClick={() => testEmail.mutate()}
+										size="sm"
+										variant="outline"
 									>
 										<RefreshCw
 											className={`h-3.5 w-3.5 ${
@@ -564,12 +637,12 @@ export default function SuperAdminIntegrationsPage() {
 			</div>
 
 			{/* Operational Management Tabs */}
-			<Tabs defaultValue="storage" className="space-y-4">
+			<Tabs className="space-y-4" defaultValue="storage">
 				<TabsList className="bg-muted/50 p-1">
-					<TabsTrigger value="storage" className="text-xs gap-1.5">
+					<TabsTrigger className="gap-1.5 text-xs" value="storage">
 						<HardDrive className="h-3.5 w-3.5" /> Platform Storage
 					</TabsTrigger>
-					<TabsTrigger value="webhooks" className="text-xs gap-1.5">
+					<TabsTrigger className="gap-1.5 text-xs" value="webhooks">
 						<Webhook className="h-3.5 w-3.5" /> Svix Operations
 					</TabsTrigger>
 				</TabsList>
@@ -588,43 +661,43 @@ export default function SuperAdminIntegrationsPage() {
 						</CardHeader>
 						<CardContent>
 							{storageStats ? (
-								<div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-									<div className="rounded-xl border border-border/70 p-4 bg-card">
-										<span className="text-xs text-muted-foreground">
+								<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+									<div className="border-border/70 bg-card rounded-xl border p-4">
+										<span className="text-muted-foreground text-xs">
 											Total Tenant Workspaces
 										</span>
-										<div className="text-2xl font-bold mt-1 text-foreground">
+										<div className="text-foreground mt-1 text-2xl font-bold">
 											{storageStats.totalTenants}
 										</div>
-										<span className="text-[11px] text-muted-foreground mt-1 block">
+										<span className="text-muted-foreground mt-1 block text-[11px]">
 											Enrolled organizations
 										</span>
 									</div>
-									<div className="rounded-xl border border-border/70 p-4 bg-card">
-										<span className="text-xs text-muted-foreground">
+									<div className="border-border/70 bg-card rounded-xl border p-4">
+										<span className="text-muted-foreground text-xs">
 											Active Asset Uploaders
 										</span>
-										<div className="text-2xl font-bold mt-1 text-teal-600">
+										<div className="mt-1 text-2xl font-bold text-teal-600">
 											{storageStats.tenantsWithUploadedAssets}
 										</div>
-										<span className="text-[11px] text-muted-foreground mt-1 block">
+										<span className="text-muted-foreground mt-1 block text-[11px]">
 											Tenants with custom logos/files
 										</span>
 									</div>
-									<div className="rounded-xl border border-border/70 p-4 bg-card">
-										<span className="text-xs text-muted-foreground">
+									<div className="border-border/70 bg-card rounded-xl border p-4">
+										<span className="text-muted-foreground text-xs">
 											Addressing Mode
 										</span>
-										<div className="text-2xl font-bold mt-1 text-foreground">
+										<div className="text-foreground mt-1 text-2xl font-bold">
 											Path-Style
 										</div>
-										<span className="text-[11px] text-muted-foreground mt-1 block">
+										<span className="text-muted-foreground mt-1 block text-[11px]">
 											Compatible with Neon Storage
 										</span>
 									</div>
 								</div>
 							) : (
-								<div className="text-center py-6 text-xs text-muted-foreground">
+								<div className="text-muted-foreground py-6 text-center text-xs">
 									Loading storage metrics...
 								</div>
 							)}
@@ -646,10 +719,10 @@ export default function SuperAdminIntegrationsPage() {
 								</CardDescription>
 							</div>
 							<Button
-								size="sm"
 								className="gap-2 text-xs"
 								disabled={dispatchWebhook.isPending}
 								onClick={() => dispatchWebhook.mutate({})}
+								size="sm"
 							>
 								<Send className="h-3.5 w-3.5" />
 								Dispatch Test Webhook
@@ -680,10 +753,10 @@ export default function SuperAdminIntegrationsPage() {
 												<TableCell className="text-xs font-medium">
 													{app.name}
 												</TableCell>
-												<TableCell className="font-mono text-xs text-muted-foreground">
+												<TableCell className="text-muted-foreground font-mono text-xs">
 													{app.uid || "—"}
 												</TableCell>
-												<TableCell className="text-xs text-muted-foreground">
+												<TableCell className="text-muted-foreground text-xs">
 													{new Date(app.createdAt).toLocaleDateString()}
 												</TableCell>
 											</TableRow>
@@ -691,7 +764,7 @@ export default function SuperAdminIntegrationsPage() {
 									</TableBody>
 								</Table>
 							) : (
-								<div className="text-center py-8 text-xs text-muted-foreground">
+								<div className="text-muted-foreground py-8 text-center text-xs">
 									No tenant applications currently registered in Svix.
 								</div>
 							)}
@@ -702,4 +775,3 @@ export default function SuperAdminIntegrationsPage() {
 		</div>
 	);
 }
-

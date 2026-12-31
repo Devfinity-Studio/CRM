@@ -28,6 +28,12 @@
   - **Requirements**: REQ-75-01 (Fonts & CSS Tokens), REQ-75-02 (Adaptive BrandLogo, Header & Footer), REQ-75-03 (Landing & Auth UI Parity)
   - **Plans**: 1 plan (completed)
     - [x] 75-01: Replicate DevfinityFrontend design tokens, typography, shell, and hero styling
+- [x] **Phase 76: Dual Payment Gateways (Dodo & Razorpay), Full ConfigCat Flag Gating & Admin Control Plane**
+  - **Goal**: Link both Dodo Payments and Razorpay end-to-end for live checkout and instant verification, wire every CRM and billing feature to ConfigCat + SuperAdmin runtime feature flags in typed config files, and expose admin-controlled gateway defaults in `/superadmin`.
+  - **Depends on**: Phase 75
+  - **Requirements**: REQ-76-01 (Typed Payment & Feature Configs), REQ-76-02 (Dodo + Razorpay Live Checkout & Verification), REQ-76-03 (ConfigCat + 5-Layer UI/API Gating), REQ-76-04 (SuperAdmin Gateway & Integrations Controls)
+  - **Plans**: 1 plan (completed)
+    - [x] 76-01: Link Dodo & Razorpay checkouts and unify ConfigCat/Admin feature gating
 
 ### Milestone 24: Monetization, Portal & Customer Experience (Completed)
 

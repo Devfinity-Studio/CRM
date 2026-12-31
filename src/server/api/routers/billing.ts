@@ -9,6 +9,8 @@ import {
 import {
 	createPlatformCheckoutSession,
 	createPlatformCustomerPortalSession,
+	getAvailablePlatformGateways,
+	verifyRazorpayPlatformPayment,
 } from "~/server/api/services/platform-billing";
 import {
 	calculateRegionalTax,
@@ -1386,12 +1388,18 @@ export const billingRouter = createTRPCRouter({
 		return plans;
 	}),
 
+	getAvailablePlatformGateways: protectedProcedure.query(async ({ ctx }) => {
+		const tenant = await resolveTenantContext(ctx);
+		return getAvailablePlatformGateways(ctx.db, tenant.organizationId);
+	}),
+
 	createPlatformCheckoutSession: protectedProcedure
 		.input(
 			z.object({
 				planId: z.string(),
 				billingCycle: z.enum(["monthly", "yearly"]).default("monthly"),
 				returnUrl: z.string().url(),
+				provider: z.enum(["DODO", "RAZORPAY"]).optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -1404,6 +1412,25 @@ export const billingRouter = createTRPCRouter({
 				customerEmail: ctx.session.user.email ?? "billing@devfinity.net",
 				customerName: ctx.session.user.name ?? "Tenant Admin",
 				returnUrl: input.returnUrl,
+				provider: input.provider,
+			});
+		}),
+
+	verifyRazorpayPlatformPayment: protectedProcedure
+		.input(
+			z.object({
+				planId: z.string(),
+				billingCycle: z.enum(["monthly", "yearly"]),
+				razorpayOrderId: z.string().min(1),
+				razorpayPaymentId: z.string().min(1),
+				razorpaySignature: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			return verifyRazorpayPlatformPayment(ctx.db, {
+				organizationId: tenant.organizationId,
+				...input,
 			});
 		}),
 

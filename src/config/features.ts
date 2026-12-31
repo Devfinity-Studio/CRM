@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 export const FEATURE_KEYS = [
+	"hasDeals",
+	"hasClients",
+	"hasTasks",
+	"hasMarketing",
 	"hasInventory",
 	"hasSubscriptions",
 	"hasAutomations",
@@ -12,6 +16,8 @@ export const FEATURE_KEYS = [
 	"hasAiInsights",
 	"online_invoice_payments",
 	"accounting_reports",
+	"dodo_payments",
+	"razorpay_payments",
 ] as const;
 
 export type RuntimeFeatureKey = (typeof FEATURE_KEYS)[number];
@@ -33,6 +39,39 @@ export const CANONICAL_FEATURES: Record<
 	RuntimeFeatureKey,
 	CanonicalFeatureDefinition
 > = {
+	hasDeals: {
+		key: "hasDeals",
+		name: "Deals & Sales Pipeline",
+		description: "Kanban deal boards, stage forecasting, and pipeline metrics.",
+		defaultEnabled: true,
+		defaultRolloutPercentage: 100,
+		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+	},
+	hasClients: {
+		key: "hasClients",
+		name: "Clients & Contacts CRM",
+		description: "Company accounts, POC directory, and activity timelines.",
+		defaultEnabled: true,
+		defaultRolloutPercentage: 100,
+		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+	},
+	hasTasks: {
+		key: "hasTasks",
+		name: "Tasks & Follow-up Reminders",
+		description:
+			"Scheduled follow-ups, priority queues, and deal-linked reminders.",
+		defaultEnabled: true,
+		defaultRolloutPercentage: 100,
+		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+	},
+	hasMarketing: {
+		key: "hasMarketing",
+		name: "Marketing & Ad Attribution",
+		description: "Ad campaign ROI tracking and inbound lead webhooks.",
+		defaultEnabled: true,
+		defaultRolloutPercentage: 100,
+		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+	},
 	hasInventory: {
 		key: "hasInventory",
 		name: "Inventory & Stock Ledger",
@@ -121,7 +160,25 @@ export const CANONICAL_FEATURES: Record<
 		key: "accounting_reports",
 		name: "Accounting & GSTR-1 Reports",
 		description:
-			"GSTR-1 compliance exports, tax liability summaries, and Tally sales register CSV.",
+			"GST compliance exports (JSON/CSV), tax liability summary, and Tally sales register.",
+		defaultEnabled: true,
+		defaultRolloutPercentage: 100,
+		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+	},
+	dodo_payments: {
+		key: "dodo_payments",
+		name: "Dodo Payments Gateway",
+		description:
+			"Enable Dodo Payments global checkout and customer billing portal for SaaS plans.",
+		defaultEnabled: true,
+		defaultRolloutPercentage: 100,
+		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+	},
+	razorpay_payments: {
+		key: "razorpay_payments",
+		name: "Razorpay Payments Gateway",
+		description:
+			"Enable Razorpay UPI/INR/Card checkout and webhook reconciliation for SaaS plans.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
 		targetPlans: ["FREE", "PRO", "ENTERPRISE"],

@@ -1,13 +1,29 @@
 import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { revalidatePath, revalidateTag } from "next/cache";
+import {
+	PAYMENT_CONFIG_KEYS,
+	PLATFORM_GATEWAYS,
+	type PlatformGatewayProvider,
+} from "~/config/payments";
+import {
+	getSystemConfig,
+	resolveFeatureFlag,
+} from "~/server/config/runtime-config";
 import type * as schema from "~/server/db/schema";
 import {
 	organizations,
+	paymentWebhookEvents,
 	subscriptionPlans,
 	subscriptions,
 } from "~/server/db/schema";
 import { emitDomainEvent } from "~/server/events/event-bus";
 import { getDodoClient, isDodoConfigured } from "~/server/payments/dodo-client";
+import {
+	createRazorpayOrder,
+	isRazorpayConfigured,
+	verifyRazorpayPaymentSignature,
+} from "~/server/payments/razorpay-client";
 
 export interface PlatformCheckoutSessionInput {
 	organizationId: string;
@@ -16,6 +32,22 @@ export interface PlatformCheckoutSessionInput {
 	customerEmail: string;
 	customerName: string;
 	returnUrl: string;
+	provider?: PlatformGatewayProvider;
+}
+
+export interface PlatformCheckoutSessionResult {
+	provider: PlatformGatewayProvider;
+	checkoutUrl?: string;
+	sessionId: string;
+	razorpayOrder?: {
+		orderId: string;
+		amount: number;
+		currency: string;
+		keyId: string;
+		planName: string;
+		customerEmail: string;
+		customerName: string;
+	};
 }
 
 export interface PlatformBillingWebhookEvent {
@@ -47,12 +79,64 @@ export interface PlatformBillingWebhookEvent {
 }
 
 /**
- * Creates a hosted checkout session URL for platform SaaS subscriptions via Dodo Payments.
+ * Resolves available platform payment gateways for an organization using
+ * admin feature flags (ConfigCat + 5-layer runtime resolver) and env readiness.
+ */
+export async function getAvailablePlatformGateways(
+	db: PostgresJsDatabase<typeof schema>,
+	organizationId: string,
+) {
+	const [dodoFlag, razorpayFlag, defaultGateway, defaultCurrency, allowSwitch] =
+		await Promise.all([
+			resolveFeatureFlag(db, "dodo_payments", { organizationId }),
+			resolveFeatureFlag(db, "razorpay_payments", { organizationId }),
+			getSystemConfig<PlatformGatewayProvider>(
+				db,
+				PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_GATEWAY,
+				"DODO",
+			),
+			getSystemConfig<string>(
+				db,
+				PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_CURRENCY,
+				"INR",
+			),
+			getSystemConfig<boolean>(
+				db,
+				PAYMENT_CONFIG_KEYS.ALLOW_GATEWAY_SWITCHING,
+				true,
+			),
+		]);
+
+	const gateways = [
+		{
+			...PLATFORM_GATEWAYS.DODO,
+			enabled: dodoFlag.enabled,
+			configured: isDodoConfigured(),
+			resolutionLayer: dodoFlag.layer,
+		},
+		{
+			...PLATFORM_GATEWAYS.RAZORPAY,
+			enabled: razorpayFlag.enabled,
+			configured: isRazorpayConfigured(),
+			resolutionLayer: razorpayFlag.layer,
+		},
+	].filter((g) => g.enabled);
+
+	return {
+		gateways,
+		defaultGateway,
+		defaultCurrency,
+		allowGatewaySwitching: allowSwitch,
+	};
+}
+
+/**
+ * Creates a hosted checkout session (Dodo Payments) or Order (Razorpay) for platform SaaS subscriptions.
  */
 export async function createPlatformCheckoutSession(
 	db: PostgresJsDatabase<typeof schema>,
 	input: PlatformCheckoutSessionInput,
-): Promise<{ checkoutUrl: string; sessionId: string }> {
+): Promise<PlatformCheckoutSessionResult> {
 	const plan = await db.query.subscriptionPlans.findFirst({
 		where: eq(subscriptionPlans.id, input.planId),
 	});
@@ -61,7 +145,75 @@ export async function createPlatformCheckoutSession(
 		throw new Error("Target subscription plan not found.");
 	}
 
+	const selectedProvider: PlatformGatewayProvider =
+		input.provider ??
+		(await getSystemConfig<PlatformGatewayProvider>(
+			db,
+			PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_GATEWAY,
+			"DODO",
+		));
+
 	const sessionId = `pl_sess_${input.organizationId.slice(0, 8)}_${Date.now()}`;
+
+	if (selectedProvider === "RAZORPAY") {
+		const rzpFlag = await resolveFeatureFlag(db, "razorpay_payments", {
+			organizationId: input.organizationId,
+		});
+		if (!rzpFlag.enabled) {
+			throw new Error("Razorpay checkout is currently disabled by admin.");
+		}
+
+		const amountSubunits =
+			input.billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
+		const currency = (
+			await getSystemConfig<string>(
+				db,
+				PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_CURRENCY,
+				"INR",
+			)
+		).toUpperCase();
+
+		if (isRazorpayConfigured()) {
+			const order = await createRazorpayOrder({
+				amountSubunits: Math.max(100, amountSubunits),
+				currency,
+				receipt: `sub_${input.organizationId.slice(0, 12)}_${Date.now()}`,
+				notes: {
+					organizationId: input.organizationId,
+					planId: input.planId,
+					billingCycle: input.billingCycle,
+				},
+			});
+
+			return {
+				provider: "RAZORPAY",
+				sessionId: order.orderId,
+				razorpayOrder: {
+					orderId: order.orderId,
+					amount: order.amount,
+					currency: order.currency,
+					keyId: order.keyId,
+					planName: plan.name,
+					customerEmail: input.customerEmail,
+					customerName: input.customerName,
+				},
+			};
+		}
+
+		// Dev/offline fallback
+		return {
+			provider: "RAZORPAY",
+			sessionId,
+			checkoutUrl: `${input.returnUrl}?session_id=${sessionId}&provider=RAZORPAY&status=success&plan_id=${input.planId}`,
+		};
+	}
+
+	const dodoFlag = await resolveFeatureFlag(db, "dodo_payments", {
+		organizationId: input.organizationId,
+	});
+	if (!dodoFlag.enabled) {
+		throw new Error("Dodo Payments checkout is currently disabled by admin.");
+	}
 
 	// If Dodo is configured, create live or test checkout session via official SDK
 	if (isDodoConfigured()) {
@@ -93,6 +245,7 @@ export async function createPlatformCheckoutSession(
 
 				if (session?.checkout_url) {
 					return {
+						provider: "DODO",
 						checkoutUrl: session.checkout_url,
 						sessionId: session.session_id || sessionId,
 					};
@@ -104,8 +257,110 @@ export async function createPlatformCheckoutSession(
 	}
 
 	// Compliant fallback hosted URL for development & offline environments
-	const checkoutUrl = `${input.returnUrl}?session_id=${sessionId}&status=success&plan_id=${input.planId}`;
-	return { checkoutUrl, sessionId };
+	const checkoutUrl = `${input.returnUrl}?session_id=${sessionId}&provider=DODO&status=success&plan_id=${input.planId}`;
+	return { provider: "DODO", checkoutUrl, sessionId };
+}
+
+/**
+ * Verifies a Razorpay Checkout payment signature synchronously and activates the plan atomically.
+ */
+export async function verifyRazorpayPlatformPayment(
+	db: PostgresJsDatabase<typeof schema>,
+	input: {
+		organizationId: string;
+		planId: string;
+		billingCycle: "monthly" | "yearly";
+		razorpayOrderId: string;
+		razorpayPaymentId: string;
+		razorpaySignature: string;
+	},
+) {
+	const isValid = verifyRazorpayPaymentSignature({
+		orderId: input.razorpayOrderId,
+		paymentId: input.razorpayPaymentId,
+		signature: input.razorpaySignature,
+	});
+
+	if (!isValid) {
+		throw new Error("Invalid Razorpay payment signature.");
+	}
+
+	const plan = await db.query.subscriptionPlans.findFirst({
+		where: eq(subscriptionPlans.id, input.planId),
+	});
+	if (!plan) {
+		throw new Error("Target subscription plan not found.");
+	}
+
+	const now = new Date();
+	const periodEnd = new Date(
+		now.getTime() +
+			(input.billingCycle === "yearly" ? 365 : 30) * 24 * 60 * 60 * 1000,
+	);
+
+	await db.transaction(async (tx) => {
+		await tx
+			.insert(paymentWebhookEvents)
+			.values({
+				gateway: "RAZORPAY",
+				eventId: input.razorpayPaymentId,
+				eventType: "payment.captured",
+				organizationId: input.organizationId,
+				payload: JSON.stringify({
+					orderId: input.razorpayOrderId,
+					paymentId: input.razorpayPaymentId,
+					planId: input.planId,
+					billingCycle: input.billingCycle,
+				}),
+				status: "PROCESSED",
+			})
+			.onConflictDoNothing({
+				target: [paymentWebhookEvents.gateway, paymentWebhookEvents.eventId],
+			});
+
+		const existingSub = await tx.query.subscriptions.findFirst({
+			where: eq(subscriptions.organizationId, input.organizationId),
+		});
+
+		if (existingSub) {
+			await tx
+				.update(subscriptions)
+				.set({
+					planId: plan.id,
+					status: "ACTIVE",
+					currentPeriodStart: now,
+					currentPeriodEnd: periodEnd,
+				})
+				.where(eq(subscriptions.id, existingSub.id));
+		} else {
+			await tx.insert(subscriptions).values({
+				organizationId: input.organizationId,
+				planId: plan.id,
+				status: "ACTIVE",
+				currentPeriodStart: now,
+				currentPeriodEnd: periodEnd,
+			});
+		}
+
+		await tx
+			.update(organizations)
+			.set({ planId: plan.code })
+			.where(eq(organizations.id, input.organizationId));
+	});
+
+	try {
+		revalidateTag(`tenant-entitlements-${input.organizationId}`);
+		revalidatePath("/settings/billing");
+		revalidatePath("/dashboard");
+	} catch {
+		// Safe when called outside Next.js request lifecycle
+	}
+
+	return {
+		success: true,
+		planName: plan.name,
+		planCode: plan.code,
+	};
 }
 
 /**

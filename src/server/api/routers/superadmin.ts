@@ -588,6 +588,69 @@ export const superadminRouter = createTRPCRouter({
 		return checkDodoHealth();
 	}),
 
+	testRazorpayConnection: superAdminProcedure.mutation(async () => {
+		const start = Date.now();
+		const keyId = process.env.RAZORPAY_KEY_ID;
+		const keySecret = process.env.RAZORPAY_KEY_SECRET;
+		const webhookConfigured = Boolean(process.env.RAZORPAY_WEBHOOK_SECRET);
+
+		if (!keyId || !keySecret) {
+			return {
+				status: "DEGRADED" as const,
+				latencyMs: Date.now() - start,
+				details: {
+					configured: false,
+					webhookConfigured,
+					mode: "unconfigured",
+				},
+				error: "RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET is not set.",
+			};
+		}
+
+		try {
+			const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString(
+				"base64",
+			);
+			const res = await fetch("https://api.razorpay.com/v1/orders?count=1", {
+				headers: { Authorization: `Basic ${authHeader}` },
+			});
+			const latencyMs = Date.now() - start;
+			if (!res.ok) {
+				return {
+					status: "DOWN" as const,
+					latencyMs,
+					details: {
+						configured: true,
+						webhookConfigured,
+						mode: keyId.startsWith("rzp_live_") ? "live_mode" : "test_mode",
+					},
+					error: `Razorpay API returned HTTP ${res.status}`,
+				};
+			}
+			return {
+				status: "OPERATIONAL" as const,
+				latencyMs,
+				details: {
+					configured: true,
+					webhookConfigured,
+					mode: keyId.startsWith("rzp_live_") ? "live_mode" : "test_mode",
+				},
+				error: null,
+			};
+		} catch (err: unknown) {
+			return {
+				status: "DOWN" as const,
+				latencyMs: Date.now() - start,
+				details: {
+					configured: true,
+					webhookConfigured,
+					mode: keyId.startsWith("rzp_live_") ? "live_mode" : "test_mode",
+				},
+				error: err instanceof Error ? err.message : "Razorpay probe failed",
+			};
+		}
+	}),
+
 	testSvixConnection: superAdminProcedure.mutation(async () => {
 		return checkSvixHealth();
 	}),

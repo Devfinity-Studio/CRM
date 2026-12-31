@@ -3,6 +3,7 @@
 import {
 	Building2,
 	Check,
+	CheckCircle2,
 	ChevronLeft,
 	ChevronRight,
 	ChevronsUpDown,
@@ -118,37 +119,56 @@ export function DashboardLayout({
 	};
 	const orgList = layoutData?.organizations || [activeOrg];
 	const features = layoutData?.entitlements?.features;
+	const runtimeFlags = clientFlagsData?.flags;
+	const isFeatureOn = (key: string) => {
+		if (
+			runtimeFlags &&
+			typeof (runtimeFlags as Record<string, boolean | undefined>)[key] ===
+				"boolean"
+		) {
+			return (runtimeFlags as Record<string, boolean>)[key];
+		}
+		if (features && key in features) {
+			return (features as Record<string, boolean>)[key] !== false;
+		}
+		return true;
+	};
 
 	const navItems = [
 		{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-		{ label: "Deals", href: "/deals", icon: Building2 },
-		{ label: "Contacts", href: "/clients", icon: Users },
-		...(features &&
-		features.hasInvoicing === false &&
-		features.hasQuotes === false
-			? []
-			: [
+		...(isFeatureOn("hasDeals")
+			? [{ label: "Deals", href: "/deals", icon: Building2 }]
+			: []),
+		...(isFeatureOn("hasClients")
+			? [{ label: "Contacts", href: "/clients", icon: Users }]
+			: []),
+		...(isFeatureOn("hasTasks")
+			? [{ label: "Tasks", href: "/tasks", icon: CheckCircle2 }]
+			: []),
+		...(isFeatureOn("hasInvoicing") || isFeatureOn("hasQuotes")
+			? [
 					{
 						label: "Invoices & Quotes",
 						href: "/billing/invoices",
 						icon: CreditCard,
 					},
-				]),
-		...(features && features.hasInventory === false
-			? []
-			: [{ label: "Inventory", href: "/inventory/products", icon: Package }]),
-		...(features && features.hasSubscriptions === false
-			? []
-			: [
+				]
+			: []),
+		...(isFeatureOn("hasInventory")
+			? [{ label: "Inventory", href: "/inventory/products", icon: Package }]
+			: []),
+		...(isFeatureOn("hasSubscriptions")
+			? [
 					{
 						label: "Subscriptions",
 						href: "/billing/subscriptions",
 						icon: Repeat,
 					},
-				]),
-		...(features && features.hasAutomations === false
-			? []
-			: [{ label: "Automations", href: "/automations", icon: Zap }]),
+				]
+			: []),
+		...(isFeatureOn("hasAutomations")
+			? [{ label: "Automations", href: "/automations", icon: Zap }]
+			: []),
 		...(canAdminTenant
 			? [{ label: "Tenant Admin", href: "/dashboard/admin", icon: ShieldAlert }]
 			: []),
@@ -158,13 +178,15 @@ export function DashboardLayout({
 	// Primary tabs for mobile bottom navigation bar
 	const mobileBottomTabs = [
 		{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-		{ label: "Deals", href: "/deals", icon: Building2 },
-		{ label: "Contacts", href: "/clients", icon: Users },
-		...(features &&
-		features.hasInvoicing === false &&
-		features.hasQuotes === false
-			? []
-			: [{ label: "Invoices", href: "/billing/invoices", icon: CreditCard }]),
+		...(isFeatureOn("hasDeals")
+			? [{ label: "Deals", href: "/deals", icon: Building2 }]
+			: []),
+		...(isFeatureOn("hasClients")
+			? [{ label: "Contacts", href: "/clients", icon: Users }]
+			: []),
+		...(isFeatureOn("hasInvoicing") || isFeatureOn("hasQuotes")
+			? [{ label: "Invoices", href: "/billing/invoices", icon: CreditCard }]
+			: []),
 	];
 
 	const sidebarContent = (collapsed: boolean) => (

@@ -291,6 +291,106 @@ export default function GlobalSettingsPage() {
 						</div>
 					</CardContent>
 				</Card>
+
+				<Card className="lg:col-span-2">
+					<CardHeader>
+						<CardTitle>
+							Payment Gateway Controls (Dodo &amp; Razorpay)
+						</CardTitle>
+						<CardDescription>
+							Admin-controlled default checkout gateway, platform currency, and
+							tenant gateway switching.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="grid gap-4 sm:grid-cols-3">
+						<div className="space-y-2">
+							<Label className="text-xs">Default Platform Gateway</Label>
+							<div className="flex gap-2">
+								{(["DODO", "RAZORPAY"] as const).map((gw) => {
+									const active =
+										getVal<string>(
+											"billing.default_platform_gateway",
+											"DODO",
+										) === gw;
+									return (
+										<Button
+											className="flex-1"
+											key={gw}
+											onClick={() =>
+												upsertConfig.mutate({
+													key: "billing.default_platform_gateway",
+													value: gw,
+													valueType: "string",
+													category: "billing",
+												})
+											}
+											size="sm"
+											variant={active ? "default" : "outline"}
+										>
+											{gw}
+										</Button>
+									);
+								})}
+							</div>
+						</div>
+
+						<div className="space-y-2">
+							<Label className="text-xs">Default Platform Currency</Label>
+							<div className="flex gap-2">
+								{(["INR", "USD"] as const).map((curr) => {
+									const active =
+										getVal<string>(
+											"billing.default_platform_currency",
+											"INR",
+										) === curr;
+									return (
+										<Button
+											className="flex-1"
+											key={curr}
+											onClick={() =>
+												upsertConfig.mutate({
+													key: "billing.default_platform_currency",
+													value: curr,
+													valueType: "string",
+													category: "billing",
+												})
+											}
+											size="sm"
+											variant={active ? "default" : "outline"}
+										>
+											{curr}
+										</Button>
+									);
+								})}
+							</div>
+						</div>
+
+						<div className="flex items-center justify-between rounded-xl border p-3">
+							<div>
+								<Label className="text-xs font-semibold">
+									Allow Gateway Switching
+								</Label>
+								<p className="text-muted-foreground text-[11px]">
+									Let tenants pick Dodo vs Razorpay
+								</p>
+							</div>
+							<Switch
+								checked={getVal<boolean>(
+									"billing.allow_gateway_switching",
+									true,
+								)}
+								onCheckedChange={(checked) =>
+									upsertConfig.mutate({
+										key: "billing.allow_gateway_switching",
+										value: checked,
+										valueType: "boolean",
+										category: "billing",
+									})
+								}
+							/>
+						</div>
+					</CardContent>
+				</Card>
 			</div>
 		</div>
 	);
