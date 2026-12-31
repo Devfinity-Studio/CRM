@@ -5,25 +5,25 @@ import Link from "next/link";
 import { useState } from "react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { formatPlanPrice, resolveDefaultCurrency } from "~/lib/geo-currency";
 import type { PublicPlanItem } from "~/server/billing/public-plans";
 
 export function LivePricingSection({
 	plans,
-	currency = "USD",
+	currency,
 }: {
 	plans: PublicPlanItem[];
 	currency?: string;
 }) {
 	const [annual, setAnnual] = useState(false);
 
-	const formatPrice = (cents: number) => {
-		if (cents <= 0) return "Free";
-		return new Intl.NumberFormat("en-US", {
-			style: "currency",
-			currency,
-			maximumFractionDigits: 0,
-		}).format(cents / 100);
-	};
+	const resolvedCurrency = resolveDefaultCurrency({
+		currency,
+		locale: typeof navigator !== "undefined" ? navigator.language : null,
+	});
+
+	const formatPrice = (units: number) =>
+		formatPlanPrice(units, resolvedCurrency);
 
 	return (
 		<section

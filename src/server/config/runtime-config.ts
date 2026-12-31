@@ -4,7 +4,7 @@ import { CANONICAL_FEATURES, type RuntimeFeatureKey } from "~/config/features";
 import { evaluateFeatureFlagWithDetails } from "~/lib/flags/configcat";
 import { getRedisClient } from "~/lib/redis";
 import {
-	globalSettings,
+	type globalSettings,
 	systemConfig,
 	tenantOverrides,
 } from "~/server/db/schema";
@@ -31,6 +31,8 @@ export interface FeatureResolutionContext {
 	organizationId: string;
 	planCode?: string | null;
 	planEntitlements?: Partial<Record<RuntimeFeatureKey, boolean>> | null;
+	preloadedSettings?: typeof globalSettings.$inferSelect | null;
+	preloadedOverride?: typeof tenantOverrides.$inferSelect | null;
 }
 
 export interface FeatureResolutionResult {
@@ -60,10 +62,13 @@ export async function resolveFeatureFlag(
 	const canonical = CANONICAL_FEATURES[key];
 	const planCode = (ctx.planCode || "FREE").toUpperCase();
 
-	// Load global settings
-	const settings = db?.query?.globalSettings?.findFirst
-		? await db.query.globalSettings.findFirst()
-		: null;
+	// Load global settings (use preloaded when provided to avoid N+1 DB queries)
+	const settings =
+		ctx.preloadedSettings !== undefined
+			? ctx.preloadedSettings
+			: db?.query?.globalSettings?.findFirst
+				? await db.query.globalSettings.findFirst()
+				: null;
 
 	let globalFlags: Record<string, boolean> = {};
 	if (settings?.featureFlags) {
@@ -80,10 +85,15 @@ export async function resolveFeatureFlag(
 	}
 
 	// Layer 2: Per-tenant override
-	if (ctx.organizationId && db?.query?.tenantOverrides?.findFirst) {
-		const overrideRow = await db.query.tenantOverrides.findFirst({
-			where: eq(tenantOverrides.organizationId, ctx.organizationId),
-		});
+	if (ctx.organizationId) {
+		const overrideRow =
+			ctx.preloadedOverride !== undefined
+				? ctx.preloadedOverride
+				: db?.query?.tenantOverrides?.findFirst
+					? await db.query.tenantOverrides.findFirst({
+							where: eq(tenantOverrides.organizationId, ctx.organizationId),
+						})
+					: null;
 		if (overrideRow?.featureOverrides) {
 			try {
 				const overrides = JSON.parse(overrideRow.featureOverrides) as Record<

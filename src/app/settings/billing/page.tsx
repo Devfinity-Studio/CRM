@@ -23,6 +23,7 @@ import {
 	CardTitle,
 } from "~/components/ui/card";
 import { Progress } from "~/components/ui/progress";
+import { formatPlanPrice, resolveDefaultCurrency } from "~/lib/geo-currency";
 import { api } from "~/trpc/react";
 
 export default function SettingsBillingPage() {
@@ -469,11 +470,14 @@ export default function SettingsBillingPage() {
 							(org as Record<string, any>)?.planId === plan.id;
 						const price =
 							billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
-						const formattedPrice = new Intl.NumberFormat("en-US", {
-							style: "currency",
-							currency: planAny.currency || "USD",
-							maximumFractionDigits: 0,
-						}).format(price / 100);
+						const displayCurrency = resolveDefaultCurrency({
+							currency:
+								(planAny.currency as string | undefined) ||
+								gatewayConfig?.defaultCurrency,
+							locale:
+								typeof navigator !== "undefined" ? navigator.language : null,
+						});
+						const formattedPrice = formatPlanPrice(price, displayCurrency);
 
 						const isPendingThisPlan =
 							checkoutMutation.isPending && selectedPlanId === plan.id;

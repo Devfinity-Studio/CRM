@@ -236,7 +236,11 @@ export default function FeaturesManagementPage() {
 			if (!matchesQuery) return false;
 
 			if (filterHasOverridesOnly) {
-				return Object.keys(tenant.overrides || {}).length > 0;
+				const ov =
+					tenant.overrides && typeof tenant.overrides === "object"
+						? tenant.overrides
+						: {};
+				return Object.keys(ov).length > 0;
 			}
 
 			return true;
@@ -409,9 +413,20 @@ export default function FeaturesManagementPage() {
 
 										{/* Percentage Rollout & Plan Cohort Targeting */}
 										{(() => {
-											const rCfg = rollouts?.[feat.key] ?? {
-												rolloutPercentage: 100,
-												targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+											const rawRollout = rollouts?.[feat.key] as
+												| {
+														rolloutPercentage?: number;
+														targetPlans?: string[];
+												  }
+												| undefined;
+											const rCfg = {
+												rolloutPercentage:
+													typeof rawRollout?.rolloutPercentage === "number"
+														? rawRollout.rolloutPercentage
+														: 100,
+												targetPlans: Array.isArray(rawRollout?.targetPlans)
+													? rawRollout.targetPlans
+													: ["FREE", "PRO", "ENTERPRISE"],
 											};
 											return (
 												<div className="border-border/40 mt-3 space-y-2 border-t pt-3">

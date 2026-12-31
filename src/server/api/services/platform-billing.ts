@@ -18,6 +18,7 @@ import {
 	subscriptions,
 } from "~/server/db/schema";
 import { emitDomainEvent } from "~/server/events/event-bus";
+import { getExchangeRate } from "~/server/finance/fx-engine";
 import { getDodoClient, isDodoConfigured } from "~/server/payments/dodo-client";
 import {
 	createRazorpayOrder,
@@ -163,8 +164,12 @@ export async function createPlatformCheckoutSession(
 			throw new Error("Razorpay checkout is currently disabled by admin.");
 		}
 
-		const amountSubunits =
+		const unitPrice =
 			input.billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
+		if (!unitPrice || unitPrice <= 0) {
+			throw new Error("Please select a paid plan to upgrade.");
+		}
+
 		const currency = (
 			await getSystemConfig<string>(
 				db,
@@ -173,9 +178,23 @@ export async function createPlatformCheckoutSession(
 			)
 		).toUpperCase();
 
+		let convertedUnitPrice = unitPrice;
+		if (currency !== "USD") {
+			try {
+				const fx = await getExchangeRate(db as never, "USD", currency);
+				if (fx.rate > 0) {
+					convertedUnitPrice = unitPrice * fx.rate;
+				}
+			} catch {
+				// Fallback to 1:1 if FX unavailable
+			}
+		}
+
+		const amountSubunits = Math.max(100, Math.round(convertedUnitPrice * 100));
+
 		if (isRazorpayConfigured()) {
 			const order = await createRazorpayOrder({
-				amountSubunits: Math.max(100, amountSubunits),
+				amountSubunits,
 				currency,
 				receipt: `sub_${input.organizationId.slice(0, 12)}_${Date.now()}`,
 				notes: {

@@ -22,6 +22,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
+import { formatPlanPrice, resolveDefaultCurrency } from "~/lib/geo-currency";
 import { api } from "~/trpc/react";
 
 function UpgradeWorkspace() {
@@ -268,11 +269,16 @@ function UpgradeWorkspace() {
 						const isCurrent = currentPlanId === plan.id;
 						const price =
 							billingCycle === "yearly" ? plan.priceYearly : plan.priceMonthly;
-						const formattedPrice = new Intl.NumberFormat("en-US", {
-							style: "currency",
-							currency: planAny.currency || "USD",
-							maximumFractionDigits: 0,
-						}).format(price / 100);
+						const displayCurrency = resolveDefaultCurrency({
+							currency:
+								(planAny.currency as string | undefined) ||
+								layoutData?.activeOrganization?.currency ||
+								gatewayConfig?.defaultCurrency,
+							locale:
+								typeof navigator !== "undefined" ? navigator.language : null,
+						});
+						const formattedPrice = formatPlanPrice(price, displayCurrency);
+						const isFreePlan = price <= 0;
 						const isPending =
 							checkoutMutation.isPending && selectedPlanId === plan.id;
 
@@ -345,13 +351,15 @@ function UpgradeWorkspace() {
 								<CardFooter>
 									<Button
 										className="w-full gap-2 rounded-xl"
-										disabled={isCurrent || isPending}
+										disabled={isCurrent || isFreePlan || isPending}
 										onClick={() => handleUpgrade(plan.id)}
 									>
 										{isPending ? (
 											<Loader2 className="h-4 w-4 animate-spin" />
 										) : isCurrent ? (
 											"Current Plan"
+										) : isFreePlan ? (
+											"Free Starter Tier"
 										) : (
 											<>
 												Upgrade via{" "}

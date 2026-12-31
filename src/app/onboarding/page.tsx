@@ -43,6 +43,7 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
+import { resolveDefaultCurrency } from "~/lib/geo-currency";
 import { api } from "~/trpc/react";
 
 const onboardingSchema = z.object({
@@ -116,8 +117,8 @@ export default function OnboardingPage() {
 			teamSize: "",
 			website: "",
 			phone: "",
-			country: "",
-			currency: "USD",
+			country: "IN",
+			currency: "INR",
 			hasGst: false,
 			gstin: "",
 			businessPan: "",
@@ -133,9 +134,18 @@ export default function OnboardingPage() {
 	const { watch, setValue, trigger } = form;
 	const currentCountry = watch("country");
 	const currentState = watch("addressState");
+	const currentPincode = watch("addressPincode");
 	const hasGst = watch("hasGst");
 	const phoneVal = watch("phone");
 	const gstinVal = watch("gstin");
+
+	useEffect(() => {
+		const resolved = resolveDefaultCurrency({
+			country: currentCountry,
+			pincode: currentPincode,
+		});
+		setValue("currency", resolved, { shouldDirty: false });
+	}, [currentCountry, currentPincode, setValue]);
 
 	useEffect(() => {
 		if (!statusLoading && status?.onboardingComplete) {

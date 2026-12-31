@@ -18,6 +18,6 @@ export const SITE_CONFIG: SiteConfig = siteConfigSchema.parse({
 	domain: "crm.devfinity.net",
 	supportEmail: "support@devfinity.net",
 	fromEmail: "DevCRM <noreply@devfinity.net>",
-	defaultCurrency: "USD",
+	defaultCurrency: "INR",
 	defaultCountry: "IN",
 });

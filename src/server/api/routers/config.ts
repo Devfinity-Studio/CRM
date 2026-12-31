@@ -13,6 +13,7 @@ import {
 	organizations,
 	subscriptionPlans,
 	subscriptions,
+	tenantOverrides,
 } from "~/server/db/schema";
 
 export const configRouter = createTRPCRouter({
@@ -46,14 +47,31 @@ export const configRouter = createTRPCRouter({
 			}
 		}
 
-		const flags: Partial<Record<RuntimeFeatureKey, boolean>> = {};
-		for (const key of FEATURE_KEYS) {
-			const resolved = await resolveFeatureFlag(ctx.db, key, {
-				organizationId,
-				planCode,
-			});
-			flags[key] = resolved.enabled;
-		}
+		const [preloadedSettings, preloadedOverride] = await Promise.all([
+			ctx.db?.query?.globalSettings?.findFirst
+				? ctx.db.query.globalSettings.findFirst()
+				: Promise.resolve(null),
+			organizationId && ctx.db?.query?.tenantOverrides?.findFirst
+				? ctx.db.query.tenantOverrides.findFirst({
+						where: eq(tenantOverrides.organizationId, organizationId),
+					})
+				: Promise.resolve(null),
+		]);
+
+		const entries = await Promise.all(
+			FEATURE_KEYS.map(async (key) => {
+				const resolved = await resolveFeatureFlag(ctx.db, key, {
+					organizationId,
+					planCode,
+					preloadedSettings,
+					preloadedOverride,
+				});
+				return [key, resolved.enabled] as const;
+			}),
+		);
+		const flags = Object.fromEntries(entries) as Partial<
+			Record<RuntimeFeatureKey, boolean>
+		>;
 
 		const announcementBanner = await getSystemConfig<{
 			enabled?: boolean;

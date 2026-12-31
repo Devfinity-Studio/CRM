@@ -7,6 +7,7 @@ import {
 	gte,
 	ilike,
 	inArray,
+	lt,
 	lte,
 	or,
 	sql,
@@ -264,7 +265,10 @@ export const dashboardRouter = createTRPCRouter({
 				.where(
 					and(
 						eq(invoices.organizationId, organizationId),
-						sql`(${invoices.status} = 'OVERDUE' OR (${invoices.status} = 'SENT' AND ${invoices.dueDate} < ${now}))`,
+						or(
+							eq(invoices.status, "OVERDUE"),
+							and(eq(invoices.status, "SENT"), lt(invoices.dueDate, now)),
+						),
 					),
 				);
 
