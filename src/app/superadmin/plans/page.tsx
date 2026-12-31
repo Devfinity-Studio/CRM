@@ -24,11 +24,17 @@ import {
 	DialogTrigger,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
+import { formatPlanPrice } from "~/lib/geo-currency";
 import { api } from "~/trpc/react";
 
 export default function PlansPage() {
 	const utils = api.useUtils();
 	const { data: plans, isLoading } = api.superadmin.getPlans.useQuery();
+	const { data: systemConfigs } = api.superadmin.getSystemConfigs.useQuery();
+	const platformCurrency = (
+		(systemConfigs?.find((c) => c.key === "billing.default_platform_currency")
+			?.value as string | undefined) || "INR"
+	).toUpperCase();
 
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editingPlan, setEditingPlan] = useState<any>(null);
@@ -236,11 +242,11 @@ export default function PlansPage() {
 							<CardContent className="space-y-4">
 								<div className="flex items-baseline gap-1">
 									<span className="text-3xl font-extrabold">
-										${plan.priceMonthly}
+										{formatPlanPrice(plan.priceMonthly, platformCurrency)}
 									</span>
 									<span className="text-muted-foreground text-sm">/ month</span>
 									<span className="text-muted-foreground ml-2 text-xs">
-										(${plan.priceYearly}/yr)
+										({formatPlanPrice(plan.priceYearly, platformCurrency)}/yr)
 									</span>
 								</div>
 
@@ -440,7 +446,7 @@ export default function PlansPage() {
 									className="text-xs font-semibold"
 									htmlFor="plan-price-monthly"
 								>
-									Monthly Price ($)
+									Monthly Price ({platformCurrency})
 								</label>
 								<Input
 									id="plan-price-monthly"
@@ -456,7 +462,7 @@ export default function PlansPage() {
 									className="text-xs font-semibold"
 									htmlFor="plan-price-yearly"
 								>
-									Yearly Price ($)
+									Yearly Price ({platformCurrency})
 								</label>
 								<Input
 									id="plan-price-yearly"

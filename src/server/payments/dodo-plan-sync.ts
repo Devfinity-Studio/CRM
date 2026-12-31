@@ -1,8 +1,14 @@
+import type { Currency } from "dodopayments/resources/misc";
 import { eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import { invalidateSystemConfigCache } from "~/server/config/runtime-config";
+import { PAYMENT_CONFIG_KEYS } from "~/config/payments";
+import {
+	getSystemConfig,
+	invalidateSystemConfigCache,
+} from "~/server/config/runtime-config";
 import type * as schema from "~/server/db/schema";
 import { subscriptionPlans, systemConfig } from "~/server/db/schema";
+import { getExchangeRate } from "~/server/finance/fx-engine";
 import { getDodoClient, isDodoConfigured } from "./dodo-client";
 
 export const DODO_PRODUCT_MAP_KEY = "billing.dodo_product_map";
@@ -80,6 +86,13 @@ export async function syncPlanToDodo(
 		const client = getDodoClient();
 		const map = await loadDodoProductMap(db);
 		const entry = { ...(map[plan.id] ?? {}) };
+		const platformCurrency = (
+			await getSystemConfig<string>(
+				db,
+				PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_CURRENCY,
+				"INR",
+			)
+		).toUpperCase() as Currency;
 
 		if (plan.priceMonthly > 0) {
 			const monthlyPayload = {
@@ -88,7 +101,7 @@ export async function syncPlanToDodo(
 				tax_category: "saas" as const,
 				price: {
 					type: "recurring_price" as const,
-					currency: "USD" as const,
+					currency: platformCurrency,
 					price: Math.round(plan.priceMonthly * 100),
 					payment_frequency_count: 1,
 					payment_frequency_interval: "Month" as const,
@@ -118,7 +131,7 @@ export async function syncPlanToDodo(
 				tax_category: "saas" as const,
 				price: {
 					type: "recurring_price" as const,
-					currency: "USD" as const,
+					currency: platformCurrency,
 					price: Math.round(plan.priceYearly * 100),
 					payment_frequency_count: 1,
 					payment_frequency_interval: "Year" as const,
@@ -177,6 +190,13 @@ export async function syncPlansWithDodo(
 	const client = getDodoClient();
 	const map = await loadDodoProductMap(db);
 	const existingPlans = await db.query.subscriptionPlans.findMany();
+	const platformCurrency = (
+		await getSystemConfig<string>(
+			db,
+			PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_CURRENCY,
+			"INR",
+		)
+	).toUpperCase();
 
 	let importedCount = 0;
 	let pushedCount = 0;
@@ -201,14 +221,27 @@ export async function syncPlansWithDodo(
 		const priceObj = prodAny.price as
 			| {
 					price?: number;
+					currency?: string;
 					type?: string;
 					payment_frequency_interval?: string;
 			  }
 			| undefined;
-		const unitPrice = Math.max(
-			0,
-			Math.round(Number(priceObj?.price ?? 0) / 100),
-		);
+		const prodCurrency = (priceObj?.currency ?? platformCurrency).toUpperCase();
+		let unitPrice = Math.max(0, Math.round(Number(priceObj?.price ?? 0) / 100));
+		if (unitPrice > 0 && prodCurrency !== platformCurrency) {
+			try {
+				const fx = await getExchangeRate(
+					db as never,
+					prodCurrency,
+					platformCurrency,
+				);
+				if (fx.rate > 0) {
+					unitPrice = Math.round(unitPrice * fx.rate);
+				}
+			} catch {
+				// Keep raw unitPrice if FX rate is unavailable
+			}
+		}
 		const isYearly =
 			meta.billingCycle === "yearly" ||
 			priceObj?.payment_frequency_interval?.toLowerCase() === "year" ||

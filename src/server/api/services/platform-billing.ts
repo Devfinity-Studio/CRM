@@ -178,19 +178,7 @@ export async function createPlatformCheckoutSession(
 			)
 		).toUpperCase();
 
-		let convertedUnitPrice = unitPrice;
-		if (currency !== "USD") {
-			try {
-				const fx = await getExchangeRate(db as never, "USD", currency);
-				if (fx.rate > 0) {
-					convertedUnitPrice = unitPrice * fx.rate;
-				}
-			} catch {
-				// Fallback to 1:1 if FX unavailable
-			}
-		}
-
-		const amountSubunits = Math.max(100, Math.round(convertedUnitPrice * 100));
+		const amountSubunits = Math.max(100, Math.round(unitPrice * 100));
 
 		if (isRazorpayConfigured()) {
 			const order = await createRazorpayOrder({
