@@ -265,6 +265,46 @@ export const superadminRouter = createTRPCRouter({
 			return updated;
 		}),
 
+	deletePlan: superAdminProcedure
+		.input(z.object({ id: z.string() }))
+		.mutation(async ({ ctx, input }) => {
+			const existing = await ctx.db.query.subscriptionPlans.findFirst({
+				where: eq(subscriptionPlans.id, input.id),
+			});
+			if (!existing) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Plan not found.",
+				});
+			}
+
+			const assignedSub = await ctx.db.query.subscriptions.findFirst({
+				where: eq(subscriptions.planId, input.id),
+			});
+			if (assignedSub) {
+				throw new TRPCError({
+					code: "CONFLICT",
+					message:
+						"Cannot delete a plan that is assigned to one or more tenants. Hide it instead.",
+				});
+			}
+
+			await ctx.db
+				.delete(subscriptionPlans)
+				.where(eq(subscriptionPlans.id, input.id));
+
+			await logSuperAdminAction(ctx.db, {
+				actorId: ctx.session.user.id,
+				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+				action: "DELETE_PLAN",
+				targetType: "PLAN",
+				targetId: input.id,
+				metadata: { name: existing.name, code: existing.code },
+			});
+
+			return { deleted: true, id: input.id };
+		}),
+
 	syncDodoPlans: superAdminProcedure.mutation(async ({ ctx }) => {
 		return syncPlansWithDodo(ctx.db);
 	}),

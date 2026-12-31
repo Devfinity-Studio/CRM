@@ -1,6 +1,17 @@
 "use client";
 
-import { Check, Edit, Layers, Plus, Shield, Sparkles, X } from "lucide-react";
+import {
+	Check,
+	Edit,
+	Eye,
+	EyeOff,
+	Layers,
+	Plus,
+	Shield,
+	Sparkles,
+	Trash2,
+	X,
+} from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -38,6 +49,10 @@ export default function PlansPage() {
 
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [editingPlan, setEditingPlan] = useState<any>(null);
+	const [deleteTarget, setDeleteTarget] = useState<{
+		id: string;
+		name: string;
+	} | null>(null);
 
 	// Form states
 	const [name, setName] = useState("");
@@ -87,6 +102,27 @@ export default function PlansPage() {
 			utils.superadmin.getPlans.invalidate();
 		},
 		onError: (err) => toast.error(err.message || "Dodo sync failed"),
+	});
+
+	const toggleVisibilityMutation = api.superadmin.updatePlan.useMutation({
+		onSuccess: (updated) => {
+			toast.success(
+				updated?.isActive
+					? "Plan is now visible & active"
+					: "Plan hidden from public pricing & tenants",
+			);
+			utils.superadmin.getPlans.invalidate();
+		},
+		onError: (err) => toast.error(err.message || "Failed to update visibility"),
+	});
+
+	const deletePlanMutation = api.superadmin.deletePlan.useMutation({
+		onSuccess: () => {
+			toast.success("Plan deleted");
+			utils.superadmin.getPlans.invalidate();
+			setDeleteTarget(null);
+		},
+		onError: (err) => toast.error(err.message || "Failed to delete plan"),
 	});
 
 	const resetForm = () => {
@@ -214,7 +250,9 @@ export default function PlansPage() {
 				) : plans && plans.length > 0 ? (
 					plans.map((plan) => (
 						<Card
-							className="border-border/80 relative flex flex-col justify-between shadow-sm"
+							className={`border-border/80 relative flex flex-col justify-between shadow-sm transition-opacity ${
+								plan.isActive ? "" : "opacity-65"
+							}`}
 							key={plan.id}
 						>
 							<CardHeader>
@@ -225,14 +263,53 @@ export default function PlansPage() {
 									>
 										{plan.code}
 									</Badge>
-									<Button
-										className="h-8 w-8 p-0"
-										onClick={() => handleEdit(plan)}
-										size="sm"
-										variant="ghost"
-									>
-										<Edit className="h-4 w-4" />
-									</Button>
+									<div className="flex items-center gap-1">
+										<Button
+											aria-label={plan.isActive ? "Hide plan" : "Show plan"}
+											className="h-8 w-8 p-0"
+											disabled={toggleVisibilityMutation.isPending}
+											onClick={() =>
+												toggleVisibilityMutation.mutate({
+													id: plan.id,
+													isActive: !plan.isActive,
+												})
+											}
+											size="sm"
+											title={
+												plan.isActive
+													? "Hide plan from pricing & tenants"
+													: "Show plan on pricing & tenants"
+											}
+											variant="ghost"
+										>
+											{plan.isActive ? (
+												<Eye className="h-4 w-4 text-emerald-500" />
+											) : (
+												<EyeOff className="text-muted-foreground h-4 w-4" />
+											)}
+										</Button>
+										<Button
+											aria-label="Edit plan"
+											className="h-8 w-8 p-0"
+											onClick={() => handleEdit(plan)}
+											size="sm"
+											variant="ghost"
+										>
+											<Edit className="h-4 w-4" />
+										</Button>
+										<Button
+											aria-label="Delete plan"
+											className="text-destructive hover:text-destructive h-8 w-8 p-0"
+											onClick={() =>
+												setDeleteTarget({ id: plan.id, name: plan.name })
+											}
+											size="sm"
+											title="Delete plan"
+											variant="ghost"
+										>
+											<Trash2 className="h-4 w-4" />
+										</Button>
+									</div>
 								</div>
 								<CardTitle className="mt-2 text-xl">{plan.name}</CardTitle>
 								<CardDescription>
@@ -373,10 +450,23 @@ export default function PlansPage() {
 									</div>
 								</div>
 							</CardContent>
-							<CardFooter className="border-border/40 border-t pt-4">
+							<CardFooter className="border-border/40 flex items-center justify-between border-t pt-4">
 								<Badge variant={plan.isActive ? "default" : "secondary"}>
-									{plan.isActive ? "Active Plan" : "Draft / Archived"}
+									{plan.isActive ? "Active & Visible" : "Hidden / Archived"}
 								</Badge>
+								<Button
+									disabled={toggleVisibilityMutation.isPending}
+									onClick={() =>
+										toggleVisibilityMutation.mutate({
+											id: plan.id,
+											isActive: !plan.isActive,
+										})
+									}
+									size="sm"
+									variant="outline"
+								>
+									{plan.isActive ? "Hide" : "Show"}
+								</Button>
 							</CardFooter>
 						</Card>
 					))
@@ -638,6 +728,46 @@ export default function PlansPage() {
 							</Button>
 						</DialogFooter>
 					</form>
+				</DialogContent>
+			</Dialog>
+
+			{/* Delete Confirmation Dialog */}
+			<Dialog
+				onOpenChange={(open) => !open && setDeleteTarget(null)}
+				open={!!deleteTarget}
+			>
+				<DialogContent className="max-w-md">
+					<DialogHeader>
+						<DialogTitle>Delete Subscription Plan</DialogTitle>
+						<DialogDescription>
+							Are you sure you want to permanently delete{" "}
+							<span className="text-foreground font-semibold">
+								{deleteTarget?.name}
+							</span>
+							? If tenants are currently subscribed to this plan, you must hide
+							it instead.
+						</DialogDescription>
+					</DialogHeader>
+					<DialogFooter>
+						<Button
+							onClick={() => setDeleteTarget(null)}
+							type="button"
+							variant="outline"
+						>
+							Cancel
+						</Button>
+						<Button
+							disabled={deletePlanMutation.isPending}
+							onClick={() =>
+								deleteTarget &&
+								deletePlanMutation.mutate({ id: deleteTarget.id })
+							}
+							type="button"
+							variant="destructive"
+						>
+							{deletePlanMutation.isPending ? "Deleting..." : "Delete Plan"}
+						</Button>
+					</DialogFooter>
 				</DialogContent>
 			</Dialog>
 		</div>
