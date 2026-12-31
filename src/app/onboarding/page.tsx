@@ -108,7 +108,8 @@ export default function OnboardingPage() {
 
 	const form = useForm<OnboardingFormValues>({
 		resolver: zodResolver(onboardingSchema) as any,
-		mode: "onChange",
+		mode: "onSubmit",
+		reValidateMode: "onChange",
 		defaultValues: {
 			name: "",
 			displayName: "",

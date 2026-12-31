@@ -9,6 +9,7 @@ import {
 	ChevronsUpDown,
 	CreditCard,
 	LayoutDashboard,
+	Lock,
 	LogOut,
 	Menu,
 	MoreHorizontal,
@@ -18,6 +19,7 @@ import {
 	Search,
 	Settings,
 	ShieldAlert,
+	Sparkles,
 	Users,
 	Zap,
 } from "lucide-react";
@@ -120,7 +122,10 @@ export function DashboardLayout({
 	const orgList = layoutData?.organizations || [activeOrg];
 	const features = layoutData?.entitlements?.features;
 	const runtimeFlags = clientFlagsData?.flags;
-	const isFeatureOn = (key: string) => {
+	const trialInfo = layoutData?.trialInfo;
+	const planName = layoutData?.entitlements?.planName || "Free Starter";
+
+	const isAdminEnabled = (key: string) => {
 		if (
 			runtimeFlags &&
 			typeof (runtimeFlags as Record<string, boolean | undefined>)[key] ===
@@ -128,63 +133,135 @@ export function DashboardLayout({
 		) {
 			return (runtimeFlags as Record<string, boolean>)[key];
 		}
-		if (features && key in features) {
-			return (features as Record<string, boolean>)[key] !== false;
-		}
 		return true;
 	};
 
+	const isPlanLocked = (key: string) => {
+		if (isSuperAdmin) return false;
+		if (features && key in features) {
+			return (features as Record<string, boolean>)[key] === false;
+		}
+		return false;
+	};
+
 	const navItems = [
-		{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-		...(isFeatureOn("hasDeals")
-			? [{ label: "Deals", href: "/deals", icon: Building2 }]
+		{
+			label: "Dashboard",
+			href: "/dashboard",
+			icon: LayoutDashboard,
+			locked: false,
+		},
+		...(isAdminEnabled("hasDeals")
+			? [
+					{
+						label: "Deals",
+						href: "/deals",
+						icon: Building2,
+						locked: isPlanLocked("hasDeals"),
+						featureKey: "hasDeals",
+					},
+				]
 			: []),
-		...(isFeatureOn("hasClients")
-			? [{ label: "Contacts", href: "/clients", icon: Users }]
+		...(isAdminEnabled("hasClients")
+			? [
+					{
+						label: "Contacts",
+						href: "/clients",
+						icon: Users,
+						locked: isPlanLocked("hasClients"),
+						featureKey: "hasClients",
+					},
+				]
 			: []),
-		...(isFeatureOn("hasTasks")
-			? [{ label: "Tasks", href: "/tasks", icon: CheckCircle2 }]
+		...(isAdminEnabled("hasTasks")
+			? [
+					{
+						label: "Tasks",
+						href: "/tasks",
+						icon: CheckCircle2,
+						locked: isPlanLocked("hasTasks"),
+						featureKey: "hasTasks",
+					},
+				]
 			: []),
-		...(isFeatureOn("hasInvoicing") || isFeatureOn("hasQuotes")
+		...(isAdminEnabled("hasInvoicing") || isAdminEnabled("hasQuotes")
 			? [
 					{
 						label: "Invoices & Quotes",
 						href: "/billing/invoices",
 						icon: CreditCard,
+						locked: isPlanLocked("hasInvoicing") && isPlanLocked("hasQuotes"),
+						featureKey: "hasInvoicing",
 					},
 				]
 			: []),
-		...(isFeatureOn("hasInventory")
-			? [{ label: "Inventory", href: "/inventory/products", icon: Package }]
+		...(isAdminEnabled("hasInventory")
+			? [
+					{
+						label: "Inventory",
+						href: "/inventory/products",
+						icon: Package,
+						locked: isPlanLocked("hasInventory"),
+						featureKey: "hasInventory",
+					},
+				]
 			: []),
-		...(isFeatureOn("hasSubscriptions")
+		...(isAdminEnabled("hasSubscriptions")
 			? [
 					{
 						label: "Subscriptions",
 						href: "/billing/subscriptions",
 						icon: Repeat,
+						locked: isPlanLocked("hasSubscriptions"),
+						featureKey: "hasSubscriptions",
 					},
 				]
 			: []),
-		...(isFeatureOn("hasAutomations")
-			? [{ label: "Automations", href: "/automations", icon: Zap }]
+		...(isAdminEnabled("hasAutomations")
+			? [
+					{
+						label: "Automations",
+						href: "/automations",
+						icon: Zap,
+						locked: isPlanLocked("hasAutomations"),
+						featureKey: "hasAutomations",
+					},
+				]
 			: []),
 		...(canAdminTenant
-			? [{ label: "Tenant Admin", href: "/dashboard/admin", icon: ShieldAlert }]
+			? [
+					{
+						label: "Tenant Admin",
+						href: "/dashboard/admin",
+						icon: ShieldAlert,
+						locked: false,
+					},
+				]
 			: []),
-		{ label: "Settings", href: "/settings/profile", icon: Settings },
+		{
+			label: "Upgrade",
+			href: "/upgrade",
+			icon: Sparkles,
+			locked: false,
+		},
+		{
+			label: "Settings",
+			href: "/settings/profile",
+			icon: Settings,
+			locked: false,
+		},
 	];
 
 	// Primary tabs for mobile bottom navigation bar
 	const mobileBottomTabs = [
 		{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-		...(isFeatureOn("hasDeals")
+		...(isAdminEnabled("hasDeals")
 			? [{ label: "Deals", href: "/deals", icon: Building2 }]
 			: []),
-		...(isFeatureOn("hasClients")
+		...(isAdminEnabled("hasClients")
 			? [{ label: "Contacts", href: "/clients", icon: Users }]
 			: []),
-		...(isFeatureOn("hasInvoicing") || isFeatureOn("hasQuotes")
+		...(isAdminEnabled("hasInvoicing") || isAdminEnabled("hasQuotes")
 			? [{ label: "Invoices", href: "/billing/invoices", icon: CreditCard }]
 			: []),
 	];
@@ -293,9 +370,13 @@ export function DashboardLayout({
 				<nav className="flex flex-col gap-1">
 					{navItems.map((item) => {
 						const Icon = item.icon;
+						const targetHref = item.locked
+							? `/upgrade?feature=${item.featureKey ?? ""}`
+							: item.href;
 						const isActive =
-							pathname === item.href ||
-							(item.href !== "/dashboard" && pathname.startsWith(item.href));
+							!item.locked &&
+							(pathname === item.href ||
+								(item.href !== "/dashboard" && pathname.startsWith(item.href)));
 
 						if (collapsed) {
 							return (
@@ -308,12 +389,19 @@ export function DashboardLayout({
 													? "bg-primary text-primary-foreground shadow-sm"
 													: "text-muted-foreground hover:bg-accent/80 hover:text-foreground",
 											)}
-											href={item.href}
+											href={targetHref}
 										>
-											<Icon className="h-4 w-4" />
+											{item.locked ? (
+												<Lock className="h-4 w-4 text-amber-500" />
+											) : (
+												<Icon className="h-4 w-4" />
+											)}
 										</Link>
 									</TooltipTrigger>
-									<TooltipContent side="right">{item.label}</TooltipContent>
+									<TooltipContent side="right">
+										{item.label}
+										{item.locked ? " (Pro)" : ""}
+									</TooltipContent>
 								</Tooltip>
 							);
 						}
@@ -321,47 +409,66 @@ export function DashboardLayout({
 						return (
 							<Link
 								className={cn(
-									"flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+									"flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
 									isActive
 										? "bg-primary/15 text-primary font-semibold shadow-2xs"
 										: "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
 								)}
-								href={item.href}
+								href={targetHref}
 								key={item.href}
 								onClick={() => setMobileOpen(false)}
 							>
-								<Icon
-									className={cn(
-										"h-4 w-4",
-										isActive ? "text-primary" : "text-muted-foreground",
-									)}
-								/>
-								<span>{item.label}</span>
+								<span className="flex items-center gap-3">
+									<Icon
+										className={cn(
+											"h-4 w-4",
+											isActive ? "text-primary" : "text-muted-foreground",
+										)}
+									/>
+									<span>{item.label}</span>
+								</span>
+								{item.locked && (
+									<span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+										<Lock className="h-2.5 w-2.5" />
+										PRO
+									</span>
+								)}
 							</Link>
 						);
 					})}
 				</nav>
 			</div>
 
-			{/* Footer / System Status & Collapse Toggle */}
+			{/* Footer / 3-Day Trial Status & Collapse Toggle */}
 			<div className="border-border/60 flex flex-col gap-2 border-t pt-3">
 				{!collapsed ? (
-					<div className="border-border/70 bg-card/60 rounded-xl border p-3 backdrop-blur-xs">
+					<Link
+						className="border-primary/25 bg-primary/5 hover:bg-primary/10 block rounded-xl border p-3 transition-colors"
+						href="/upgrade"
+					>
 						<div className="flex items-center justify-between">
-							<div className="flex items-center gap-2">
-								<span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-								<span className="text-foreground text-xs font-semibold">
-									Production Engine
-								</span>
-							</div>
-							<Badge className="font-mono text-[10px]" variant="success">
-								Active
+							<span className="text-foreground text-xs font-semibold">
+								{trialInfo?.isTrialing ? "3-Day Free Trial" : planName}
+							</span>
+							<Badge
+								className="font-mono text-[10px]"
+								variant={trialInfo?.isTrialing ? "warning" : "secondary"}
+							>
+								{trialInfo?.isTrialing
+									? `${trialInfo.daysLeft}d left`
+									: "Active"}
 							</Badge>
 						</div>
 						<p className="text-muted-foreground mt-1 text-[11px]">
-							Dual-region isolated DB
+							{trialInfo?.isTrialing
+								? "Upgrade anytime to keep full limits"
+								: "Unlock Pro automations & higher quotas"}
 						</p>
-					</div>
+						<span className="text-primary mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold">
+							<Sparkles className="h-3 w-3" />
+							Upgrade Plan
+						</span>
+					</Link>
 				) : null}
 
 				<div className="flex items-center justify-between pt-1">
@@ -502,6 +609,27 @@ export function DashboardLayout({
 										>
 											{isSuperAdmin ? "Super Admin" : "Tenant Member"}
 										</Badge>
+									</div>
+									<DropdownMenuSeparator />
+									<div className="px-2 py-1.5">
+										<Link
+											className="border-primary/25 bg-primary/5 hover:bg-primary/10 flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs transition-colors"
+											href="/upgrade"
+										>
+											<div>
+												<p className="text-foreground font-semibold">
+													{trialInfo?.isTrialing
+														? "3-Day Free Trial"
+														: planName}
+												</p>
+												<p className="text-muted-foreground text-[10px]">
+													{trialInfo?.isTrialing
+														? `${trialInfo.daysLeft} day(s) remaining`
+														: "View limits & upgrade"}
+												</p>
+											</div>
+											<Sparkles className="text-primary h-3.5 w-3.5 shrink-0" />
+										</Link>
 									</div>
 									<DropdownMenuSeparator />
 									<DropdownMenuItem asChild>

@@ -70,7 +70,7 @@ export default function GlobalSettingsPage() {
 	const effectiveSignupFreeze =
 		signupFreeze ?? getVal<boolean>("signup_freeze", false);
 	const effectiveTrialDays =
-		trialDays ?? String(getVal<number>("default_trial_days", 14));
+		trialDays ?? String(getVal<number>("default_trial_days", 3));
 	const effectiveMaxUploadMb =
 		maxUploadMb ?? String(getVal<number>("max_upload_mb", 10));
 	const effectiveRateLimit =
@@ -231,7 +231,7 @@ export default function GlobalSettingsPage() {
 									onClick={() =>
 										upsertConfig.mutate({
 											key: "default_trial_days",
-											value: Number(effectiveTrialDays) || 14,
+											value: Number(effectiveTrialDays) || 3,
 											valueType: "number",
 											category: "billing",
 										})

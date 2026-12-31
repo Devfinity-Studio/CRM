@@ -24,6 +24,7 @@ export const PROTECTED_ROUTES = [
 	"/tasks",
 	"/settings",
 	"/onboarding",
+	"/upgrade",
 ] as const;
 
 export const AUTH_ROUTES = ["/login", "/register"] as const;

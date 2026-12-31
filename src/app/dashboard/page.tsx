@@ -8,6 +8,7 @@ import {
 	Clock,
 	Compass,
 	FileCheck2,
+	Lock,
 	Package,
 	Plus,
 	Receipt,
@@ -43,6 +44,7 @@ export default function DashboardPage() {
 	const { data: upcomingInvoices, isLoading: invoicesLoading } =
 		api.dashboard.getUpcomingInvoices.useQuery();
 	const { data: telemetry } = api.dashboard.getExecutiveTelemetry.useQuery();
+	const { data: subInfo } = api.billing.getPlatformSubscription.useQuery();
 
 	const dashboardTourSteps = [
 		{
@@ -113,18 +115,18 @@ export default function DashboardPage() {
 				</div>
 
 				{/* Greeting Banner & Filter Bar Glassmorphic Area */}
-				<section className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/75 p-6 shadow-sm backdrop-blur-md">
+				<section className="border-border/70 bg-card/75 relative overflow-hidden rounded-3xl border p-6 shadow-sm backdrop-blur-md">
 					<div className="relative z-10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
 						<div className="flex flex-col gap-1">
 							<div className="flex items-center gap-2">
-								<span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary text-xs">
+								<span className="border-primary/20 bg-primary/10 text-primary rounded-full border px-2.5 py-0.5 text-xs font-semibold">
 									Q2 Velocity Stage
 								</span>
 								<span className="text-muted-foreground text-xs">
 									• Live Workspace Telemetry
 								</span>
 							</div>
-							<h1 className="font-bold text-2xl text-foreground tracking-tight sm:text-3xl">
+							<h1 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
 								Good morning, {userName}
 							</h1>
 							<p className="text-muted-foreground text-sm">
@@ -135,7 +137,7 @@ export default function DashboardPage() {
 
 						{/* Quick Context & Time Range Filter Pills */}
 						<div className="flex flex-wrap items-center gap-2">
-							<div className="flex items-center rounded-xl border border-border/80 bg-background/70 p-1 shadow-2xs">
+							<div className="border-border/80 bg-background/70 flex items-center rounded-xl border p-1 shadow-2xs">
 								{(
 									[
 										{ id: "month", label: "This Month" },
@@ -145,7 +147,7 @@ export default function DashboardPage() {
 									] as const
 								).map((p) => (
 									<button
-										className={`rounded-lg px-3 py-1 font-medium text-xs transition-all ${
+										className={`rounded-lg px-3 py-1 text-xs font-medium transition-all ${
 											period === p.id
 												? "bg-primary font-semibold text-white shadow-xs"
 												: "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
@@ -160,7 +162,7 @@ export default function DashboardPage() {
 							</div>
 
 							<Button
-								className="gap-1.5 rounded-xl border-border/80 bg-background/60 text-muted-foreground text-xs hover:text-foreground"
+								className="border-border/80 bg-background/60 text-muted-foreground hover:text-foreground gap-1.5 rounded-xl text-xs"
 								onClick={forceStartTour}
 								size="sm"
 								variant="outline"
@@ -172,55 +174,55 @@ export default function DashboardPage() {
 					</div>
 
 					{/* Subtle Ambient Mesh Glow */}
-					<div className="pointer-events-none absolute -top-16 -right-16 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
+					<div className="bg-primary/5 pointer-events-none absolute -top-16 -right-16 h-80 w-80 rounded-full blur-3xl" />
 				</section>
 
 				{/* Executive Telemetry Strip */}
 				<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-					<div className="rounded-xl border border-border/70 bg-card/60 p-3.5 shadow-xs">
-						<span className="flex items-center gap-1.5 font-medium text-emerald-600 text-xs dark:text-emerald-400">
+					<div className="border-border/70 bg-card/60 rounded-xl border p-3.5 shadow-xs">
+						<span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
 							<TrendingUp className="h-3.5 w-3.5" /> Live MRR
 						</span>
-						<div className="mt-1 font-bold font-mono text-foreground text-xl">
+						<div className="text-foreground mt-1 font-mono text-xl font-bold">
 							{formatCurrency(telemetry?.mrr ?? 0)}
 						</div>
-						<div className="mt-0.5 text-[11px] text-muted-foreground">
+						<div className="text-muted-foreground mt-0.5 text-[11px]">
 							ARR: {formatCurrency(telemetry?.arr ?? 0)}
 						</div>
 					</div>
 
-					<div className="rounded-xl border border-border/70 bg-card/60 p-3.5 shadow-xs">
-						<span className="flex items-center gap-1.5 font-medium text-sky-600 text-xs dark:text-sky-400">
+					<div className="border-border/70 bg-card/60 rounded-xl border p-3.5 shadow-xs">
+						<span className="flex items-center gap-1.5 text-xs font-medium text-sky-600 dark:text-sky-400">
 							<Receipt className="h-3.5 w-3.5" /> 90-Day Cash Flow
 						</span>
-						<div className="mt-1 font-bold font-mono text-foreground text-xl">
+						<div className="text-foreground mt-1 font-mono text-xl font-bold">
 							{formatCurrency(telemetry?.monthlyCashFlowRunRate ?? 0)}
 						</div>
-						<div className="mt-0.5 text-[11px] text-muted-foreground">
+						<div className="text-muted-foreground mt-0.5 text-[11px]">
 							Monthly run rate
 						</div>
 					</div>
 
-					<div className="rounded-xl border border-border/70 bg-card/60 p-3.5 shadow-xs">
-						<span className="flex items-center gap-1.5 font-medium text-amber-600 text-xs dark:text-amber-400">
+					<div className="border-border/70 bg-card/60 rounded-xl border p-3.5 shadow-xs">
+						<span className="flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
 							<Clock className="h-3.5 w-3.5" /> Sales Velocity
 						</span>
-						<div className="mt-1 font-bold font-mono text-foreground text-xl">
+						<div className="text-foreground mt-1 font-mono text-xl font-bold">
 							{telemetry?.avgDaysToClose ?? 0} days
 						</div>
-						<div className="mt-0.5 text-[11px] text-muted-foreground">
+						<div className="text-muted-foreground mt-0.5 text-[11px]">
 							Avg time to close deals
 						</div>
 					</div>
 
-					<div className="rounded-xl border border-border/70 bg-card/60 p-3.5 shadow-xs">
-						<span className="flex items-center gap-1.5 font-medium text-purple-600 text-xs dark:text-purple-400">
+					<div className="border-border/70 bg-card/60 rounded-xl border p-3.5 shadow-xs">
+						<span className="flex items-center gap-1.5 text-xs font-medium text-purple-600 dark:text-purple-400">
 							<CheckCircle2 className="h-3.5 w-3.5" /> Recurring Accounts
 						</span>
-						<div className="mt-1 font-bold font-mono text-foreground text-xl">
+						<div className="text-foreground mt-1 font-mono text-xl font-bold">
 							{telemetry?.activeSubscriptionsCount ?? 0} active
 						</div>
-						<div className="mt-0.5 text-[11px] text-muted-foreground">
+						<div className="text-muted-foreground mt-0.5 text-[11px]">
 							Client subscriptions
 						</div>
 					</div>
@@ -234,7 +236,7 @@ export default function DashboardPage() {
 									<Package className="h-5 w-5" />
 								</div>
 								<div>
-									<div className="font-semibold text-foreground text-sm">
+									<div className="text-foreground text-sm font-semibold">
 										Warehouse Inventory Alert:{" "}
 										{telemetry.lowStockProducts.length} Product(s) Low on Stock
 									</div>
@@ -262,25 +264,25 @@ export default function DashboardPage() {
 					id="tour-kpi-grid"
 				>
 					{/* Metric 1: Total Revenue */}
-					<div className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-card/75 p-5 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+					<div className="group border-border/70 bg-card/75 hover:border-primary/50 flex flex-col justify-between rounded-2xl border p-5 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
 						<div className="flex items-start justify-between">
 							<div className="flex flex-col">
-								<span className="font-medium text-muted-foreground text-xs">
+								<span className="text-muted-foreground text-xs font-medium">
 									Total Revenue
 								</span>
-								<span className="mt-1 font-bold font-mono text-2xl text-foreground tracking-tight">
+								<span className="text-foreground mt-1 font-mono text-2xl font-bold tracking-tight">
 									{metricsLoading
 										? "..."
 										: formatCurrency(metrics?.totalRevenue ?? 0)}
 								</span>
 							</div>
-							<div className="rounded-xl bg-primary/10 p-2.5 text-primary">
+							<div className="bg-primary/10 text-primary rounded-xl p-2.5">
 								<Receipt className="h-5 w-5" />
 							</div>
 						</div>
-						<div className="mt-4 flex items-center justify-between border-border/60 border-t pt-3">
+						<div className="border-border/60 mt-4 flex items-center justify-between border-t pt-3">
 							<span
-								className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold text-xs ${
+								className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
 									(metrics?.revenueTrend ?? 0) >= 0
 										? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
 										: "bg-destructive/10 text-destructive"
@@ -301,43 +303,43 @@ export default function DashboardPage() {
 					</div>
 
 					{/* Metric 2: Active Deals */}
-					<div className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-card/75 p-5 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+					<div className="group border-border/70 bg-card/75 hover:border-primary/50 flex flex-col justify-between rounded-2xl border p-5 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
 						<div className="flex items-start justify-between">
 							<div className="flex flex-col">
-								<span className="font-medium text-muted-foreground text-xs">
+								<span className="text-muted-foreground text-xs font-medium">
 									Active Deals
 								</span>
-								<span className="mt-1 font-bold font-mono text-2xl text-foreground tracking-tight">
+								<span className="text-foreground mt-1 font-mono text-2xl font-bold tracking-tight">
 									{metricsLoading ? "..." : (metrics?.activeDealsCount ?? 0)}
 								</span>
 							</div>
-							<div className="rounded-xl bg-secondary/20 p-2.5 text-secondary-foreground">
+							<div className="bg-secondary/20 text-secondary-foreground rounded-xl p-2.5">
 								<Building2 className="h-5 w-5" />
 							</div>
 						</div>
-						<div className="mt-4 flex items-center gap-2 border-border/60 border-t pt-3">
-							<div className="h-2 w-full overflow-hidden rounded-full bg-accent">
+						<div className="border-border/60 mt-4 flex items-center gap-2 border-t pt-3">
+							<div className="bg-accent h-2 w-full overflow-hidden rounded-full">
 								<div
-									className="h-2 rounded-full bg-primary transition-all duration-500"
+									className="bg-primary h-2 rounded-full transition-all duration-500"
 									style={{
 										width: `${Math.min(100, Math.max(10, (metrics?.activeDealsCount ?? 0) * 12))}%`,
 									}}
 								/>
 							</div>
-							<span className="whitespace-nowrap font-mono text-foreground text-xs">
+							<span className="text-foreground font-mono text-xs whitespace-nowrap">
 								Active flow
 							</span>
 						</div>
 					</div>
 
 					{/* Metric 3: Pipeline Value */}
-					<div className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-card/75 p-5 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+					<div className="group border-border/70 bg-card/75 hover:border-primary/50 flex flex-col justify-between rounded-2xl border p-5 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
 						<div className="flex items-start justify-between">
 							<div className="flex flex-col">
-								<span className="font-medium text-muted-foreground text-xs">
+								<span className="text-muted-foreground text-xs font-medium">
 									Pipeline Value
 								</span>
-								<span className="mt-1 font-bold font-mono text-2xl text-foreground tracking-tight">
+								<span className="text-foreground mt-1 font-mono text-2xl font-bold tracking-tight">
 									{metricsLoading
 										? "..."
 										: formatCurrency(metrics?.pipelineValue ?? 0)}
@@ -347,8 +349,8 @@ export default function DashboardPage() {
 								<Sparkles className="h-5 w-5" />
 							</div>
 						</div>
-						<div className="mt-4 flex items-center justify-between border-border/60 border-t pt-3">
-							<span className="inline-flex items-center gap-1 font-medium text-primary text-xs">
+						<div className="border-border/60 mt-4 flex items-center justify-between border-t pt-3">
+							<span className="text-primary inline-flex items-center gap-1 text-xs font-medium">
 								<CheckCircle2 className="h-3.5 w-3.5" />
 								Qualified pipeline
 							</span>
@@ -359,13 +361,13 @@ export default function DashboardPage() {
 					</div>
 
 					{/* Metric 4: Collections & Overdue */}
-					<div className="group flex flex-col justify-between rounded-2xl border border-border/70 bg-card/75 p-5 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md">
+					<div className="group border-border/70 bg-card/75 hover:border-primary/50 flex flex-col justify-between rounded-2xl border p-5 shadow-sm backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
 						<div className="flex items-start justify-between">
 							<div className="flex flex-col">
-								<span className="font-medium text-muted-foreground text-xs">
+								<span className="text-muted-foreground text-xs font-medium">
 									Overdue Balance
 								</span>
-								<span className="mt-1 font-bold font-mono text-2xl text-foreground tracking-tight">
+								<span className="text-foreground mt-1 font-mono text-2xl font-bold tracking-tight">
 									{metricsLoading
 										? "..."
 										: formatCurrency(metrics?.overdueAmount ?? 0)}
@@ -375,8 +377,8 @@ export default function DashboardPage() {
 								<Clock className="h-5 w-5" />
 							</div>
 						</div>
-						<div className="mt-4 flex items-center justify-between border-border/60 border-t pt-3">
-							<span className="font-medium text-foreground text-xs">
+						<div className="border-border/60 mt-4 flex items-center justify-between border-t pt-3">
+							<span className="text-foreground text-xs font-medium">
 								{metrics?.overdueInvoicesCount ?? 0} invoices pending
 							</span>
 							<Badge className="text-[10px]" variant="outline">
@@ -392,22 +394,22 @@ export default function DashboardPage() {
 				<section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
 					{/* Left Column: Recent Deals & Pipeline Summary (8 Cols) */}
 					<div
-						className="flex flex-col justify-between rounded-2xl border border-border/70 bg-card/75 p-6 shadow-sm backdrop-blur-md lg:col-span-7 xl:col-span-8"
+						className="border-border/70 bg-card/75 flex flex-col justify-between rounded-2xl border p-6 shadow-sm backdrop-blur-md lg:col-span-7 xl:col-span-8"
 						id="tour-deals-table"
 					>
 						<div>
-							<div className="mb-4 flex items-center justify-between border-border/60 border-b pb-4">
+							<div className="border-border/60 mb-4 flex items-center justify-between border-b pb-4">
 								<div className="flex items-center gap-3">
-									<h2 className="font-bold text-foreground text-lg tracking-tight">
+									<h2 className="text-foreground text-lg font-bold tracking-tight">
 										Recent Deals &amp; Pipeline
 									</h2>
-									<span className="rounded-full bg-accent px-2 py-0.5 font-mono text-muted-foreground text-xs">
+									<span className="bg-accent text-muted-foreground rounded-full px-2 py-0.5 font-mono text-xs">
 										{recentDeals?.length ?? 0} Active
 									</span>
 								</div>
 								<div className="flex items-center gap-2">
 									<Link
-										className="inline-flex items-center gap-1 font-semibold text-primary text-xs transition-colors hover:text-primary/80"
+										className="text-primary hover:text-primary/80 inline-flex items-center gap-1 text-xs font-semibold transition-colors"
 										href="/deals"
 									>
 										<span>View all pipeline</span>
@@ -419,26 +421,26 @@ export default function DashboardPage() {
 							{/* Deal Rows */}
 							<div className="space-y-2.5">
 								{dealsLoading ? (
-									<div className="py-8 text-center text-muted-foreground text-sm">
+									<div className="text-muted-foreground py-8 text-center text-sm">
 										Loading pipeline telemetry...
 									</div>
 								) : recentDeals && recentDeals.length > 0 ? (
 									recentDeals.map((deal) => (
 										<button
-											className="group flex w-full flex-col justify-between gap-3 rounded-xl border border-border/70 bg-background/50 p-3.5 text-left transition-all duration-150 hover:border-primary/40 hover:bg-card hover:shadow-xs sm:flex-row sm:items-center"
+											className="group border-border/70 bg-background/50 hover:border-primary/40 hover:bg-card flex w-full flex-col justify-between gap-3 rounded-xl border p-3.5 text-left transition-all duration-150 hover:shadow-xs sm:flex-row sm:items-center"
 											key={deal.id}
 											onClick={() => handleRowClick(deal)}
 											type="button"
 										>
 											<div className="flex items-center gap-3">
-												<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 font-bold font-mono text-primary text-xs">
+												<div className="border-primary/20 bg-primary/10 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border font-mono text-xs font-bold">
 													{deal.title.slice(0, 2).toUpperCase()}
 												</div>
 												<div className="flex flex-col truncate">
-													<h4 className="truncate font-semibold text-foreground text-sm transition-colors group-hover:text-primary">
+													<h4 className="text-foreground group-hover:text-primary truncate text-sm font-semibold transition-colors">
 														{deal.title}
 													</h4>
-													<p className="truncate text-muted-foreground text-xs">
+													<p className="text-muted-foreground truncate text-xs">
 														{deal.companyName || "Direct Prospect"} • Lead:{" "}
 														{deal.assignedUserName || "Team"}
 													</p>
@@ -447,7 +449,7 @@ export default function DashboardPage() {
 
 											<div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
 												<span
-													className="rounded-full px-2.5 py-0.5 font-medium text-xs"
+													className="rounded-full px-2.5 py-0.5 text-xs font-medium"
 													style={{
 														backgroundColor: `${deal.stageColor || "#6366f1"}15`,
 														color: deal.stageColor || "#6366f1",
@@ -455,27 +457,27 @@ export default function DashboardPage() {
 												>
 													{deal.stageName || "Prospect"}
 												</span>
-												<span className="font-bold font-mono text-foreground text-sm">
+												<span className="text-foreground font-mono text-sm font-bold">
 													{formatCurrency(deal.value)}
 												</span>
-												<ArrowUpRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary" />
+												<ArrowUpRight className="text-muted-foreground group-hover:text-primary h-4 w-4 transition-colors" />
 											</div>
 										</button>
 									))
 								) : (
-									<div className="py-8 text-center text-muted-foreground text-sm">
+									<div className="text-muted-foreground py-8 text-center text-sm">
 										No active deals in pipeline yet.
 									</div>
 								)}
 							</div>
 						</div>
 
-						<div className="mt-4 flex items-center justify-between border-border/60 border-t pt-3 text-muted-foreground text-xs">
+						<div className="border-border/60 text-muted-foreground mt-4 flex items-center justify-between border-t pt-3 text-xs">
 							<span>
 								Click any deal row to open details &amp; activity timeline
 							</span>
 							<Link
-								className="font-medium font-mono text-primary hover:underline"
+								className="text-primary font-mono font-medium hover:underline"
 								href="/deals"
 							>
 								Manage Kanban Board
@@ -483,13 +485,136 @@ export default function DashboardPage() {
 						</div>
 					</div>
 
+					{/* Plan Quotas & Feature Limits Card (Upgrade Incentive) */}
+					{layoutData?.entitlements && (
+						<div className="border-border/70 bg-card/75 rounded-2xl border p-6 shadow-sm backdrop-blur-md lg:col-span-12">
+							<div className="border-border/60 mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+								<div>
+									<div className="flex items-center gap-2">
+										<h3 className="text-foreground text-base font-bold">
+											Workspace Plan Limits &amp; Usage
+										</h3>
+										<Badge variant="outline">
+											{layoutData.entitlements.planName}
+										</Badge>
+									</div>
+									<p className="text-muted-foreground mt-0.5 text-xs">
+										Track your active quotas and unlock locked Pro features.
+									</p>
+								</div>
+								<Link href="/upgrade">
+									<Button className="gap-1.5 rounded-xl" size="sm">
+										<Sparkles className="h-3.5 w-3.5" />
+										Upgrade Plan
+									</Button>
+								</Link>
+							</div>
+
+							<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+								{[
+									{
+										label: "Contacts",
+										used: subInfo?.usage?.contacts?.used ?? 0,
+										max:
+											subInfo?.usage?.contacts?.max ??
+											layoutData.entitlements.quotas.maxContacts,
+									},
+									{
+										label: "Monthly Invoices",
+										used: subInfo?.usage?.invoices?.used ?? 0,
+										max:
+											subInfo?.usage?.invoices?.max ??
+											layoutData.entitlements.quotas.maxInvoicesPerMonth,
+									},
+									{
+										label: "Team Seats",
+										used: subInfo?.usage?.teamSeats?.used ?? 1,
+										max:
+											subInfo?.usage?.teamSeats?.max ??
+											layoutData.entitlements.quotas.maxUsers,
+									},
+									{
+										label: "Automations / mo",
+										used: subInfo?.usage?.automations?.used ?? 0,
+										max:
+											subInfo?.usage?.automations?.max ??
+											layoutData.entitlements.quotas.maxAutomationsPerMonth,
+									},
+								].map((item) => {
+									const maxNum = Number(item.max) || 0;
+									const pct =
+										maxNum > 0
+											? Math.min(100, Math.round((item.used / maxNum) * 100))
+											: 0;
+									return (
+										<div
+											className="border-border/60 bg-background/60 rounded-xl border p-3.5"
+											key={item.label}
+										>
+											<div className="flex items-center justify-between text-xs">
+												<span className="text-muted-foreground font-medium">
+													{item.label}
+												</span>
+												<span className="text-foreground font-mono font-semibold">
+													{item.used} / {maxNum}
+												</span>
+											</div>
+											<div className="bg-muted mt-2 h-2 w-full overflow-hidden rounded-full">
+												<div
+													className={`h-full rounded-full transition-all ${
+														pct >= 85 ? "bg-amber-500" : "bg-primary"
+													}`}
+													style={{ width: `${pct}%` }}
+												/>
+											</div>
+										</div>
+									);
+								})}
+							</div>
+
+							<div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+								<span className="text-muted-foreground font-medium">
+									Locked on current tier:
+								</span>
+								{(
+									[
+										{ key: "hasAutomations", label: "Automations" },
+										{ key: "hasSubscriptions", label: "Subscriptions" },
+										{ key: "hasCustomDomains", label: "Custom Domains" },
+										{ key: "hasWebhooks", label: "Webhooks" },
+										{ key: "hasAiInsights", label: "AI Insights" },
+									] as const
+								)
+									.filter(
+										(f) =>
+											!(
+												layoutData.entitlements?.features as Record<
+													string,
+													boolean
+												>
+											)?.[f.key],
+									)
+									.map((f) => (
+										<Link
+											className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-medium text-amber-600 hover:bg-amber-500/20 dark:text-amber-400"
+											href={`/upgrade?feature=${f.key}`}
+											key={f.key}
+										>
+											<Lock className="h-3 w-3" />
+											{f.label}
+										</Link>
+									))}
+							</div>
+						</div>
+					)}
+
 					{/* Right Column: Upcoming Invoices & Schedule (4 Cols) */}
-					<div className="flex flex-col justify-between rounded-2xl border border-border/70 bg-card/75 p-6 shadow-sm backdrop-blur-md lg:col-span-5 xl:col-span-4">
+					<div className="border-border/70 bg-card/75 flex flex-col justify-between rounded-2xl border p-6 shadow-sm backdrop-blur-md lg:col-span-5 xl:col-span-4">
 						<div>
-							<div className="mb-4 flex items-center justify-between border-border/60 border-b pb-4">
+							<div className="border-border/60 mb-4 flex items-center justify-between border-b pb-4">
 								<div className="flex items-center gap-2">
-									<Receipt className="h-4 w-4 text-primary" />
-									<h3 className="font-bold text-foreground text-sm">
+									<Receipt className="text-primary h-4 w-4" />
+									<h3 className="text-foreground text-sm font-bold">
 										Upcoming Invoices
 									</h3>
 								</div>
@@ -499,52 +624,52 @@ export default function DashboardPage() {
 							</div>
 
 							{invoicesLoading ? (
-								<div className="py-8 text-center text-muted-foreground text-sm">
+								<div className="text-muted-foreground py-8 text-center text-sm">
 									Checking invoices...
 								</div>
 							) : upcomingInvoices && upcomingInvoices.length > 0 ? (
 								<div className="space-y-2.5">
 									{upcomingInvoices.map((inv) => (
 										<Link
-											className="group flex items-center justify-between rounded-xl border border-border/70 bg-background/50 p-3 text-xs transition-all hover:border-primary/40 hover:bg-card"
+											className="group border-border/70 bg-background/50 hover:border-primary/40 hover:bg-card flex items-center justify-between rounded-xl border p-3 text-xs transition-all"
 											href={`/billing/invoice/${inv.id}`}
 											key={inv.id}
 										>
 											<div className="flex flex-col truncate">
-												<span className="truncate font-semibold text-foreground">
+												<span className="text-foreground truncate font-semibold">
 													{inv.invoiceNumber}
 												</span>
-												<span className="truncate text-muted-foreground">
+												<span className="text-muted-foreground truncate">
 													{inv.companyName || "Client"}
 												</span>
 											</div>
-											<div className="flex shrink-0 items-center gap-2 font-mono font-semibold text-foreground">
+											<div className="text-foreground flex shrink-0 items-center gap-2 font-mono font-semibold">
 												<span>{formatCurrency(inv.balanceDue)}</span>
-												<ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-primary" />
+												<ChevronRight className="text-muted-foreground group-hover:text-primary h-3.5 w-3.5 transition-colors" />
 											</div>
 										</Link>
 									))}
 								</div>
 							) : (
 								/* Glassmorphic Dashed Empty State Container */
-								<div className="flex flex-col items-center justify-center rounded-2xl border-2 border-border/80 border-dashed bg-accent/30 p-6 text-center">
-									<div className="relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-border/80 bg-card text-primary shadow-xs">
+								<div className="border-border/80 bg-accent/30 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center">
+									<div className="border-border/80 bg-card text-primary relative mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border shadow-xs">
 										<FileCheck2 className="h-7 w-7" />
 										<div className="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xs">
 											<CheckCircle2 className="h-3.5 w-3.5" />
 										</div>
 									</div>
-									<h4 className="font-semibold text-foreground text-sm">
+									<h4 className="text-foreground text-sm font-semibold">
 										No pending invoices for review
 									</h4>
-									<p className="mt-1 max-w-xs text-muted-foreground text-xs">
+									<p className="text-muted-foreground mt-1 max-w-xs text-xs">
 										All customer billings are synced and up to date with
 										automated reminder webhooks.
 									</p>
 									<div className="mt-4 flex w-full flex-col gap-2">
 										<Link className="w-full" href="/billing/invoices/new">
 											<Button
-												className="w-full gap-1.5 bg-primary font-medium text-white text-xs shadow-xs"
+												className="bg-primary w-full gap-1.5 text-xs font-medium text-white shadow-xs"
 												size="sm"
 											>
 												<Plus className="h-3.5 w-3.5" />
@@ -557,14 +682,14 @@ export default function DashboardPage() {
 						</div>
 
 						{/* Next Pitch or Demo Footer */}
-						<div className="mt-4 flex items-center justify-between rounded-xl border border-border/70 bg-background/60 p-3 text-xs">
+						<div className="border-border/70 bg-background/60 mt-4 flex items-center justify-between rounded-xl border p-3 text-xs">
 							<div className="flex items-center gap-2.5">
-								<Video className="h-4 w-4 text-primary" />
+								<Video className="text-primary h-4 w-4" />
 								<div className="flex flex-col">
-									<span className="font-semibold text-foreground">
+									<span className="text-foreground font-semibold">
 										Next Client Sync
 									</span>
-									<span className="text-[11px] text-muted-foreground">
+									<span className="text-muted-foreground text-[11px]">
 										Automated Calendar Ready
 									</span>
 								</div>

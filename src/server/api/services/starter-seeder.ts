@@ -1,6 +1,14 @@
 import { eq } from "drizzle-orm";
+import { getSystemConfig } from "~/server/config/runtime-config";
 import type { Database } from "~/server/db";
-import { companies, contacts, crmTasks, invoices, subscriptionPlans, subscriptions } from "~/server/db/schema";
+import {
+	companies,
+	contacts,
+	crmTasks,
+	invoices,
+	subscriptionPlans,
+	subscriptions,
+} from "~/server/db/schema";
 
 export interface StarterWorkspaceOptions {
 	vertical?: string;
@@ -35,7 +43,8 @@ export async function seedStarterWorkspaceData(
 			.values({
 				name: "Free Starter Tier",
 				code: "FREE",
-				description: "Standard self-serve starter plan with essential CRM & invoicing access.",
+				description:
+					"Standard self-serve starter plan with essential CRM & invoicing access.",
 				priceMonthly: 0,
 				priceYearly: 0,
 				maxUsers: 3,
@@ -52,13 +61,19 @@ export async function seedStarterWorkspaceData(
 		});
 
 		if (!existingSub) {
-			const periodEnd = new Date();
-			periodEnd.setDate(periodEnd.getDate() + 30);
+			const trialDays = await getSystemConfig<number>(
+				db,
+				"default_trial_days",
+				3,
+			);
+			const periodEnd = new Date(
+				Date.now() + Math.max(1, Number(trialDays) || 3) * 86_400_000,
+			);
 
 			await db.insert(subscriptions).values({
 				organizationId,
 				planId: freePlan.id,
-				status: "ACTIVE",
+				status: "TRIALING",
 				currentPeriodStart: new Date(),
 				currentPeriodEnd: periodEnd,
 				cancelAtPeriodEnd: false,

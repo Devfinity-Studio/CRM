@@ -32,6 +32,7 @@ import {
 	pipelineStages,
 	products,
 	quotes,
+	subscriptions,
 	users,
 } from "~/server/db/schema";
 
@@ -106,6 +107,23 @@ export const dashboardRouter = createTRPCRouter({
 		const isMaintenance =
 			Boolean(ctx.maintenanceMode) || Boolean(globalSetting?.maintenanceMode);
 
+		const activeSub =
+			activeOrganization.id && ctx.db.query?.subscriptions?.findFirst
+				? await ctx.db.query.subscriptions.findFirst({
+						where: eq(subscriptions.organizationId, activeOrganization.id),
+					})
+				: null;
+
+		const trialDaysLeft = activeSub?.currentPeriodEnd
+			? Math.max(
+					0,
+					Math.ceil(
+						(new Date(activeSub.currentPeriodEnd).getTime() - Date.now()) /
+							86_400_000,
+					),
+				)
+			: 3;
+
 		return {
 			user: {
 				...ctx.session.user,
@@ -132,6 +150,19 @@ export const dashboardRouter = createTRPCRouter({
 			entitlements: activeOrganization.id
 				? await getTenantEntitlements(ctx.db, activeOrganization.id)
 				: null,
+			trialInfo: activeSub
+				? {
+						status: activeSub.status,
+						isTrialing: activeSub.status === "TRIALING",
+						trialEndsAt: activeSub.currentPeriodEnd,
+						daysLeft: trialDaysLeft,
+					}
+				: {
+						status: "TRIALING",
+						isTrialing: true,
+						trialEndsAt: null,
+						daysLeft: 3,
+					},
 		};
 	}),
 
