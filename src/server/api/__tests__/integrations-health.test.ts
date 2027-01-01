@@ -146,7 +146,7 @@ describe("Integrations Diagnostics & Health Service", () => {
 
 	describe("checkEmailHealth", () => {
 		it("should return MOCK_ACTIVE when no third-party email credentials are set", async () => {
-			delete process.env.RESEND_API_KEY;
+			Reflect.deleteProperty(process.env, "RESEND_API_KEY");
 			delete process.env.SMTP_HOST;
 
 			const res = await checkEmailHealth();
@@ -161,7 +161,7 @@ describe("Integrations Diagnostics & Health Service", () => {
 			expect(res.status).toBe("OPERATIONAL");
 			expect(res.details.provider).toBe("Resend");
 
-			delete process.env.RESEND_API_KEY;
+			Reflect.deleteProperty(process.env, "RESEND_API_KEY");
 		});
 	});
 

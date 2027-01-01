@@ -11,7 +11,7 @@ import {
 describe("ConfigCat Evaluation Service", () => {
 	beforeEach(async () => {
 		await disposeConfigCatClient();
-		delete process.env.CONFIGCAT_SDK_KEY;
+		Reflect.deleteProperty(process.env, "CONFIGCAT_SDK_KEY");
 	});
 
 	afterEach(async () => {

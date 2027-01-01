@@ -1,6 +1,7 @@
 allowBuilds:
   esbuild: true
   sharp: true
+  workerd: true
 minimumReleaseAgeExclude:
   - '@next/env@15.5.29'
   - '@next/swc-darwin-arm64@15.5.29'

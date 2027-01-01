@@ -46,7 +46,7 @@ import {
 describe("Phase 65: Loops, Scale, Reliability & Durable Outbox", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		delete process.env.RESEND_API_KEY;
+		Reflect.deleteProperty(process.env, "RESEND_API_KEY");
 	});
 
 	describe("1. Event Bus Recursion Guard & Notification Owner Resolution", () => {

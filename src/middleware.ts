@@ -36,7 +36,7 @@ function ensureValidAuthEnvUrls() {
 			if (normalized) {
 				process.env.NEXTAUTH_URL = normalized;
 			} else {
-				delete process.env.NEXTAUTH_URL;
+				Reflect.deleteProperty(process.env, "NEXTAUTH_URL");
 			}
 		}
 		if (process.env.AUTH_URL !== undefined) {

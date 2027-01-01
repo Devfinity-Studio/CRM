@@ -76,7 +76,7 @@ describe("Phase 64: Security Hardening & Runtime Guardrails", () => {
 		resetDevRateLimitStore();
 		process.env.CRON_SECRET = "cron_super_secret_key";
 		process.env.AD_WEBHOOK_SECRET = "ad_webhook_secret_key";
-		delete process.env.DODO_PAYMENTS_WEBHOOK_KEY;
+		Reflect.deleteProperty(process.env, "DODO_PAYMENTS_WEBHOOK_KEY");
 	});
 
 	describe("1. Timing-Safe Secret Verification", () => {
@@ -152,7 +152,7 @@ describe("Phase 64: Security Hardening & Runtime Guardrails", () => {
 			});
 
 			const res = await dodoPost(req);
-			const json = await res.json();
+			const json = (await res.json()) as { duplicate?: boolean };
 
 			expect(res.status).toBe(200);
 			expect(json.duplicate).toBe(true);
@@ -217,7 +217,7 @@ describe("Phase 64: Security Hardening & Runtime Guardrails", () => {
 			});
 
 			const res = await leadsPost(req);
-			const json = await res.json();
+			const json = (await res.json()) as { error?: string };
 			expect(res.status).toBe(403);
 			expect(json.error).toContain("TENANT_SUSPENDED");
 		});
