@@ -489,11 +489,109 @@ export const billingRouter = createTRPCRouter({
 	}),
 
 	createInvoice: protectedProcedure
-		.input(z.any()) // TODO: properly type this when invoice saving is implemented
+		.input(
+			z.object({
+				companyId: z.string().optional(),
+				invoiceNumber: z.string().min(1),
+				title: z.string().optional(),
+				date: z.date().optional(),
+				dueDate: z.date().optional(),
+				labels: z.any().optional(),
+				customFields: z.any().optional(),
+				showTotalInPdf: z.boolean().default(true),
+				showTotalInWords: z.boolean().default(false),
+				lineItems: z.any().optional(),
+				items: z.any().optional(),
+				taxPercent: z.number().default(0),
+				discountType: z.string().default("AMOUNT"),
+				discountValue: z.number().default(0),
+				additionalCharges: z.any().optional(),
+				subtotal: z.number().default(0),
+				taxAmount: z.number().default(0),
+				totalAmount: z.number().default(0),
+				signatureType: z.string().default("IMAGE"),
+				signatureName: z.string().optional(),
+				signatureData: z.string().optional(),
+				notes: z.string().optional(),
+				attachments: z.any().optional(),
+				terms: z.any().optional(),
+				contactEmail: z.string().optional(),
+				contactPhone: z.string().optional(),
+				status: z.enum(["DRAFT", "SENT"]).default("DRAFT"),
+				currency: z.string().trim().length(3).optional(),
+				exchangeRate: z.number().positive().optional(),
+			}),
+		)
 		.mutation(async ({ ctx, input }) => {
 			const tenant = await resolveTenantContext(ctx);
+			const org = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, tenant.organizationId),
+			});
+			const baseCurrency = org?.baseCurrency || org?.currency || "INR";
+			const invoiceCurrency = (input.currency || baseCurrency).toUpperCase();
+			let lockedRate = input.exchangeRate ?? 1;
+			if (!input.exchangeRate && invoiceCurrency !== baseCurrency) {
+				try {
+					const fx = await getExchangeRate(
+						ctx.db,
+						invoiceCurrency,
+						baseCurrency,
+					);
+					lockedRate = fx.rate;
+				} catch {
+					lockedRate = 1;
+				}
+			}
 
-			// Temporary dummy till actual invoice insert is implemented
+			const lineItemsPayload = input.lineItems ?? input.items ?? [];
+			const subtotalInt = Math.round(input.subtotal || input.totalAmount || 0);
+			const taxAmountInt = Math.round(input.taxAmount || 0);
+			const totalAmountInt = Math.round(
+				input.totalAmount || subtotalInt + taxAmountInt,
+			);
+			const dueDate =
+				input.dueDate ?? new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+
+			const [createdInvoice] = await ctx.db
+				.insert(invoices)
+				.values({
+					organizationId: tenant.organizationId,
+					companyId: input.companyId || null,
+					invoiceNumber: input.invoiceNumber,
+					title: input.title ?? "INVOICE",
+					labels: input.labels ?? {},
+					customFields: input.customFields ?? {},
+					showTotalInPdf: input.showTotalInPdf,
+					showTotalInWords: input.showTotalInWords,
+					lineItems: lineItemsPayload,
+					taxPercent: Math.round(input.taxPercent || 0),
+					discountType: input.discountType,
+					discountValue: Math.round(input.discountValue || 0),
+					additionalCharges: input.additionalCharges ?? {},
+					signatureType: input.signatureType,
+					signatureName: input.signatureName,
+					signatureData: input.signatureData,
+					notes: input.notes ?? "",
+					attachments: input.attachments ?? [],
+					terms: input.terms ?? [],
+					contactEmail: input.contactEmail,
+					contactPhone: input.contactPhone,
+					status: input.status,
+					subtotal: subtotalInt,
+					taxAmount: taxAmountInt,
+					totalAmount: totalAmountInt,
+					currency: invoiceCurrency,
+					exchangeRate: formatExchangeRate(lockedRate),
+					baseCurrencyTotal: computeBaseCurrencyTotal(
+						totalAmountInt,
+						lockedRate,
+					),
+					amountPaid: 0,
+					balanceDue: totalAmountInt,
+					dueDate,
+				})
+				.returning();
+
 			if (input.invoiceNumber) {
 				await saveDocumentPattern(
 					ctx,
@@ -506,16 +604,12 @@ export const billingRouter = createTRPCRouter({
 			}
 
 			// INVENTORY DEDUCTION LOGIC
-			// When an invoice is created (and NOT a draft), we deduct stock for any PRODUCTS
-			if (
-				input.status &&
-				input.status !== "DRAFT" &&
-				input.items &&
-				Array.isArray(input.items)
-			) {
-				for (const item of input.items) {
-					if (item.productId) {
-						// Check if it's a PRODUCT and deduct stock
+			const stockItems = Array.isArray(lineItemsPayload)
+				? lineItemsPayload
+				: [];
+			if (input.status !== "DRAFT" && stockItems.length > 0) {
+				for (const item of stockItems) {
+					if (item?.productId) {
 						const product = await ctx.db.query.products.findFirst({
 							where: and(
 								eq(products.id, item.productId),
@@ -535,7 +629,7 @@ export const billingRouter = createTRPCRouter({
 				}
 			}
 
-			return null;
+			return createdInvoice ?? null;
 		}),
 
 	deleteInvoice: protectedProcedure

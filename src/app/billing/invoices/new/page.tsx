@@ -1,7 +1,9 @@
 "use client";
 
-import { FileText, Save, Send } from "lucide-react";
+import { FileText, Loader2, Save, Send } from "lucide-react";
+import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { ClientDropdown } from "~/components/billing/shared/client-dropdown";
 import {
 	CurrencyFxControl,
@@ -47,6 +49,8 @@ const defaultDocumentData: DocumentData = {
 };
 
 export default function NewInvoicePage() {
+	const router = useRouter();
+	const utils = api.useUtils();
 	const [isClient, setIsClient] = useState(false);
 	useEffect(() => setIsClient(true), []);
 
@@ -97,7 +101,99 @@ export default function NewInvoicePage() {
 		}
 	}, [nextNumberData?.nextNumber]);
 
+	const createInvoice = api.billing.createInvoice.useMutation({
+		onSuccess: () => {
+			void utils.billing.getInvoices.invalidate();
+			void utils.dashboard.getLayoutData.invalidate();
+		},
+		onError: (err) => {
+			toast.error(err.message || "Failed to save invoice");
+		},
+	});
+
 	if (!isClient) return null;
+
+	const handleSave = (mode: "draft" | "proforma" | "send") => {
+		if (!invoiceData.companyId) {
+			toast.error("Please select a client.");
+			return;
+		}
+		if (!invoiceNumber.trim()) {
+			toast.error("Please enter an invoice number.");
+			return;
+		}
+		if (!date) {
+			toast.error("Please select an invoice date.");
+			return;
+		}
+
+		const discountVal =
+			invoiceData.discount.type === "none"
+				? 0
+				: invoiceData.discount.isPercentage
+					? (subtotal * (invoiceData.discount.amount || 0)) / 100
+					: invoiceData.discount.amount || 0;
+		const afterDiscount = Math.max(0, subtotal - discountVal);
+		const additionalVal = invoiceData.additionalCharges.amount
+			? invoiceData.additionalCharges.isPercentage
+				? (afterDiscount * invoiceData.additionalCharges.amount) / 100
+				: invoiceData.additionalCharges.amount
+			: 0;
+		const taxableTotal = Math.max(0, afterDiscount + additionalVal);
+		const taxPercent = Number(
+			(invoiceData.taxConfig as Record<string, unknown>)?.percent ?? 0,
+		);
+		const taxAmountUnits = (taxableTotal * taxPercent) / 100;
+		const grandTotalUnits = taxableTotal + taxAmountUnits;
+
+		createInvoice.mutate(
+			{
+				companyId: invoiceData.companyId,
+				invoiceNumber: invoiceNumber.trim(),
+				title: mode === "proforma" ? "PROFORMA INVOICE" : title,
+				date,
+				dueDate,
+				labels: {},
+				customFields: {
+					poNumber: invoiceData.poNumber,
+					paymentTerms: invoiceData.paymentTerms,
+					isProforma: mode === "proforma",
+				},
+				showTotalInPdf: invoiceData.showTotalSection,
+				showTotalInWords: invoiceData.showTotalInWords,
+				lineItems: items,
+				items,
+				taxPercent,
+				discountType: invoiceData.discount.isPercentage ? "PERCENT" : "AMOUNT",
+				discountValue: Math.round((invoiceData.discount.amount || 0) * 100),
+				additionalCharges: invoiceData.additionalCharges,
+				subtotal: Math.round(subtotal * 100),
+				taxAmount: Math.round(taxAmountUnits * 100),
+				totalAmount: Math.round(grandTotalUnits * 100),
+				signatureType: "IMAGE",
+				signatureData: invoiceData.signatureUrl,
+				notes: invoiceData.notes ?? "",
+				terms: invoiceData.termsList,
+				contactEmail: invoiceData.contactEmail,
+				contactPhone: invoiceData.contactPhone,
+				status: mode === "send" ? "SENT" : "DRAFT",
+				currency: docCurrency,
+				exchangeRate,
+			},
+			{
+				onSuccess: () => {
+					toast.success(
+						mode === "send"
+							? "Invoice saved and marked as Sent"
+							: mode === "proforma"
+								? "Proforma invoice saved"
+								: "Invoice draft saved",
+					);
+					router.push("/billing/invoices");
+				},
+			},
+		);
+	};
 
 	return (
 		<DashboardLayout>
@@ -337,14 +433,36 @@ export default function NewInvoicePage() {
 
 				{/* Action Buttons at Bottom */}
 				<div className="mt-8 flex flex-col justify-end gap-3 sm:flex-row">
-					<Button className="min-h-[44px] sm:min-h-0" variant="outline">
-						<Save className="mr-2 h-4 w-4" /> Save Draft
+					<Button
+						className="min-h-[44px] sm:min-h-0"
+						disabled={createInvoice.isPending}
+						onClick={() => handleSave("draft")}
+						type="button"
+						variant="outline"
+					>
+						{createInvoice.isPending ? (
+							<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+						) : (
+							<Save className="mr-2 h-4 w-4" />
+						)}
+						Save Draft
 					</Button>
-					<Button className="min-h-[44px] sm:min-h-0" variant="secondary">
+					<Button
+						className="min-h-[44px] sm:min-h-0"
+						disabled={createInvoice.isPending}
+						onClick={() => handleSave("proforma")}
+						type="button"
+						variant="secondary"
+					>
 						<FileText className="mr-2 h-4 w-4" /> Save as Proforma
 					</Button>
-					<Button className="min-h-[44px] sm:min-h-0">
-						<Send className="mr-2 h-4 w-4" /> Save & Send
+					<Button
+						className="min-h-[44px] sm:min-h-0"
+						disabled={createInvoice.isPending}
+						onClick={() => handleSave("send")}
+						type="button"
+					>
+						<Send className="mr-2 h-4 w-4" /> Save &amp; Send
 					</Button>
 				</div>
 			</div>

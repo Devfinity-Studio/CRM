@@ -7,7 +7,6 @@ import { useReactToPrint } from "react-to-print";
 import { QuoteSignDialog } from "~/components/public/quote-sign-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { amountToWords } from "~/lib/number-to-words";
 import {
 	Dialog,
 	DialogContent,
@@ -535,7 +534,7 @@ export function DocumentViewer({ type, data }: DocumentViewerProps) {
 						<p className="text-right text-xs text-slate-500 italic">
 							{amountToWords((data.totalAmount || 0) / 100, docCurrency)}
 						</p>
-						<p className="text-right text-xs italic text-slate-500">
+						<p className="text-right text-xs text-slate-500 italic">
 							{amountToWords((data.totalAmount || 0) / 100, docCurrency)}
 						</p>
 						{isExportInvoice && (
