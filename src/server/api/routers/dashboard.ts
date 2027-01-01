@@ -2,6 +2,7 @@ import { subDays } from "date-fns";
 import {
 	and,
 	asc,
+	count,
 	desc,
 	eq,
 	gte,
@@ -125,6 +126,43 @@ export const dashboardRouter = createTRPCRouter({
 				)
 			: 3;
 
+		let usage = { users: 1, contacts: 0, invoicesThisMonth: 0 };
+		if (activeOrganization.id && ctx.db?.select) {
+			try {
+				const monthStart = new Date();
+				monthStart.setDate(1);
+				monthStart.setHours(0, 0, 0, 0);
+				const [membersRes, contactsRes, invoicesRes] = await Promise.all([
+					ctx.db
+						.select({ val: count() })
+						.from(organizationMembers)
+						.where(
+							eq(organizationMembers.organizationId, activeOrganization.id),
+						),
+					ctx.db
+						.select({ val: count() })
+						.from(contacts)
+						.where(eq(contacts.organizationId, activeOrganization.id)),
+					ctx.db
+						.select({ val: count() })
+						.from(invoices)
+						.where(
+							and(
+								eq(invoices.organizationId, activeOrganization.id),
+								gte(invoices.createdAt, monthStart),
+							),
+						),
+				]);
+				usage = {
+					users: Number(membersRes[0]?.val ?? 1),
+					contacts: Number(contactsRes[0]?.val ?? 0),
+					invoicesThisMonth: Number(invoicesRes[0]?.val ?? 0),
+				};
+			} catch {
+				// Fallback gracefully in unit tests with partial DB mocks
+			}
+		}
+
 		return {
 			user: {
 				...ctx.session.user,
@@ -151,6 +189,7 @@ export const dashboardRouter = createTRPCRouter({
 			entitlements: activeOrganization.id
 				? await getTenantEntitlements(ctx.db, activeOrganization.id)
 				: null,
+			usage,
 			trialInfo: activeSub
 				? {
 						status: activeSub.status,

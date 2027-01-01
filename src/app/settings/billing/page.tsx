@@ -483,6 +483,17 @@ export default function SettingsBillingPage() {
 						});
 						const formattedPrice = formatPlanPrice(price, displayCurrency);
 
+						const currentPlanPrice = currentPlan
+							? billingCycle === "yearly"
+								? currentPlan.priceYearly
+								: currentPlan.priceMonthly
+							: 0;
+						const isActiveSub = subData?.subscription?.status === "ACTIVE";
+						const isLowerPlan =
+							isActiveSub &&
+							!!currentPlan &&
+							!isCurrent &&
+							price < currentPlanPrice;
 						const isPendingThisPlan =
 							checkoutMutation.isPending && selectedPlanId === plan.id;
 
@@ -570,33 +581,39 @@ export default function SettingsBillingPage() {
 								</CardContent>
 
 								<CardFooter className="pt-2">
-									<Button
-										className="w-full rounded-2xl py-5 text-xs font-semibold sm:text-sm"
-										disabled={isCurrent || checkoutMutation.isPending}
-										onClick={() => handleUpgrade(plan.id)}
-										type="button"
-										variant={
-											isCurrent
-												? "outline"
-												: planAny.isPopular
-													? "default"
-													: "secondary"
-										}
-									>
-										{isPendingThisPlan ? (
-											<>
-												<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-												Opening Checkout...
-											</>
-										) : isCurrent ? (
-											"Active Plan"
-										) : (
-											<>
-												Upgrade to {plan.name}
-												<ArrowRight className="ml-1.5 h-4 w-4" />
-											</>
-										)}
-									</Button>
+									{isLowerPlan ? (
+										<p className="text-muted-foreground w-full py-2 text-center text-xs font-medium">
+											Included in your current tier
+										</p>
+									) : (
+										<Button
+											className="w-full rounded-2xl py-5 text-xs font-semibold sm:text-sm"
+											disabled={isCurrent || checkoutMutation.isPending}
+											onClick={() => handleUpgrade(plan.id)}
+											type="button"
+											variant={
+												isCurrent
+													? "outline"
+													: planAny.isPopular
+														? "default"
+														: "secondary"
+											}
+										>
+											{isPendingThisPlan ? (
+												<>
+													<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+													Opening Checkout...
+												</>
+											) : isCurrent ? (
+												"Active Plan"
+											) : (
+												<>
+													Upgrade to {plan.name}
+													<ArrowRight className="ml-1.5 h-4 w-4" />
+												</>
+											)}
+										</Button>
+									)}
 								</CardFooter>
 							</Card>
 						);

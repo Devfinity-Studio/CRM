@@ -247,6 +247,21 @@ function UpgradeWorkspace() {
 						const isPending =
 							checkoutMutation.isPending && selectedPlanId === plan.id;
 
+						const currentPlanObj = (plans ?? []).find(
+							(p) => p.id === currentPlanId,
+						);
+						const currentPlanPrice = currentPlanObj
+							? billingCycle === "yearly"
+								? currentPlanObj.priceYearly
+								: currentPlanObj.priceMonthly
+							: 0;
+						const isActiveSub = subData?.subscription?.status === "ACTIVE";
+						const isLowerPlan =
+							isActiveSub &&
+							!!currentPlanObj &&
+							!isCurrent &&
+							price < currentPlanPrice;
+
 						return (
 							<Card
 								className={`flex flex-col justify-between rounded-3xl border ${
@@ -314,24 +329,30 @@ function UpgradeWorkspace() {
 								</CardContent>
 
 								<CardFooter>
-									<Button
-										className="w-full gap-2 rounded-xl"
-										disabled={isCurrent || isFreePlan || isPending}
-										onClick={() => handleUpgrade(plan.id)}
-									>
-										{isPending ? (
-											<Loader2 className="h-4 w-4 animate-spin" />
-										) : isCurrent ? (
-											"Current Plan"
-										) : isFreePlan ? (
-											"Free Starter Tier"
-										) : (
-											<>
-												Upgrade Now
-												<ArrowRight className="h-4 w-4" />
-											</>
-										)}
-									</Button>
+									{isLowerPlan ? (
+										<p className="text-muted-foreground w-full text-center text-xs font-medium">
+											Included in your current tier
+										</p>
+									) : (
+										<Button
+											className="w-full gap-2 rounded-xl"
+											disabled={isCurrent || isFreePlan || isPending}
+											onClick={() => handleUpgrade(plan.id)}
+										>
+											{isPending ? (
+												<Loader2 className="h-4 w-4 animate-spin" />
+											) : isCurrent ? (
+												"Current Plan"
+											) : isFreePlan ? (
+												"Free Starter Tier"
+											) : (
+												<>
+													Upgrade Now
+													<ArrowRight className="h-4 w-4" />
+												</>
+											)}
+										</Button>
+									)}
 								</CardFooter>
 							</Card>
 						);

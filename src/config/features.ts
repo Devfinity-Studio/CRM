@@ -45,7 +45,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "Kanban deal boards, stage forecasting, and pipeline metrics.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasClients: {
 		key: "hasClients",
@@ -53,7 +53,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "Company accounts, POC directory, and activity timelines.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasTasks: {
 		key: "hasTasks",
@@ -62,7 +62,7 @@ export const CANONICAL_FEATURES: Record<
 			"Scheduled follow-ups, priority queues, and deal-linked reminders.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasMarketing: {
 		key: "hasMarketing",
@@ -70,7 +70,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "Ad campaign ROI tracking and inbound lead webhooks.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasInventory: {
 		key: "hasInventory",
@@ -79,7 +79,7 @@ export const CANONICAL_FEATURES: Record<
 			"SKU management, soft reservations, and stock movement history.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasSubscriptions: {
 		key: "hasSubscriptions",
@@ -87,7 +87,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "Automated recurring billing cycles and dunning workflows.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasAutomations: {
 		key: "hasAutomations",
@@ -96,7 +96,7 @@ export const CANONICAL_FEATURES: Record<
 			"Trigger-based actions, scheduled reminders, and event bus rules.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasCustomDomains: {
 		key: "hasCustomDomains",
@@ -104,7 +104,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "White-label portal CNAME routing for client portals.",
 		defaultEnabled: false,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasWebhooks: {
 		key: "hasWebhooks",
@@ -113,7 +113,7 @@ export const CANONICAL_FEATURES: Record<
 			"Reliable signed outbound webhooks via Svix and durable outbox.",
 		defaultEnabled: false,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasApiKeys: {
 		key: "hasApiKeys",
@@ -121,7 +121,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "Scoped programmatic REST/tRPC access keys.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasQuotes: {
 		key: "hasQuotes",
@@ -129,7 +129,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "Interactive proposals, line items, and client e-signatures.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasInvoicing: {
 		key: "hasInvoicing",
@@ -137,7 +137,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "PDF invoicing, tax breakdowns, and payment reconciliation.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	hasAiInsights: {
 		key: "hasAiInsights",
@@ -145,7 +145,7 @@ export const CANONICAL_FEATURES: Record<
 		description: "Generative deal risk analysis and forecasting insights.",
 		defaultEnabled: false,
 		defaultRolloutPercentage: 0,
-		targetPlans: ["ENTERPRISE"],
+		targetPlans: [],
 	},
 	online_invoice_payments: {
 		key: "online_invoice_payments",
@@ -154,7 +154,7 @@ export const CANONICAL_FEATURES: Record<
 			"Accept online invoice payments via tenant-connected Razorpay or Stripe gateways.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	accounting_reports: {
 		key: "accounting_reports",
@@ -163,7 +163,7 @@ export const CANONICAL_FEATURES: Record<
 			"GST compliance exports (JSON/CSV), tax liability summary, and Tally sales register.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	dodo_payments: {
 		key: "dodo_payments",
@@ -172,7 +172,7 @@ export const CANONICAL_FEATURES: Record<
 			"Enable Dodo Payments global checkout and customer billing portal for SaaS plans.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 	razorpay_payments: {
 		key: "razorpay_payments",
@@ -181,6 +181,6 @@ export const CANONICAL_FEATURES: Record<
 			"Enable Razorpay UPI/INR/Card checkout and webhook reconciliation for SaaS plans.",
 		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
-		targetPlans: ["FREE", "PRO", "ENTERPRISE"],
+		targetPlans: [],
 	},
 };

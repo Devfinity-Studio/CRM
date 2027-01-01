@@ -124,6 +124,11 @@ export function DashboardLayout({
 	const runtimeFlags = clientFlagsData?.flags;
 	const trialInfo = layoutData?.trialInfo;
 	const planName = layoutData?.entitlements?.planName || "Free Starter";
+	const isUpgraded = Boolean(
+		trialInfo && !trialInfo.isTrialing && trialInfo.status === "ACTIVE",
+	);
+	const quotas = layoutData?.entitlements?.quotas;
+	const usage = layoutData?.usage;
 
 	const isAdminEnabled = (key: string) => {
 		if (
@@ -238,12 +243,16 @@ export function DashboardLayout({
 					},
 				]
 			: []),
-		{
-			label: "Upgrade",
-			href: "/upgrade",
-			icon: Sparkles,
-			locked: false,
-		},
+		...(!isUpgraded
+			? [
+					{
+						label: "Upgrade",
+						href: "/upgrade",
+						icon: Sparkles,
+						locked: false,
+					},
+				]
+			: []),
 		{
 			label: "Settings",
 			href: "/settings/profile",
@@ -439,36 +448,109 @@ export function DashboardLayout({
 				</nav>
 			</div>
 
-			{/* Footer / 3-Day Trial Status & Collapse Toggle */}
+			{/* Footer / Limits (when upgraded) or 3-Day Trial Upgrade Banner */}
 			<div className="border-border/60 flex flex-col gap-2 border-t pt-3">
 				{!collapsed ? (
-					<Link
-						className="border-primary/25 bg-primary/5 hover:bg-primary/10 block rounded-xl border p-3 transition-colors"
-						href="/upgrade"
-					>
-						<div className="flex items-center justify-between">
-							<span className="text-foreground text-xs font-semibold">
-								{trialInfo?.isTrialing ? "3-Day Free Trial" : planName}
-							</span>
-							<Badge
-								className="font-mono text-[10px]"
-								variant={trialInfo?.isTrialing ? "warning" : "secondary"}
-							>
+					isUpgraded ? (
+						<Link
+							className="border-border/70 bg-card/60 hover:bg-accent/40 block rounded-xl border p-3 transition-colors"
+							href="/settings/billing"
+						>
+							<div className="flex items-center justify-between">
+								<span className="text-foreground truncate text-xs font-semibold">
+									{planName}
+								</span>
+								<Badge className="font-mono text-[10px]" variant="success">
+									Active
+								</Badge>
+							</div>
+							<div className="mt-2.5 space-y-2">
+								{[
+									{
+										label: "Seats",
+										used: usage?.users ?? 1,
+										limit: quotas?.maxUsers ?? 5,
+									},
+									{
+										label: "Contacts",
+										used: usage?.contacts ?? 0,
+										limit: quotas?.maxContacts ?? 1000,
+									},
+									{
+										label: "Invoices/mo",
+										used: usage?.invoicesThisMonth ?? 0,
+										limit: quotas?.maxInvoicesPerMonth ?? 100,
+									},
+								].map((item) => {
+									const isUnlimited = item.limit < 0 || item.limit >= 999_999;
+									const pct = isUnlimited
+										? 20
+										: item.limit > 0
+											? Math.min(
+													100,
+													Math.round((item.used / item.limit) * 100),
+												)
+											: 100;
+									const barColor =
+										!isUnlimited && pct >= 90
+											? "bg-red-500"
+											: !isUnlimited && pct >= 70
+												? "bg-amber-500"
+												: "bg-emerald-500";
+									return (
+										<div className="space-y-1" key={item.label}>
+											<div className="flex items-center justify-between text-[10px]">
+												<span className="text-muted-foreground">
+													{item.label}
+												</span>
+												<span className="text-foreground font-mono font-medium">
+													{item.used}/
+													{isUnlimited ? "∞" : item.limit.toLocaleString()}
+												</span>
+											</div>
+											<div className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
+												<div
+													className={cn(
+														"h-full rounded-full transition-all",
+														barColor,
+													)}
+													style={{ width: `${Math.max(4, pct)}%` }}
+												/>
+											</div>
+										</div>
+									);
+								})}
+							</div>
+						</Link>
+					) : (
+						<Link
+							className="border-primary/25 bg-primary/5 hover:bg-primary/10 block rounded-xl border p-3 transition-colors"
+							href="/upgrade"
+						>
+							<div className="flex items-center justify-between">
+								<span className="text-foreground text-xs font-semibold">
+									{trialInfo?.isTrialing ? "3-Day Free Trial" : planName}
+								</span>
+								<Badge
+									className="font-mono text-[10px]"
+									variant={trialInfo?.isTrialing ? "warning" : "secondary"}
+								>
+									{trialInfo?.isTrialing
+										? `${trialInfo.daysLeft}d left`
+										: "Active"}
+								</Badge>
+							</div>
+							<p className="text-muted-foreground mt-1 text-[11px]">
 								{trialInfo?.isTrialing
-									? `${trialInfo.daysLeft}d left`
-									: "Active"}
-							</Badge>
-						</div>
-						<p className="text-muted-foreground mt-1 text-[11px]">
-							{trialInfo?.isTrialing
-								? "Upgrade anytime to keep full limits"
-								: "Unlock Pro automations & higher quotas"}
-						</p>
-						<span className="text-primary mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold">
-							<Sparkles className="h-3 w-3" />
-							Upgrade Plan
-						</span>
-					</Link>
+									? "Upgrade anytime to keep full limits"
+									: "Unlock Pro automations & higher quotas"}
+							</p>
+							<span className="text-primary mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold">
+								<Sparkles className="h-3 w-3" />
+								Upgrade Plan
+							</span>
+						</Link>
+					)
 				) : null}
 
 				<div className="flex items-center justify-between pt-1">

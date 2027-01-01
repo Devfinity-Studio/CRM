@@ -125,8 +125,14 @@ export async function resolveFeatureFlag(
 	)?.[key];
 
 	if (rolloutCfg) {
-		const targetPlans = rolloutCfg.targetPlans ?? canonical.targetPlans;
-		if (targetPlans.length > 0 && !targetPlans.includes(planCode)) {
+		const targetPlans = (rolloutCfg.targetPlans ?? canonical.targetPlans).map(
+			(p) => p.toUpperCase(),
+		);
+		if (
+			targetPlans.length > 0 &&
+			!targetPlans.includes(planCode) &&
+			ctx.planEntitlements?.[key] !== true
+		) {
 			return { enabled: false, layer: "PLAN_ENTITLEMENT" };
 		}
 		if (typeof rolloutCfg.rolloutPercentage === "number") {
@@ -137,9 +143,11 @@ export async function resolveFeatureFlag(
 	}
 
 	// Plan targeting fallback from canonical feature definition
+	const canonicalPlans = canonical.targetPlans.map((p) => p.toUpperCase());
 	if (
-		canonical.targetPlans.length > 0 &&
-		!canonical.targetPlans.includes(planCode)
+		canonicalPlans.length > 0 &&
+		!canonicalPlans.includes(planCode) &&
+		ctx.planEntitlements?.[key] !== true
 	) {
 		return { enabled: false, layer: "PLAN_ENTITLEMENT" };
 	}
