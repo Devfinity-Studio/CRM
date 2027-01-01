@@ -234,7 +234,8 @@ export async function syncPlansWithRazorpay(
 				p.name.toLowerCase() === cleanName.toLowerCase(),
 		);
 
-		const amountMain = Math.round((rp.item.amount || 0) / 100);
+		const amountMain =
+			notes.isFreeTier === "true" ? 0 : Math.round((rp.item.amount || 0) / 100);
 		const isYearly = rp.period === "yearly";
 
 		if (!matched) {
