@@ -19,6 +19,15 @@ import {
 } from "~/server/db/schema";
 import { sendTransactionalEmail } from "~/server/notifications/mailer";
 
+function isOrgAdminRole(role?: string | null): boolean {
+	return (
+		role === "OWNER" ||
+		role === "ADMIN" ||
+		role === "TENANT_OWNER" ||
+		role === "TENANT_ADMIN"
+	);
+}
+
 export const settingsRouter = createTRPCRouter({
 	getProfile: protectedProcedure.query(async ({ ctx }) => {
 		const user = await ctx.db.query.users.findFirst({
@@ -230,11 +239,20 @@ export const settingsRouter = createTRPCRouter({
 		}),
 
 	getOrganizationSettings: protectedProcedure.query(async ({ ctx }) => {
-		const orgId = ctx.session.user.organizationId;
-		if (!orgId)
+		const orgId =
+			ctx.impersonatedOrgId || ctx.session.user.organizationId || null;
+		if (!orgId) {
+			if (ctx.session.user.systemRole === "SUPER_ADMIN") {
+				return {
+					organization: null,
+					customLabels: null,
+				};
+			}
 			throw new TRPCError({ code: "BAD_REQUEST", message: "No organization" });
+		}
 
 		// Check RBAC
+		const isSuperAdmin = ctx.session.user.systemRole === "SUPER_ADMIN";
 		const member = await ctx.db.query.organizationMembers.findFirst({
 			where: and(
 				eq(organizationMembers.organizationId, orgId),
@@ -242,7 +260,7 @@ export const settingsRouter = createTRPCRouter({
 			),
 		});
 
-		if (!member || (member.role !== "OWNER" && member.role !== "ADMIN")) {
+		if (!isSuperAdmin && (!member || !isOrgAdminRole(member.role))) {
 			throw new TRPCError({ code: "FORBIDDEN", message: "Not authorized" });
 		}
 
@@ -274,13 +292,14 @@ export const settingsRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			const orgId = ctx.session.user.organizationId;
+			const orgId = ctx.impersonatedOrgId || ctx.session.user.organizationId;
 			if (!orgId)
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "No organization",
 				});
 
+			const isSuperAdmin = ctx.session.user.systemRole === "SUPER_ADMIN";
 			const member = await ctx.db.query.organizationMembers.findFirst({
 				where: and(
 					eq(organizationMembers.organizationId, orgId),
@@ -288,7 +307,7 @@ export const settingsRouter = createTRPCRouter({
 				),
 			});
 
-			if (!member || (member.role !== "OWNER" && member.role !== "ADMIN")) {
+			if (!isSuperAdmin && (!member || !isOrgAdminRole(member.role))) {
 				throw new TRPCError({ code: "FORBIDDEN", message: "Not authorized" });
 			}
 
@@ -339,13 +358,14 @@ export const settingsRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
-			const orgId = ctx.session.user.organizationId;
+			const orgId = ctx.impersonatedOrgId || ctx.session.user.organizationId;
 			if (!orgId)
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "No organization",
 				});
 
+			const isSuperAdmin = ctx.session.user.systemRole === "SUPER_ADMIN";
 			const member = await ctx.db.query.organizationMembers.findFirst({
 				where: and(
 					eq(organizationMembers.organizationId, orgId),
@@ -353,7 +373,7 @@ export const settingsRouter = createTRPCRouter({
 				),
 			});
 
-			if (!member || (member.role !== "OWNER" && member.role !== "ADMIN")) {
+			if (!isSuperAdmin && (!member || !isOrgAdminRole(member.role))) {
 				throw new TRPCError({ code: "FORBIDDEN", message: "Not authorized" });
 			}
 

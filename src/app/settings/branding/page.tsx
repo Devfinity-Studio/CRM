@@ -146,7 +146,8 @@ export default function SettingsBrandingPage() {
 					<CardTitle>Document Numbering Patterns</CardTitle>
 					<CardDescription>
 						Define the template used to auto-generate Quote and Invoice numbers.
-						<br className="mb-2" />
+					</CardDescription>
+					<div className="text-muted-foreground pt-2 text-sm">
 						<strong className="text-foreground">Available Variables:</strong>
 						<ul className="bg-muted mt-2 list-inside list-disc rounded-md p-2 font-mono text-xs">
 							<li>{`{YYYY}`} - Current 4-digit Year (e.g. 2026)</li>
@@ -156,7 +157,7 @@ export default function SettingsBrandingPage() {
 								{`{SEQ}`} - Auto-incrementing Sequence (padded to 3 digits)
 							</li>
 						</ul>
-					</CardDescription>
+					</div>
 				</CardHeader>
 				<CardContent>
 					<Form {...form}>
