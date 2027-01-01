@@ -239,28 +239,31 @@ export const settingsRouter = createTRPCRouter({
 		}),
 
 	getOrganizationSettings: protectedProcedure.query(async ({ ctx }) => {
-		const orgId =
-			ctx.impersonatedOrgId || ctx.session.user.organizationId || null;
-		if (!orgId) {
-			if (ctx.session.user.systemRole === "SUPER_ADMIN") {
-				return {
-					organization: null,
-					customLabels: null,
-				};
-			}
-			throw new TRPCError({ code: "BAD_REQUEST", message: "No organization" });
-		}
-
-		// Check RBAC
 		const isSuperAdmin = ctx.session.user.systemRole === "SUPER_ADMIN";
+		let orgId =
+			ctx.impersonatedOrgId || ctx.session.user.organizationId || null;
+
 		const member = await ctx.db.query.organizationMembers.findFirst({
-			where: and(
-				eq(organizationMembers.organizationId, orgId),
-				eq(organizationMembers.userId, ctx.session.user.id),
-			),
+			where: orgId
+				? and(
+						eq(organizationMembers.organizationId, orgId),
+						eq(organizationMembers.userId, ctx.session.user.id),
+					)
+				: eq(organizationMembers.userId, ctx.session.user.id),
 		});
 
-		if (!isSuperAdmin && (!member || !isOrgAdminRole(member.role))) {
+		if (!orgId) {
+			orgId = member?.organizationId ?? null;
+		}
+
+		if (!orgId) {
+			return {
+				organization: null,
+				customLabels: null,
+			};
+		}
+
+		if (!isSuperAdmin && !member) {
 			throw new TRPCError({ code: "FORBIDDEN", message: "Not authorized" });
 		}
 
