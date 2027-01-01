@@ -205,6 +205,12 @@ export default function SettingsBillingPage() {
 
 	const portalMutation = api.billing.createCustomerPortalSession.useMutation({
 		onSuccess: (data) => {
+			if (data.portalUrl?.includes("portal=unavailable")) {
+				toast.error(
+					"No Dodo billing profile found for this workspace yet. Subscribe to a paid plan via Dodo first.",
+				);
+				return;
+			}
 			if (data.portalUrl) {
 				window.location.href = data.portalUrl;
 			}
