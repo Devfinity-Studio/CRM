@@ -49,11 +49,11 @@ import {
 } from "~/server/db/schema";
 import { sendTransactionalEmail } from "~/server/notifications/mailer";
 import {
-	autoSyncPlansFromDodo,
-	deletePlanFromDodo,
-	syncPlansWithDodo,
-	syncPlanToDodo,
-} from "~/server/payments/dodo-plan-sync";
+	autoSyncPlansAcrossGateways,
+	deletePlanFromAllGateways,
+	syncAllGatewaysBidirectional,
+	syncPlanToAllGateways,
+} from "~/server/payments/gateway-sync";
 import { logSuperAdminAction } from "~/server/security/audit";
 
 async function savePlanExtendedConfig(
@@ -296,7 +296,7 @@ export const superadminRouter = createTRPCRouter({
 
 	// --- SAAS PLAN BUILDER PROCEDURES ---
 	getPlans: superAdminProcedure.query(async ({ ctx }) => {
-		await autoSyncPlansFromDodo(ctx.db);
+		await autoSyncPlansAcrossGateways(ctx.db);
 		const plans = await ctx.db.query.subscriptionPlans.findMany({
 			orderBy: (plans, { asc }) => [asc(plans.priceMonthly)],
 		});
@@ -464,7 +464,9 @@ export const superadminRouter = createTRPCRouter({
 					targetId: plan.id,
 					metadata: { name: plan.name, code: plan.code },
 				});
-				await syncPlanToDodo(ctx.db, { ...plan, ...input }).catch(() => null);
+				await syncPlanToAllGateways(ctx.db, { ...plan, ...input }).catch(
+					() => null,
+				);
 			}
 
 			return plan;
@@ -546,7 +548,7 @@ export const superadminRouter = createTRPCRouter({
 			});
 
 			if (updated) {
-				await syncPlanToDodo(ctx.db, { ...updated, ...updates }).catch(
+				await syncPlanToAllGateways(ctx.db, { ...updated, ...updates }).catch(
 					() => null,
 				);
 			}
@@ -629,7 +631,7 @@ export const superadminRouter = createTRPCRouter({
 					.where(eq(subscriptionPlans.id, input.id));
 			}
 
-			await deletePlanFromDodo(ctx.db, input.id).catch(() => null);
+			await deletePlanFromAllGateways(ctx.db, input.id).catch(() => null);
 
 			await logSuperAdminAction(ctx.db, {
 				actorId: ctx.session.user.id,
@@ -657,7 +659,7 @@ export const superadminRouter = createTRPCRouter({
 		}),
 
 	syncDodoPlans: superAdminProcedure.mutation(async ({ ctx }) => {
-		return syncPlansWithDodo(ctx.db);
+		return syncAllGatewaysBidirectional(ctx.db);
 	}),
 
 	// --- PER-TENANT OVERRIDES PROCEDURES ---

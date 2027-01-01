@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { revalidatePath, revalidateTag } from "next/cache";
 import {
+	DEFAULT_REGION_GATEWAY_MAP,
 	PAYMENT_CONFIG_KEYS,
 	PLATFORM_GATEWAYS,
 	type PlatformGatewayProvider,
@@ -81,6 +82,126 @@ export interface PlatformBillingWebhookEvent {
 	};
 }
 
+const EU_COUNTRY_CODES = new Set([
+	"AT",
+	"BE",
+	"BG",
+	"HR",
+	"CY",
+	"CZ",
+	"DK",
+	"EE",
+	"FI",
+	"FR",
+	"DE",
+	"GR",
+	"HU",
+	"IE",
+	"IT",
+	"LV",
+	"LT",
+	"LU",
+	"MT",
+	"NL",
+	"PL",
+	"PT",
+	"RO",
+	"SK",
+	"SI",
+	"ES",
+	"SE",
+]);
+
+function normalizeOrgRegionCode(org?: Record<string, unknown>): string | null {
+	if (!org) return null;
+	const rawCountry = String(org.addressCountry || org.country || "")
+		.trim()
+		.toUpperCase();
+	const rawCode = String(org.countryCode || "")
+		.trim()
+		.toUpperCase();
+
+	if (
+		rawCountry === "IN" ||
+		rawCountry === "INDIA" ||
+		rawCode === "+91" ||
+		rawCode === "IN"
+	) {
+		return "IN";
+	}
+	if (
+		rawCountry === "US" ||
+		rawCountry === "USA" ||
+		rawCountry === "UNITED STATES" ||
+		rawCountry === "UNITED STATES OF AMERICA" ||
+		rawCode === "+1" ||
+		rawCode === "US"
+	) {
+		return "US";
+	}
+	if (
+		rawCountry === "GB" ||
+		rawCountry === "UK" ||
+		rawCountry === "UNITED KINGDOM" ||
+		rawCode === "+44" ||
+		rawCode === "GB"
+	) {
+		return "GB";
+	}
+	if (
+		rawCountry === "AE" ||
+		rawCountry === "UAE" ||
+		rawCountry === "UNITED ARAB EMIRATES"
+	) {
+		return "AE";
+	}
+	if (rawCountry === "SG" || rawCountry === "SINGAPORE") {
+		return "SG";
+	}
+	if (rawCountry.length === 2) {
+		return rawCountry;
+	}
+	return null;
+}
+
+/**
+ * Resolves the default platform payment gateway for an organization's region,
+ * falling back to GLOBAL or the global default platform gateway.
+ */
+export async function resolveRegionDefaultGateway(
+	db: PostgresJsDatabase<typeof schema>,
+	organizationId: string,
+	fallbackDefault: PlatformGatewayProvider,
+): Promise<{ gateway: PlatformGatewayProvider; region: string }> {
+	const [org, regionMap] = await Promise.all([
+		db.query.organizations
+			?.findFirst?.({
+				where: eq(organizations.id, organizationId),
+			})
+			?.catch(() => undefined) ?? Promise.resolve(undefined),
+		getSystemConfig<Record<string, PlatformGatewayProvider>>(
+			db,
+			PAYMENT_CONFIG_KEYS.REGION_GATEWAY_MAP,
+			DEFAULT_REGION_GATEWAY_MAP,
+		).catch(() => DEFAULT_REGION_GATEWAY_MAP),
+	]);
+
+	const countryCode = normalizeOrgRegionCode(
+		org as Record<string, unknown> | undefined,
+	);
+
+	if (countryCode && regionMap[countryCode]) {
+		return { gateway: regionMap[countryCode], region: countryCode };
+	}
+	if (countryCode && EU_COUNTRY_CODES.has(countryCode) && regionMap.EU) {
+		return { gateway: regionMap.EU, region: "EU" };
+	}
+	if (regionMap.GLOBAL) {
+		return { gateway: regionMap.GLOBAL, region: countryCode ?? "GLOBAL" };
+	}
+	return { gateway: fallbackDefault, region: countryCode ?? "GLOBAL" };
+}
+
 /**
  * Resolves available platform payment gateways for an organization using
  * admin feature flags (ConfigCat + 5-layer runtime resolver) and env readiness.
@@ -94,7 +215,7 @@ export async function getAvailablePlatformGateways(
 		razorpayFlag,
 		dodoConfigEnabled,
 		razorpayConfigEnabled,
-		defaultGateway,
+		globalDefaultGateway,
 		defaultCurrency,
 		allowSwitch,
 	] = await Promise.all([
@@ -119,6 +240,9 @@ export async function getAvailablePlatformGateways(
 		),
 	]);
 
+	const { gateway: defaultGateway, region: resolvedRegion } =
+		await resolveRegionDefaultGateway(db, organizationId, globalDefaultGateway);
+
 	const gateways = [
 		{
 			...PLATFORM_GATEWAYS.DODO,
@@ -137,6 +261,7 @@ export async function getAvailablePlatformGateways(
 	return {
 		gateways,
 		defaultGateway,
+		resolvedRegion,
 		defaultCurrency,
 		allowGatewaySwitching: allowSwitch,
 	};
@@ -181,8 +306,13 @@ export async function createPlatformCheckoutSession(
 
 	const dodoEnabled = dodoFlag.enabled && dodoConfigEnabled;
 	const razorpayEnabled = rzpFlag.enabled && razorpayConfigEnabled;
+	const { gateway: regionDefaultGateway } = await resolveRegionDefaultGateway(
+		db,
+		input.organizationId,
+		defaultGateway,
+	);
 	const selectedProvider: PlatformGatewayProvider =
-		input.provider ?? defaultGateway;
+		input.provider ?? regionDefaultGateway;
 
 	const sessionId = `pl_sess_${input.organizationId.slice(0, 8)}_${Date.now()}`;
 

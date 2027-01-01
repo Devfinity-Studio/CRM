@@ -13,7 +13,22 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
+import {
+	DEFAULT_REGION_GATEWAY_MAP,
+	PAYMENT_CONFIG_KEYS,
+	type PlatformGatewayProvider,
+} from "~/config/payments";
 import { api } from "~/trpc/react";
+
+const PRESET_REGIONS: Array<{ code: string; label: string }> = [
+	{ code: "IN", label: "India (IN)" },
+	{ code: "US", label: "United States (US)" },
+	{ code: "GB", label: "United Kingdom (GB)" },
+	{ code: "EU", label: "European Union (EU)" },
+	{ code: "AE", label: "UAE (AE)" },
+	{ code: "SG", label: "Singapore (SG)" },
+	{ code: "GLOBAL", label: "Rest of World (GLOBAL)" },
+];
 
 export default function GlobalSettingsPage() {
 	const utils = api.useUtils();
@@ -28,6 +43,18 @@ export default function GlobalSettingsPage() {
 
 	const [bannerEnabled, setBannerEnabled] = useState<boolean | null>(null);
 	const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+	const [customRegionCode, setCustomRegionCode] = useState("");
+	const syncGatewaysMutation = api.superadmin.syncDodoPlans.useMutation({
+		onSuccess: (res) => {
+			toast.success(
+				`Gateways synced (imported: ${res.importedCount}, pushed: ${res.pushedCount})`,
+			);
+			void utils.superadmin.getSystemConfigs.invalidate();
+		},
+		onError: (err) => {
+			toast.error(err.message || "Gateway sync failed");
+		},
+	});
 	const [maintenanceMsg, setMaintenanceMsg] = useState<string | null>(null);
 	const [signupFreeze, setSignupFreeze] = useState<boolean | null>(null);
 	const [trialDays, setTrialDays] = useState<string | null>(null);
@@ -405,6 +432,150 @@ export default function GlobalSettingsPage() {
 									})
 								}
 							/>
+						</div>
+
+						{/* Region-Wise Default Payment Gateway */}
+						<div className="border-t pt-4 sm:col-span-2 lg:col-span-4">
+							<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+								<div>
+									<Label className="text-sm font-semibold">
+										Region-Wise Default Payment Gateway
+									</Label>
+									<p className="text-muted-foreground text-xs">
+										Automatically select Dodo or Razorpay based on the
+										tenant&apos;s country/region, with automatic failover if
+										disabled.
+									</p>
+								</div>
+								<Button
+									disabled={syncGatewaysMutation.isPending}
+									onClick={() => syncGatewaysMutation.mutate()}
+									size="sm"
+									variant="outline"
+								>
+									{syncGatewaysMutation.isPending
+										? "Syncing Gateways..."
+										: "Sync Plans (Dodo ↔ Razorpay)"}
+								</Button>
+							</div>
+
+							{(() => {
+								const regionMap = getVal<
+									Record<string, PlatformGatewayProvider>
+								>(
+									PAYMENT_CONFIG_KEYS.REGION_GATEWAY_MAP,
+									DEFAULT_REGION_GATEWAY_MAP,
+								);
+								const presetCodes = new Set(PRESET_REGIONS.map((r) => r.code));
+								const extraCodes = Object.keys(regionMap).filter(
+									(c) => !presetCodes.has(c),
+								);
+								const allRegions = [
+									...PRESET_REGIONS,
+									...extraCodes.map((code) => ({
+										code,
+										label: `Region (${code})`,
+									})),
+								];
+
+								const updateRegion = (
+									code: string,
+									gw: PlatformGatewayProvider,
+								) => {
+									upsertConfig.mutate({
+										key: PAYMENT_CONFIG_KEYS.REGION_GATEWAY_MAP,
+										value: { ...regionMap, [code]: gw },
+										valueType: "json",
+										category: "billing",
+									});
+								};
+
+								const removeCustomRegion = (code: string) => {
+									const next = { ...regionMap };
+									delete next[code];
+									upsertConfig.mutate({
+										key: PAYMENT_CONFIG_KEYS.REGION_GATEWAY_MAP,
+										value: next,
+										valueType: "json",
+										category: "billing",
+									});
+								};
+
+								return (
+									<div className="space-y-3">
+										<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+											{allRegions.map((region) => {
+												const activeGw = regionMap[region.code] ?? "DODO";
+												const isCustom = !presetCodes.has(region.code);
+												return (
+													<div
+														className="flex flex-col justify-between gap-2 rounded-xl border p-3"
+														key={region.code}
+													>
+														<div className="flex items-center justify-between">
+															<Label className="text-xs font-semibold">
+																{region.label}
+															</Label>
+															{isCustom && (
+																<button
+																	className="text-muted-foreground hover:text-destructive text-[11px]"
+																	onClick={() =>
+																		removeCustomRegion(region.code)
+																	}
+																	type="button"
+																>
+																	Remove
+																</button>
+															)}
+														</div>
+														<div className="flex gap-1.5">
+															{(["DODO", "RAZORPAY"] as const).map((gw) => (
+																<Button
+																	className="flex-1 text-xs"
+																	key={gw}
+																	onClick={() => updateRegion(region.code, gw)}
+																	size="sm"
+																	variant={
+																		activeGw === gw ? "default" : "outline"
+																	}
+																>
+																	{gw}
+																</Button>
+															))}
+														</div>
+													</div>
+												);
+											})}
+										</div>
+
+										<div className="flex max-w-sm items-center gap-2 pt-1">
+											<Input
+												maxLength={6}
+												onChange={(e) =>
+													setCustomRegionCode(e.target.value.toUpperCase())
+												}
+												placeholder="Add country code (e.g. AU, CA)"
+												value={customRegionCode}
+											/>
+											<Button
+												onClick={() => {
+													const code = customRegionCode.trim().toUpperCase();
+													if (!code || code.length < 2) {
+														toast.error("Enter a valid 2-letter country code");
+														return;
+													}
+													updateRegion(code, "DODO");
+													setCustomRegionCode("");
+												}}
+												size="sm"
+												variant="outline"
+											>
+												Add Region
+											</Button>
+										</div>
+									</div>
+								);
+							})()}
 						</div>
 					</CardContent>
 				</Card>

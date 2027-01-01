@@ -46,4 +46,18 @@ export const PAYMENT_CONFIG_KEYS = {
 	DEFAULT_PLATFORM_GATEWAY: "billing.default_platform_gateway",
 	DEFAULT_PLATFORM_CURRENCY: "billing.default_platform_currency",
 	ALLOW_GATEWAY_SWITCHING: "billing.allow_gateway_switching",
+	REGION_GATEWAY_MAP: "billing.region_gateway_map",
 } as const;
+
+export const DEFAULT_REGION_GATEWAY_MAP: Record<
+	string,
+	PlatformGatewayProvider
+> = {
+	IN: "RAZORPAY",
+	US: "DODO",
+	GB: "DODO",
+	EU: "DODO",
+	AE: "DODO",
+	SG: "DODO",
+	GLOBAL: "DODO",
+};

@@ -1582,11 +1582,11 @@ export const billingRouter = createTRPCRouter({
 	}),
 
 	getAvailablePlans: protectedProcedure.query(async ({ ctx }) => {
-		const { autoSyncPlansFromDodo } = await import(
-			"~/server/payments/dodo-plan-sync"
+		const { autoSyncPlansAcrossGateways } = await import(
+			"~/server/payments/gateway-sync"
 		);
 		const { getSystemConfig } = await import("~/server/config/runtime-config");
-		await autoSyncPlansFromDodo(ctx.db);
+		await autoSyncPlansAcrossGateways(ctx.db);
 		const [plans, quotaMap, featureMap] = await Promise.all([
 			ctx.db.query.subscriptionPlans.findMany({
 				where: eq(subscriptionPlans.isActive, true),

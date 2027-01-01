@@ -134,3 +134,99 @@ export function validateRazorpayWebhookSignature(
 		return false;
 	}
 }
+
+export interface RazorpayPlanEntity {
+	id: string;
+	entity: "plan";
+	interval: number;
+	period: "daily" | "weekly" | "monthly" | "yearly";
+	item: {
+		id: string;
+		active: boolean;
+		name: string;
+		description?: string | null;
+		amount: number;
+		currency: string;
+	};
+	notes?: Record<string, string>;
+	created_at?: number;
+}
+
+/**
+ * Creates a Razorpay Subscription Plan via Razorpay REST API v1.
+ */
+export async function createRazorpayPlan(input: {
+	period: "monthly" | "yearly";
+	interval?: number;
+	name: string;
+	description?: string;
+	amountSubunits: number;
+	currency: string;
+	notes?: Record<string, string>;
+}): Promise<RazorpayPlanEntity> {
+	const cfg = getRazorpayConfig();
+	if (!cfg) {
+		throw new Error("Razorpay API credentials are not configured.");
+	}
+
+	const authHeader = Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString(
+		"base64",
+	);
+	const res = await fetch("https://api.razorpay.com/v1/plans", {
+		method: "POST",
+		headers: {
+			Authorization: `Basic ${authHeader}`,
+			"Content-Type": "application/json",
+		},
+		body: JSON.stringify({
+			period: input.period,
+			interval: input.interval ?? 1,
+			item: {
+				name: input.name.slice(0, 120),
+				description: (input.description || input.name).slice(0, 255),
+				amount: Math.max(100, Math.round(input.amountSubunits)),
+				currency: input.currency.toUpperCase(),
+			},
+			notes: input.notes ?? {},
+		}),
+	});
+
+	if (!res.ok) {
+		const errText = await res.text();
+		throw new Error(
+			`Razorpay plan creation failed (${res.status}): ${errText}`,
+		);
+	}
+
+	return (await res.json()) as RazorpayPlanEntity;
+}
+
+/**
+ * Lists Razorpay Subscription Plans via Razorpay REST API v1.
+ */
+export async function listRazorpayPlans(
+	count = 100,
+): Promise<RazorpayPlanEntity[]> {
+	const cfg = getRazorpayConfig();
+	if (!cfg) {
+		return [];
+	}
+
+	const authHeader = Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString(
+		"base64",
+	);
+	const res = await fetch(`https://api.razorpay.com/v1/plans?count=${count}`, {
+		method: "GET",
+		headers: {
+			Authorization: `Basic ${authHeader}`,
+		},
+	});
+
+	if (!res.ok) {
+		const errText = await res.text();
+		throw new Error(`Razorpay plan list failed (${res.status}): ${errText}`);
+	}
+
+	const data = (await res.json()) as { items?: RazorpayPlanEntity[] };
+	return data.items ?? [];
+}
