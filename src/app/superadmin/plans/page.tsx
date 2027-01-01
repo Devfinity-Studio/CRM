@@ -108,11 +108,11 @@ export default function PlansPage() {
 	const syncDodoMutation = api.superadmin.syncDodoPlans.useMutation({
 		onSuccess: (res) => {
 			toast.success(
-				`Synced with Dodo: ${res.importedCount} imported, ${res.pushedCount} pushed (${res.totalDodoProducts} Dodo products)`,
+				`3-Way Sync Complete: ${res.importedCount} imported, ${res.pushedCount} pushed (${res.totalDodoProducts} Dodo, ${res.totalRazorpayPlans} Razorpay)`,
 			);
 			utils.superadmin.getPlans.invalidate();
 		},
-		onError: (err) => toast.error(err.message || "Dodo sync failed"),
+		onError: (err) => toast.error(err.message || "Gateway sync failed"),
 	});
 
 	const toggleVisibilityMutation = api.superadmin.updatePlan.useMutation({
@@ -276,7 +276,9 @@ export default function PlansPage() {
 						onClick={() => syncDodoMutation.mutate()}
 						variant="outline"
 					>
-						{syncDodoMutation.isPending ? "Syncing Dodo..." : "Sync with Dodo"}
+						{syncDodoMutation.isPending
+							? "Syncing Gateways..."
+							: "Sync Gateways (Dodo ↔ Razorpay)"}
 					</Button>
 					<Button
 						className="min-h-[44px] gap-2 font-medium"
@@ -539,10 +541,38 @@ export default function PlansPage() {
 									</div>
 								</div>
 							</CardContent>
-							<CardFooter className="border-border/40 flex items-center justify-between border-t pt-4">
-								<Badge variant={plan.isActive ? "default" : "secondary"}>
-									{plan.isActive ? "Active & Visible" : "Hidden / Archived"}
-								</Badge>
+							<CardFooter className="border-border/40 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+								<div className="flex flex-wrap items-center gap-1.5">
+									<Badge variant={plan.isActive ? "default" : "secondary"}>
+										{plan.isActive ? "Active & Visible" : "Hidden / Archived"}
+									</Badge>
+									{(plan.priceMonthly > 0 || plan.priceYearly > 0) && (
+										<>
+											<Badge
+												className={
+													plan.dodoSynced
+														? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+														: "text-muted-foreground"
+												}
+												variant="outline"
+											>
+												{plan.dodoSynced ? "Dodo Synced" : "Dodo Pending"}
+											</Badge>
+											<Badge
+												className={
+													plan.razorpaySynced
+														? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+														: "text-muted-foreground"
+												}
+												variant="outline"
+											>
+												{plan.razorpaySynced
+													? "Razorpay Synced"
+													: "Razorpay Pending"}
+											</Badge>
+										</>
+									)}
+								</div>
 								<Button
 									disabled={toggleVisibilityMutation.isPending}
 									onClick={() =>

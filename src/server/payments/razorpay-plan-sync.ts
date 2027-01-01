@@ -16,6 +16,7 @@ import {
 export type RazorpayPlanMap = Record<
 	string,
 	{
+		planName?: string;
 		monthlyPlanId?: string;
 		yearlyPlanId?: string;
 		monthlyAmountSubunits?: number;
@@ -70,6 +71,7 @@ export async function syncPlanToRazorpay(
 		return { synced: false };
 	}
 	if (plan.isActive === false) {
+		await removePlanFromRazorpayMapping(db, plan.id);
 		return { synced: false };
 	}
 	if (plan.priceMonthly <= 0 && plan.priceYearly <= 0) {
@@ -92,10 +94,15 @@ export async function syncPlanToRazorpay(
 	const entry = { ...(map[plan.id] || {}) };
 	let changed = false;
 
+	const nameChanged =
+		entry.planName !== undefined && entry.planName !== plan.name;
+
 	const monthlySubunits = Math.round(plan.priceMonthly * 100);
 	if (
 		plan.priceMonthly > 0 &&
-		(!entry.monthlyPlanId || entry.monthlyAmountSubunits !== monthlySubunits)
+		(!entry.monthlyPlanId ||
+			entry.monthlyAmountSubunits !== monthlySubunits ||
+			nameChanged)
 	) {
 		const created = await createRazorpayPlan({
 			period: "monthly",
@@ -111,13 +118,16 @@ export async function syncPlanToRazorpay(
 		});
 		entry.monthlyPlanId = created.id;
 		entry.monthlyAmountSubunits = monthlySubunits;
+		entry.planName = plan.name;
 		changed = true;
 	}
 
 	const yearlySubunits = Math.round(plan.priceYearly * 100);
 	if (
 		plan.priceYearly > 0 &&
-		(!entry.yearlyPlanId || entry.yearlyAmountSubunits !== yearlySubunits)
+		(!entry.yearlyPlanId ||
+			entry.yearlyAmountSubunits !== yearlySubunits ||
+			nameChanged)
 	) {
 		const created = await createRazorpayPlan({
 			period: "yearly",
@@ -133,6 +143,7 @@ export async function syncPlanToRazorpay(
 		});
 		entry.yearlyPlanId = created.id;
 		entry.yearlyAmountSubunits = yearlySubunits;
+		entry.planName = plan.name;
 		changed = true;
 	}
 
@@ -247,10 +258,33 @@ export async function syncPlansWithRazorpay(
 				existingPlans.push(created);
 				importedPlans.push(created);
 			}
+		} else {
+			const nextName = cleanName || matched.name;
+			const nextMonthly = isYearly ? matched.priceMonthly : amountMain;
+			const nextYearly = isYearly ? amountMain : matched.priceYearly;
+			if (
+				matched.name !== nextName ||
+				matched.priceMonthly !== nextMonthly ||
+				matched.priceYearly !== nextYearly
+			) {
+				const [updated] = await db
+					.update(subscriptionPlans)
+					.set({
+						name: nextName,
+						priceMonthly: nextMonthly,
+						priceYearly: nextYearly,
+					})
+					.where(eq(subscriptionPlans.id, matched.id))
+					.returning();
+				if (updated) {
+					matched = updated;
+					importedPlans.push(updated);
+				}
+			}
 		}
 
 		if (matched) {
-			const entry = { ...(map[matched.id] || {}) };
+			const entry = { ...(map[matched.id] || {}), planName: matched.name };
 			if (isYearly) {
 				entry.yearlyPlanId = rp.id;
 				entry.yearlyAmountSubunits = rp.item.amount;

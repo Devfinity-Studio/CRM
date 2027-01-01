@@ -348,7 +348,7 @@ export const superadminRouter = createTRPCRouter({
 			// Graceful fallback for unit tests with minimal DB mocks
 		}
 
-		const [quotaMap, featureMap] = await Promise.all([
+		const [quotaMap, featureMap, dodoMap, razorpayMap] = await Promise.all([
 			getSystemConfig<Record<string, Record<string, number>>>(
 				ctx.db,
 				"billing.plan_quota_limits",
@@ -359,6 +359,24 @@ export const superadminRouter = createTRPCRouter({
 				"billing.plan_feature_flags",
 				{},
 			).catch(() => ({}) as Record<string, Record<string, boolean>>),
+			getSystemConfig<
+				Record<string, { monthlyProductId?: string; yearlyProductId?: string }>
+			>(ctx.db, "billing.dodo_product_map", {}).catch(
+				() =>
+					({}) as Record<
+						string,
+						{ monthlyProductId?: string; yearlyProductId?: string }
+					>,
+			),
+			getSystemConfig<
+				Record<string, { monthlyPlanId?: string; yearlyPlanId?: string }>
+			>(ctx.db, "billing.razorpay_plan_map", {}).catch(
+				() =>
+					({}) as Record<
+						string,
+						{ monthlyPlanId?: string; yearlyPlanId?: string }
+					>,
+			),
 		]);
 
 		return plans.map((plan) => {
@@ -372,6 +390,14 @@ export const superadminRouter = createTRPCRouter({
 			}
 			const savedQuotas = quotaMap[plan.id] ?? {};
 			const savedFeatures = featureMap[plan.id] ?? {};
+			const dodoEntry = dodoMap?.[plan.id];
+			const rzpEntry = razorpayMap?.[plan.id];
+			const dodoSynced = Boolean(
+				dodoEntry?.monthlyProductId || dodoEntry?.yearlyProductId,
+			);
+			const razorpaySynced = Boolean(
+				rzpEntry?.monthlyPlanId || rzpEntry?.yearlyPlanId,
+			);
 			const maxAdminSeats = savedQuotas.maxAdminSeats ?? 1;
 			const maxMemberSeats =
 				savedQuotas.maxMemberSeats ?? Math.max(0, (plan.maxUsers ?? 5) - 1);
@@ -397,6 +423,8 @@ export const superadminRouter = createTRPCRouter({
 					(plan.priceMonthly > 0 || plan.priceYearly > 0),
 				activeTenantsCount,
 				activeUsersCount,
+				dodoSynced,
+				razorpaySynced,
 			};
 		});
 	}),

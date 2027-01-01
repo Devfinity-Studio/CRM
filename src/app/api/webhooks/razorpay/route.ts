@@ -1,7 +1,6 @@
+import { eq } from "drizzle-orm";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { type NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { validateRazorpayWebhookSignature } from "~/server/payments/razorpay-client";
 import { db } from "~/server/db";
 import {
 	organizations,
@@ -9,6 +8,7 @@ import {
 	subscriptionPlans,
 	subscriptions,
 } from "~/server/db/schema";
+import { validateRazorpayWebhookSignature } from "~/server/payments/razorpay-client";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,9 @@ export async function POST(req: NextRequest) {
 		// 1. Raw-body HMAC Signature Verification
 		const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
 		if (!webhookSecret && process.env.NODE_ENV === "production") {
-			console.error("[Razorpay Webhook] Missing RAZORPAY_WEBHOOK_SECRET in production");
+			console.error(
+				"[Razorpay Webhook] Missing RAZORPAY_WEBHOOK_SECRET in production",
+			);
 			return NextResponse.json(
 				{ error: "Webhook configuration error" },
 				{ status: 500 },
@@ -28,9 +30,15 @@ export async function POST(req: NextRequest) {
 		}
 
 		if (webhookSecret) {
-			const isValid = validateRazorpayWebhookSignature(rawBody, signature, webhookSecret);
+			const isValid = validateRazorpayWebhookSignature(
+				rawBody,
+				signature,
+				webhookSecret,
+			);
 			if (!isValid) {
-				console.error("[Razorpay Webhook] Cryptographic signature check failed");
+				console.error(
+					"[Razorpay Webhook] Cryptographic signature check failed",
+				);
 				return NextResponse.json(
 					{ error: "Invalid webhook signature" },
 					{ status: 401 },
@@ -61,7 +69,9 @@ export async function POST(req: NextRequest) {
 			event.notes ||
 			{};
 		const organizationId = notes.organizationId || notes.organization_id;
-		const targetPlanCode = String(notes.planCode || notes.plan_code || "PRO").toUpperCase();
+		const targetPlanCode = String(
+			notes.planCode || notes.plan_code || "PRO",
+		).toUpperCase();
 
 		// 3. Atomic Deduplication & Tier Upgrade inside a single transaction
 		try {
@@ -93,7 +103,10 @@ export async function POST(req: NextRequest) {
 						const [createdPlan] = await tx
 							.insert(subscriptionPlans)
 							.values({
-								name: targetPlanCode === "ENTERPRISE" ? "Enterprise Tier" : "Pro Growth Tier",
+								name:
+									targetPlanCode === "ENTERPRISE"
+										? "Enterprise Tier"
+										: "Pro Growth Tier",
 								code: targetPlanCode,
 								priceMonthly: targetPlanCode === "ENTERPRISE" ? 7999 : 2499,
 								priceYearly: targetPlanCode === "ENTERPRISE" ? 79990 : 24990,
@@ -139,6 +152,18 @@ export async function POST(req: NextRequest) {
 							});
 						}
 					}
+				} else if (
+					(eventType === "subscription.cancelled" ||
+						eventType === "subscription.halted" ||
+						eventType === "subscription.completed") &&
+					organizationId
+				) {
+					const nextStatus =
+						eventType === "subscription.halted" ? "PAST_DUE" : "CANCELED";
+					await tx
+						.update(subscriptions)
+						.set({ status: nextStatus })
+						.where(eq(subscriptions.organizationId, organizationId));
 				}
 			});
 		} catch (dbError: any) {
@@ -149,7 +174,11 @@ export async function POST(req: NextRequest) {
 				String(dbError?.message || "").includes("unique")
 			) {
 				return NextResponse.json(
-					{ received: true, duplicate: true, message: "Duplicate webhook ignored" },
+					{
+						received: true,
+						duplicate: true,
+						message: "Duplicate webhook ignored",
+					},
 					{ status: 200 },
 				);
 			}
@@ -161,7 +190,10 @@ export async function POST(req: NextRequest) {
 			try {
 				revalidateTag(`tenant:${organizationId}`);
 				revalidateTag(`tenant-subscription:${organizationId}`);
+				revalidateTag(`tenant-entitlements-${organizationId}`);
 				revalidatePath("/dashboard");
+				revalidatePath("/settings/billing");
+				revalidatePath("/upgrade");
 			} catch {
 				// Revalidation gracefully ignored in non-edge contexts
 			}

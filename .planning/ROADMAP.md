@@ -34,6 +34,12 @@
   - **Requirements**: REQ-76-01 (Typed Payment & Feature Configs), REQ-76-02 (Dodo + Razorpay Live Checkout & Verification), REQ-76-03 (ConfigCat + 5-Layer UI/API Gating), REQ-76-04 (SuperAdmin Gateway & Integrations Controls)
   - **Plans**: 1 plan (completed)
     - [x] 76-01: Link Dodo & Razorpay checkouts and unify ConfigCat/Admin feature gating
+- [x] **Phase 77: 3-Way Gateway Sync (SuperAdmin ↔ Dodo Payments ↔ Razorpay)**
+  - **Goal**: Guarantee full 3-way plan, price, feature, and subscription lifecycle synchronization across SuperAdmin, Dodo Payments, and Razorpay, with per-plan sync status visibility and automated test verification.
+  - **Depends on**: Phase 76
+  - **Requirements**: REQ-77-01 (Razorpay & Dodo Bidirectional Plan/Price/Name Sync), REQ-77-02 (Webhook Lifecycle & Cache Invalidation Parity), REQ-77-03 (SuperAdmin 3-Way Sync Status UI), REQ-77-04 (End-to-End 3-Way Sync Verification)
+  - **Plans**: 1 plan (completed)
+    - [x] 77-01: Harden 3-way sync, webhook lifecycle parity, and SuperAdmin sync status UI
 
 ### Milestone 24: Monetization, Portal & Customer Experience (Completed)
 
