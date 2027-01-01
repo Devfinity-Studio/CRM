@@ -1,13 +1,17 @@
 "use client";
 
 import {
+	AlertTriangle,
 	ArrowRight,
 	Check,
 	CheckCircle2,
 	CreditCard,
 	ExternalLink,
 	Loader2,
+	Receipt,
+	RefreshCw,
 	ShieldCheck,
+	XCircle,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -22,6 +26,14 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "~/components/ui/dialog";
 import { Progress } from "~/components/ui/progress";
 import { formatPlanPrice, resolveDefaultCurrency } from "~/lib/geo-currency";
 import { api } from "~/trpc/react";
@@ -40,12 +52,16 @@ export default function SettingsBillingPage() {
 		"yearly",
 	);
 	const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+	const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+	const [cancelImmediate, setCancelImmediate] = useState(false);
 
 	const {
 		data: subData,
 		isLoading: isLoadingSub,
 		refetch: refetchSub,
 	} = api.billing.getPlatformSubscription.useQuery();
+
+	const paymentHistoryQuery = api.billing.getPlatformPaymentHistory.useQuery();
 
 	const { data: availablePlans, isLoading: isLoadingPlans } =
 		api.billing.getAvailablePlans.useQuery();
@@ -193,7 +209,40 @@ export default function SettingsBillingPage() {
 				window.location.href = data.portalUrl;
 			}
 		},
+		onError: (err) => {
+			toast.error(err.message || "Failed to open Customer Portal");
+		},
 	});
+
+	const updatePaymentMethodMutation =
+		api.billing.updatePlatformPaymentMethod.useMutation({
+			onSuccess: (data) => {
+				if (data.url) {
+					window.location.href = data.url;
+				}
+			},
+			onError: (err) => {
+				toast.error(err.message || "Failed to update payment method");
+			},
+		});
+
+	const cancelSubscriptionMutation =
+		api.billing.cancelPlatformSubscription.useMutation({
+			onSuccess: () => {
+				toast.success(
+					cancelImmediate
+						? "Subscription cancelled immediately"
+						: "Subscription will cancel at the end of the current period",
+				);
+				setCancelDialogOpen(false);
+				void utils.billing.getPlatformSubscription.invalidate();
+				void utils.dashboard.getLayoutData.invalidate();
+				void utils.billing.getPlatformPaymentHistory.invalidate();
+			},
+			onError: (err) => {
+				toast.error(err.message || "Failed to cancel subscription");
+			},
+		});
 
 	const handleUpgrade = (planId: string) => {
 		setSelectedPlanId(planId);
@@ -207,6 +256,18 @@ export default function SettingsBillingPage() {
 	const handleOpenPortal = () => {
 		portalMutation.mutate({
 			returnUrl: window.location.href,
+		});
+	};
+
+	const handleChangePaymentMethod = () => {
+		updatePaymentMethodMutation.mutate({
+			returnUrl: window.location.href,
+		});
+	};
+
+	const handleConfirmCancel = () => {
+		cancelSubscriptionMutation.mutate({
+			immediate: cancelImmediate,
 		});
 	};
 
@@ -294,7 +355,7 @@ export default function SettingsBillingPage() {
 							</CardDescription>
 						</div>
 
-						<div className="flex items-center gap-2">
+						<div className="flex flex-wrap items-center gap-2">
 							<Button
 								className="border-border/80 text-foreground hover:bg-muted rounded-2xl text-xs font-medium sm:text-sm"
 								disabled={portalMutation.isPending}
@@ -309,6 +370,34 @@ export default function SettingsBillingPage() {
 								Manage in Customer Portal
 								<ExternalLink className="ml-1.5 h-3.5 w-3.5 opacity-60" />
 							</Button>
+							<Button
+								className="border-border/80 text-foreground hover:bg-muted rounded-2xl text-xs font-medium sm:text-sm"
+								disabled={updatePaymentMethodMutation.isPending}
+								onClick={handleChangePaymentMethod}
+								variant="outline"
+							>
+								{updatePaymentMethodMutation.isPending ? (
+									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+								) : (
+									<RefreshCw className="text-primary mr-2 h-4 w-4" />
+								)}
+								Change Payment Method
+							</Button>
+							{(subscription?.status === "ACTIVE" ||
+								subscription?.status === "TRIALING") && (
+								<Button
+									className="rounded-2xl border-rose-500/30 text-xs font-medium text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 sm:text-sm dark:text-rose-400 dark:hover:text-rose-300"
+									disabled={cancelSubscriptionMutation.isPending}
+									onClick={() => {
+										setCancelImmediate(false);
+										setCancelDialogOpen(true);
+									}}
+									variant="outline"
+								>
+									<XCircle className="mr-2 h-4 w-4" />
+									Cancel Subscription
+								</Button>
+							)}
 						</div>
 					</div>
 				</CardHeader>
@@ -425,6 +514,186 @@ export default function SettingsBillingPage() {
 					</div>
 				</CardContent>
 			</Card>
+
+			{/* Payment History */}
+			<Card className="border-border/70 rounded-3xl border shadow-xs">
+				<CardHeader className="pb-4">
+					<div className="flex items-center justify-between gap-2">
+						<div>
+							<CardTitle className="flex items-center gap-2 text-lg font-semibold">
+								<Receipt className="text-primary h-5 w-5" />
+								Payment History
+							</CardTitle>
+							<CardDescription>
+								Recent subscription charges, renewals, and gateway events.
+							</CardDescription>
+						</div>
+						<Button
+							className="rounded-xl text-xs"
+							disabled={paymentHistoryQuery.isFetching}
+							onClick={() => void paymentHistoryQuery.refetch()}
+							size="sm"
+							variant="outline"
+						>
+							{paymentHistoryQuery.isFetching ? (
+								<Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+							) : (
+								<RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+							)}
+							Refresh
+						</Button>
+					</div>
+				</CardHeader>
+				<CardContent>
+					{paymentHistoryQuery.isLoading ? (
+						<div className="flex items-center justify-center py-8">
+							<Loader2 className="text-primary h-6 w-6 animate-spin" />
+						</div>
+					) : !paymentHistoryQuery.data?.length ? (
+						<div className="border-border/60 bg-muted/20 flex flex-col items-center justify-center rounded-2xl border border-dashed py-8 text-center">
+							<Receipt className="text-muted-foreground/50 mb-2 h-8 w-8" />
+							<p className="text-sm font-medium">No payment history yet</p>
+							<p className="text-muted-foreground mt-1 text-xs">
+								Transactions will appear here after your first subscription
+								payment.
+							</p>
+						</div>
+					) : (
+						<div className="overflow-x-auto">
+							<table className="w-full text-left text-sm">
+								<thead>
+									<tr className="border-border/60 text-muted-foreground border-b text-xs tracking-wider uppercase">
+										<th className="py-2.5 pr-4 font-medium">Date</th>
+										<th className="py-2.5 pr-4 font-medium">Event</th>
+										<th className="py-2.5 pr-4 font-medium">Gateway</th>
+										<th className="py-2.5 pr-4 font-medium">Amount</th>
+										<th className="py-2.5 pr-4 font-medium">Status</th>
+										<th className="py-2.5 font-medium">Reference ID</th>
+									</tr>
+								</thead>
+								<tbody className="divide-border/50 divide-y">
+									{paymentHistoryQuery.data.map((item) => {
+										const formattedAmount =
+											item.amount !== null
+												? new Intl.NumberFormat("en-IN", {
+														style: "currency",
+														currency: item.currency || "INR",
+													}).format(item.amount)
+												: "—";
+										return (
+											<tr className="hover:bg-muted/30" key={item.id}>
+												<td className="py-3 pr-4 text-xs whitespace-nowrap">
+													{new Date(item.date).toLocaleDateString()}
+												</td>
+												<td className="py-3 pr-4 font-medium">
+													{item.eventType}
+												</td>
+												<td className="py-3 pr-4">
+													<Badge className="text-xs" variant="outline">
+														{item.gateway}
+													</Badge>
+												</td>
+												<td className="py-3 pr-4 font-medium tabular-nums">
+													{formattedAmount}
+												</td>
+												<td className="py-3 pr-4">
+													<Badge
+														className="text-xs"
+														variant={
+															item.status.toUpperCase() === "SUCCEEDED" ||
+															item.status.toUpperCase() === "PROCESSED" ||
+															item.status.toUpperCase() === "ACTIVE"
+																? "default"
+																: "secondary"
+														}
+													>
+														{item.status}
+													</Badge>
+												</td>
+												<td className="text-muted-foreground py-3 font-mono text-xs">
+													{item.referenceId}
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+					)}
+				</CardContent>
+			</Card>
+
+			{/* Cancel Subscription Confirmation Dialog */}
+			<Dialog onOpenChange={setCancelDialogOpen} open={cancelDialogOpen}>
+				<DialogContent className="rounded-3xl sm:max-w-md">
+					<DialogHeader>
+						<DialogTitle className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+							<AlertTriangle className="h-5 w-5" />
+							Cancel Subscription
+						</DialogTitle>
+						<DialogDescription>
+							Choose whether to keep access until the end of your current
+							billing cycle or cancel immediately.
+						</DialogDescription>
+					</DialogHeader>
+					<div className="space-y-3 py-2">
+						<label className="border-border/70 hover:bg-muted/40 flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5">
+							<input
+								checked={!cancelImmediate}
+								className="mt-1"
+								name="cancelMode"
+								onChange={() => setCancelImmediate(false)}
+								type="radio"
+							/>
+							<div>
+								<p className="text-sm font-medium">
+									Cancel at end of billing period
+								</p>
+								<p className="text-muted-foreground text-xs">
+									You retain full access to your current plan features until
+									your renewal date.
+								</p>
+							</div>
+						</label>
+						<label className="border-border/70 hover:bg-muted/40 flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5">
+							<input
+								checked={cancelImmediate}
+								className="mt-1"
+								name="cancelMode"
+								onChange={() => setCancelImmediate(true)}
+								type="radio"
+							/>
+							<div>
+								<p className="text-sm font-medium text-rose-600 dark:text-rose-400">
+									Cancel immediately
+								</p>
+								<p className="text-muted-foreground text-xs">
+									Ends your subscription right away and reverts your workspace
+									to the Free tier.
+								</p>
+							</div>
+						</label>
+					</div>
+					<DialogFooter className="gap-2 sm:gap-0">
+						<Button
+							onClick={() => setCancelDialogOpen(false)}
+							variant="outline"
+						>
+							Keep Subscription
+						</Button>
+						<Button
+							disabled={cancelSubscriptionMutation.isPending}
+							onClick={handleConfirmCancel}
+							variant="destructive"
+						>
+							{cancelSubscriptionMutation.isPending && (
+								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+							)}
+							Confirm Cancellation
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 
 			{/* Available Plans & Upgrade Grid */}
 			<div className="space-y-6">

@@ -7,9 +7,12 @@ import {
 	isValidInvoiceTransition,
 } from "~/server/api/services/invoice-state-machine";
 import {
+	cancelPlatformSubscription,
 	createPlatformCheckoutSession,
 	createPlatformCustomerPortalSession,
+	createPlatformUpdatePaymentMethodSession,
 	getAvailablePlatformGateways,
+	getPlatformPaymentHistory,
 	reconcileDodoPlatformReturn,
 	verifyRazorpayPlatformPayment,
 } from "~/server/api/services/platform-billing";
@@ -1712,4 +1715,39 @@ export const billingRouter = createTRPCRouter({
 				input.returnUrl,
 			);
 		}),
+
+	cancelPlatformSubscription: protectedProcedure
+		.input(
+			z.object({
+				immediate: z.boolean().default(false),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			return cancelPlatformSubscription(
+				ctx.db,
+				tenant.organizationId,
+				input.immediate,
+			);
+		}),
+
+	updatePlatformPaymentMethod: protectedProcedure
+		.input(
+			z.object({
+				returnUrl: z.string().url(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			return createPlatformUpdatePaymentMethodSession(
+				ctx.db,
+				tenant.organizationId,
+				input.returnUrl,
+			);
+		}),
+
+	getPlatformPaymentHistory: protectedProcedure.query(async ({ ctx }) => {
+		const tenant = await resolveTenantContext(ctx);
+		return getPlatformPaymentHistory(ctx.db, tenant.organizationId);
+	}),
 });

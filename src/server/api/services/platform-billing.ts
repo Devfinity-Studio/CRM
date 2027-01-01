@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { revalidatePath, revalidateTag } from "next/cache";
 import {
@@ -625,17 +625,35 @@ export async function createPlatformCustomerPortalSession(
 	organizationId: string,
 	returnUrl: string,
 ): Promise<{ portalUrl: string }> {
-	const org = await db.query.organizations.findFirst({
-		where: eq(organizations.id, organizationId),
-	});
+	const [org, sub] = await Promise.all([
+		db.query.organizations.findFirst({
+			where: eq(organizations.id, organizationId),
+		}),
+		db.query.subscriptions?.findFirst?.({
+			where: eq(subscriptions.organizationId, organizationId),
+		}) ?? Promise.resolve(undefined),
+	]);
 
 	if (!org) {
 		throw new Error("Organization not found.");
 	}
 
-	const customerId = (org as Record<string, unknown>).dodoCustomerId as
-		| string
-		| undefined;
+	const subAny = sub as Record<string, unknown> | undefined;
+	let customerId =
+		((org as Record<string, unknown>).dodoCustomerId as string | undefined) ||
+		(subAny?.dodoCustomerId as string | undefined);
+
+	if (!customerId && subAny?.dodoSubscriptionId && isDodoConfigured()) {
+		try {
+			const client = getDodoClient();
+			const dodoSub = await client.subscriptions.retrieve(
+				String(subAny.dodoSubscriptionId),
+			);
+			customerId = dodoSub?.customer?.customer_id;
+		} catch {
+			// Ignore lookup failure
+		}
+	}
 
 	if (customerId && isDodoConfigured()) {
 		try {
@@ -653,6 +671,226 @@ export async function createPlatformCustomerPortalSession(
 
 	// Fallback returnUrl if portal session cannot be generated
 	return { portalUrl: `${returnUrl}?portal=unavailable` };
+}
+
+/**
+ * Cancels the organization's active platform subscription (either immediately
+ * or at the end of the current billing period) and syncs with Dodo Payments.
+ */
+export async function cancelPlatformSubscription(
+	db: PostgresJsDatabase<typeof schema>,
+	organizationId: string,
+	immediate = false,
+): Promise<{
+	cancelled: boolean;
+	status: string;
+	effectiveAt?: Date | null;
+}> {
+	const sub = await db.query.subscriptions.findFirst({
+		where: eq(subscriptions.organizationId, organizationId),
+	});
+
+	if (!sub) {
+		throw new Error("No active subscription found for this workspace.");
+	}
+
+	const subAny = sub as Record<string, unknown>;
+	const dodoSubId = subAny.dodoSubscriptionId as string | undefined;
+
+	if (dodoSubId && isDodoConfigured()) {
+		try {
+			const client = getDodoClient();
+			await client.subscriptions.update(
+				dodoSubId,
+				immediate
+					? { status: "cancelled" }
+					: { cancel_at_next_billing_date: true },
+			);
+		} catch (err) {
+			console.error("[PlatformBilling] Failed to cancel in Dodo:", err);
+		}
+	}
+
+	if (immediate) {
+		const freePlan = await db.query.subscriptionPlans.findFirst({
+			where: eq(subscriptionPlans.priceMonthly, 0),
+		});
+
+		await db.transaction(async (tx) => {
+			await tx
+				.update(subscriptions)
+				.set({
+					status: "CANCELED",
+					...(freePlan ? { planId: freePlan.id } : {}),
+				})
+				.where(eq(subscriptions.id, sub.id));
+
+			await tx
+				.update(organizations)
+				.set({
+					planId: freePlan ? freePlan.id : null,
+				})
+				.where(eq(organizations.id, organizationId));
+		});
+	} else {
+		await db
+			.update(subscriptions)
+			.set({ status: "CANCELED" })
+			.where(eq(subscriptions.id, sub.id));
+	}
+
+	try {
+		revalidateTag(`tenant-entitlements-${organizationId}`);
+		revalidatePath("/settings/billing");
+		revalidatePath("/dashboard");
+		revalidatePath("/upgrade");
+	} catch {
+		// Safe outside Next.js request lifecycle
+	}
+
+	return {
+		cancelled: true,
+		status: "CANCELED",
+		effectiveAt: immediate ? new Date() : sub.currentPeriodEnd,
+	};
+}
+
+/**
+ * Generates a hosted payment-method update link via Dodo Payments (or falls
+ * back to the Customer Portal session).
+ */
+export async function createPlatformUpdatePaymentMethodSession(
+	db: PostgresJsDatabase<typeof schema>,
+	organizationId: string,
+	returnUrl: string,
+): Promise<{ url: string }> {
+	const sub = await db.query.subscriptions.findFirst({
+		where: eq(subscriptions.organizationId, organizationId),
+	});
+	const subAny = sub as Record<string, unknown> | undefined;
+	const dodoSubId = subAny?.dodoSubscriptionId as string | undefined;
+
+	if (dodoSubId && isDodoConfigured()) {
+		try {
+			const client = getDodoClient();
+			const res = await client.subscriptions.updatePaymentMethod(dodoSubId, {
+				payment_method: { type: "new", return_url: returnUrl },
+			});
+			if (res?.payment_link) {
+				return { url: res.payment_link };
+			}
+		} catch (err) {
+			console.error(
+				"[PlatformBilling] Dodo updatePaymentMethod error (falling back to portal):",
+				err,
+			);
+		}
+	}
+
+	const portal = await createPlatformCustomerPortalSession(
+		db,
+		organizationId,
+		returnUrl,
+	);
+	return { url: portal.portalUrl };
+}
+
+export interface PlatformPaymentHistoryItem {
+	id: string;
+	date: string;
+	gateway: string;
+	eventType: string;
+	status: string;
+	amount: number | null;
+	currency: string | null;
+	referenceId: string;
+}
+
+/**
+ * Lists recent platform subscription payments for an organization from local
+ * webhook/verification logs enriched with live Dodo payment records when available.
+ */
+export async function getPlatformPaymentHistory(
+	db: PostgresJsDatabase<typeof schema>,
+	organizationId: string,
+): Promise<PlatformPaymentHistoryItem[]> {
+	const [events, sub] = await Promise.all([
+		db.query.paymentWebhookEvents.findMany({
+			where: eq(paymentWebhookEvents.organizationId, organizationId),
+			orderBy: [desc(paymentWebhookEvents.processedAt)],
+			limit: 25,
+		}),
+		db.query.subscriptions.findFirst({
+			where: eq(subscriptions.organizationId, organizationId),
+		}),
+	]);
+
+	const items: PlatformPaymentHistoryItem[] = [];
+	const seenIds = new Set<string>();
+
+	const subAny = sub as Record<string, unknown> | undefined;
+	const dodoSubId = subAny?.dodoSubscriptionId as string | undefined;
+	if (dodoSubId && isDodoConfigured()) {
+		try {
+			const client = getDodoClient();
+			for await (const p of client.payments.list({
+				subscription_id: dodoSubId,
+			})) {
+				const pAny = p as unknown as Record<string, unknown>;
+				const pid = String(pAny.payment_id ?? "");
+				if (!pid || seenIds.has(pid)) continue;
+				seenIds.add(pid);
+				items.push({
+					id: pid,
+					date: String(pAny.created_at ?? new Date().toISOString()),
+					gateway: "DODO",
+					eventType: "subscription.payment",
+					status: String(pAny.status ?? "succeeded").toUpperCase(),
+					amount:
+						typeof pAny.total_amount === "number"
+							? pAny.total_amount / 100
+							: null,
+					currency: pAny.currency ? String(pAny.currency).toUpperCase() : "INR",
+					referenceId: pid,
+				});
+			}
+		} catch {
+			// Fall back to local DB records cleanly
+		}
+	}
+
+	for (const ev of events) {
+		if (seenIds.has(ev.eventId)) continue;
+		seenIds.add(ev.eventId);
+		let parsedAmount: number | null = null;
+		let parsedCurrency: string | null = null;
+		try {
+			const raw = JSON.parse(ev.payload) as Record<string, any>;
+			const amt = raw?.data?.total_amount ?? raw?.total_amount ?? raw?.amount;
+			if (typeof amt === "number") parsedAmount = amt / 100;
+			parsedCurrency =
+				raw?.data?.currency ??
+				raw?.currency ??
+				(ev.gateway === "RAZORPAY" ? "INR" : null);
+		} catch {
+			// Ignore unparseable payload
+		}
+
+		items.push({
+			id: ev.id,
+			date: ev.processedAt.toISOString(),
+			gateway: ev.gateway,
+			eventType: ev.eventType,
+			status: ev.status,
+			amount: parsedAmount,
+			currency: parsedCurrency,
+			referenceId: ev.eventId,
+		});
+	}
+
+	return items.sort(
+		(a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+	);
 }
 
 /**
