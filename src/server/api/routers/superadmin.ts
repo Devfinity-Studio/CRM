@@ -4,6 +4,10 @@ import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { env } from "~/env";
+import {
+	FORMAT_TEMPLATE_PRESETS,
+	type TemplateLockConfig,
+} from "~/lib/document-formats";
 import { resolveAllFeatures } from "~/lib/features/registry";
 import { setMaintenanceMode } from "~/lib/redis";
 import { svix } from "~/lib/svix";
@@ -2272,5 +2276,108 @@ export const superadminRouter = createTRPCRouter({
 			});
 
 			return { success: true };
+		}),
+
+	getTemplateLocks: superAdminProcedure.query(async ({ ctx }) => {
+		const rawLocks = await getSystemConfig<Record<string, TemplateLockConfig>>(
+			ctx.db,
+			"billing.template_locks",
+			{},
+		);
+
+		return FORMAT_TEMPLATE_PRESETS.map((preset) => {
+			const override = rawLocks[preset.key];
+			const defaultMinPlan =
+				"defaultMinPlan" in preset && typeof preset.defaultMinPlan === "string"
+					? preset.defaultMinPlan
+					: preset.defaultLocked
+						? "PRO"
+						: "FREE";
+			return {
+				key: preset.key,
+				name: preset.name,
+				category: preset.category,
+				description: preset.description,
+				accentColor: preset.accentColor,
+				headerBg: preset.headerBg,
+				locked: override?.locked ?? preset.defaultLocked,
+				minPlanCode: override?.minPlanCode ?? defaultMinPlan,
+				allowEditing: override?.allowEditing ?? preset.defaultAllowEditing,
+			};
+		});
+	}),
+
+	updateTemplateLock: superAdminProcedure
+		.input(
+			z.object({
+				templateKey: z.string(),
+				locked: z.boolean(),
+				minPlanCode: z.string().optional(),
+				allowEditing: z.boolean(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const preset = FORMAT_TEMPLATE_PRESETS.find(
+				(p) => p.key === input.templateKey,
+			);
+			if (!preset) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Template preset not found",
+				});
+			}
+
+			const current = await getSystemConfig<Record<string, TemplateLockConfig>>(
+				ctx.db,
+				"billing.template_locks",
+				{},
+			);
+			const defaultMinPlan =
+				"defaultMinPlan" in preset && typeof preset.defaultMinPlan === "string"
+					? preset.defaultMinPlan
+					: preset.defaultLocked
+						? "PRO"
+						: "FREE";
+			const updated: Record<string, TemplateLockConfig> = {
+				...current,
+				[input.templateKey]: {
+					locked: input.locked,
+					minPlanCode: input.minPlanCode ?? defaultMinPlan,
+					allowEditing: input.allowEditing,
+				},
+			};
+
+			await ctx.db
+				.insert(systemConfig)
+				.values({
+					key: "billing.template_locks",
+					value: updated,
+					description:
+						"SuperAdmin plan locks and editing permissions for document store templates",
+					updatedBy: ctx.session.user.id,
+				})
+				.onConflictDoUpdate({
+					target: systemConfig.key,
+					set: {
+						value: updated,
+						updatedBy: ctx.session.user.id,
+						updatedAt: new Date(),
+					},
+				});
+
+			await invalidateSystemConfigCache(["billing.template_locks"]);
+
+			await logSuperAdminAction(ctx.db, {
+				actorId: ctx.session.user.id,
+				actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
+				action: "UPDATE_TEMPLATE_LOCK",
+				targetType: "SYSTEM_CONFIG",
+				targetId: input.templateKey,
+				metadata: {
+					afterState: updated[input.templateKey],
+				},
+			});
+
+			return { success: true, lock: updated[input.templateKey] };
 		}),
 });

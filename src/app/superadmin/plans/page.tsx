@@ -5,14 +5,18 @@ import {
 	Edit,
 	Eye,
 	EyeOff,
+	Gem,
 	GitMerge,
 	Layers,
+	LayoutTemplate,
 	Loader2,
+	Lock,
 	Plus,
 	RefreshCw,
 	Shield,
 	Sparkles,
 	Trash2,
+	Unlock,
 	X,
 } from "lucide-react";
 import type React from "react";
@@ -183,6 +187,16 @@ export default function PlansPage() {
 		},
 		onError: (err) => toast.error(err.message || "Gateway sync failed"),
 	});
+
+	const templateLocksQuery = api.superadmin.getTemplateLocks.useQuery();
+	const updateTemplateLockMutation =
+		api.superadmin.updateTemplateLock.useMutation({
+			onSuccess: () => {
+				toast.success("Template store permissions updated");
+				void utils.superadmin.getTemplateLocks.invalidate();
+			},
+			onError: (err) => toast.error(err.message),
+		});
 
 	const toggleVisibilityMutation = api.superadmin.updatePlan.useMutation({
 		onSuccess: (updated) => {
@@ -662,6 +676,102 @@ export default function PlansPage() {
 					</p>
 				)}
 			</div>
+
+			{/* Document Template Store Locks */}
+			<Card className="rounded-2xl">
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2 text-lg">
+						<LayoutTemplate className="text-primary h-5 w-5" />
+						Document Template Store Permissions
+					</CardTitle>
+					<CardDescription>
+						Lock templates behind paid plans (displayed with a{" "}
+						<Gem className="inline h-3.5 w-3.5 text-cyan-500" /> Diamond badge)
+						and control whether tenants can edit a template after selecting it.
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					{templateLocksQuery.isLoading ? (
+						<div className="flex items-center justify-center py-6">
+							<Loader2 className="text-primary h-5 w-5 animate-spin" />
+						</div>
+					) : (
+						<div className="grid gap-3 md:grid-cols-2">
+							{templateLocksQuery.data?.map((tpl) => (
+								<div
+									className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5"
+									key={tpl.key}
+								>
+									<div className="flex items-center gap-3">
+										<span
+											className="h-8 w-8 shrink-0 rounded-lg border"
+											style={{ backgroundColor: tpl.accentColor }}
+										/>
+										<div>
+											<div className="flex items-center gap-1.5 text-sm font-semibold">
+												<span>{tpl.name}</span>
+												{tpl.locked && (
+													<Gem className="h-3.5 w-3.5 text-cyan-500" />
+												)}
+											</div>
+											<p className="text-muted-foreground text-xs">
+												{tpl.category} • {tpl.description}
+											</p>
+										</div>
+									</div>
+
+									<div className="flex flex-wrap items-center gap-2">
+										<Button
+											disabled={updateTemplateLockMutation.isPending}
+											onClick={() =>
+												updateTemplateLockMutation.mutate({
+													templateKey: tpl.key,
+													locked: !tpl.locked,
+													minPlanCode: tpl.minPlanCode || "PRO",
+													allowEditing: tpl.allowEditing,
+												})
+											}
+											size="sm"
+											type="button"
+											variant={tpl.locked ? "default" : "outline"}
+										>
+											<Gem className="mr-1 h-3.5 w-3.5" />
+											{tpl.locked ? "Paid Plan Only" : "Free"}
+										</Button>
+
+										<Button
+											disabled={updateTemplateLockMutation.isPending}
+											onClick={() =>
+												updateTemplateLockMutation.mutate({
+													templateKey: tpl.key,
+													locked: tpl.locked,
+													minPlanCode: tpl.minPlanCode || "PRO",
+													allowEditing: !tpl.allowEditing,
+												})
+											}
+											size="sm"
+											type="button"
+											variant={tpl.allowEditing ? "outline" : "secondary"}
+										>
+											{tpl.allowEditing ? (
+												<>
+													<Unlock className="mr-1 h-3.5 w-3.5 text-emerald-500" />
+													Editable
+												</>
+											) : (
+												<>
+													<Lock className="mr-1 h-3.5 w-3.5 text-amber-500" />
+													Edit Locked
+												</>
+											)}
+										</Button>
+									</div>
+								</div>
+							))}
+						</div>
+					)}
+				</CardContent>
+			</Card>
 
 			{/* Create / Edit Dialog */}
 			<Dialog onOpenChange={setDialogOpen} open={dialogOpen}>

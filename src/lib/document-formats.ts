@@ -6,10 +6,44 @@ export type DocumentBuilderMode =
 	| "HTML"
 	| "MAPPED_PAGE";
 
+export type FormatBlockKind =
+	| "header"
+	| "doc_meta"
+	| "party_details"
+	| "line_items"
+	| "totals"
+	| "amount_in_words"
+	| "notes_terms"
+	| "signature"
+	| "footer"
+	| "custom_text"
+	| "custom_badge"
+	| "divider"
+	| "spacer"
+	| "custom_image";
+
 export interface FormatBlock {
 	id: string;
+	kind?: FormatBlockKind;
 	label: string;
 	enabled: boolean;
+	customText?: string;
+	subText?: string;
+	fontSize?: number;
+	fontWeight?: "normal" | "medium" | "semibold" | "bold";
+	textAlign?: "left" | "center" | "right";
+	textColor?: string;
+	bgColor?: string;
+	borderColor?: string;
+	borderWidth?: number;
+	borderRadius?: number;
+	padding?: number;
+	widthPercent?: number;
+	freeform?: boolean;
+	xPercent?: number;
+	yPercent?: number;
+	imageUrl?: string;
+	heightPx?: number;
 }
 
 export interface FormatFieldMapping {
@@ -39,36 +73,93 @@ export const DEFAULT_FORMAT_BLOCKS: FormatBlock[] = [
 	{ id: "footer", label: "Footer Banner / Legal Note", enabled: true },
 ];
 
+export interface TemplateLockConfig {
+	locked: boolean;
+	minPlanCode?: string;
+	allowEditing: boolean;
+}
+
 export const FORMAT_TEMPLATE_PRESETS = [
 	{
 		key: "classic_indigo",
 		name: "Classic Indigo",
+		category: "Business",
 		description: "Clean B2B layout with Indigo accent bar and structured grid.",
 		accentColor: "#4F46E5",
+		headerBg: "#EEF2FF",
+		defaultLocked: false,
+		defaultAllowEditing: true,
 	},
 	{
 		key: "modern_minimal",
 		name: "Modern Minimal",
+		category: "Minimal",
 		description: "Airy Swiss-style typography with subtle hairline dividers.",
 		accentColor: "#0F172A",
-	},
-	{
-		key: "gst_tax_pro",
-		name: "GST Tax Pro",
-		description: "Compliance-ready Indian GST layout with HSN/SAC & CGST/SGST.",
-		accentColor: "#0A84FF",
-	},
-	{
-		key: "executive_dark",
-		name: "Executive Header",
-		description: "Bold dark slate header band with high-contrast summary box.",
-		accentColor: "#1E293B",
+		headerBg: "#F8FAFC",
+		defaultLocked: false,
+		defaultAllowEditing: true,
 	},
 	{
 		key: "compact_receipt",
 		name: "Compact Statement",
+		category: "Compact",
 		description: "Condensed single-page layout ideal for quick quotes & bills.",
 		accentColor: "#059669",
+		headerBg: "#ECFDF5",
+		defaultLocked: false,
+		defaultAllowEditing: true,
+	},
+	{
+		key: "gst_tax_pro",
+		name: "GST Tax Pro",
+		category: "Compliance",
+		description: "Compliance-ready Indian GST layout with HSN/SAC & CGST/SGST.",
+		accentColor: "#0A84FF",
+		headerBg: "#EFF6FF",
+		defaultLocked: true,
+		defaultAllowEditing: true,
+	},
+	{
+		key: "executive_dark",
+		name: "Executive Header",
+		category: "Enterprise",
+		description: "Bold dark slate header band with high-contrast summary box.",
+		accentColor: "#1E293B",
+		headerBg: "#0F172A",
+		defaultLocked: true,
+		defaultAllowEditing: false,
+	},
+	{
+		key: "royal_gold",
+		name: "Royal Gold Boutique",
+		category: "Luxury",
+		description:
+			"Warm amber-gold accents tailored for agencies & consultancies.",
+		accentColor: "#B45309",
+		headerBg: "#FFFBEB",
+		defaultLocked: true,
+		defaultAllowEditing: true,
+	},
+	{
+		key: "tech_mono",
+		name: "SaaS & Tech Mono",
+		category: "Tech",
+		description: "Developer-first monospace metadata with crisp cyan borders.",
+		accentColor: "#0891B2",
+		headerBg: "#ECFEFF",
+		defaultLocked: true,
+		defaultAllowEditing: true,
+	},
+	{
+		key: "studio_editorial",
+		name: "Studio Editorial",
+		category: "Creative",
+		description: "Violet-accented studio proposal & creative retainer layout.",
+		accentColor: "#7C3AED",
+		headerBg: "#F5F3FF",
+		defaultLocked: true,
+		defaultAllowEditing: false,
 	},
 ] as const;
 
