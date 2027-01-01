@@ -376,34 +376,39 @@ export default function SettingsBillingPage() {
 								Manage in Customer Portal
 								<ExternalLink className="ml-1.5 h-3.5 w-3.5 opacity-60" />
 							</Button>
-							<Button
-								className="border-border/80 text-foreground hover:bg-muted rounded-2xl text-xs font-medium sm:text-sm"
-								disabled={updatePaymentMethodMutation.isPending}
-								onClick={handleChangePaymentMethod}
-								variant="outline"
-							>
-								{updatePaymentMethodMutation.isPending ? (
-									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-								) : (
-									<RefreshCw className="text-primary mr-2 h-4 w-4" />
+							{subscription &&
+								(subscription.status === "ACTIVE" ||
+									subscription.status === "TRIALING") &&
+								((currentPlan?.priceMonthly ?? 0) > 0 ||
+									(currentPlan?.priceYearly ?? 0) > 0) && (
+									<>
+										<Button
+											className="border-border/80 text-foreground hover:bg-muted rounded-2xl text-xs font-medium sm:text-sm"
+											disabled={updatePaymentMethodMutation.isPending}
+											onClick={handleChangePaymentMethod}
+											variant="outline"
+										>
+											{updatePaymentMethodMutation.isPending ? (
+												<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+											) : (
+												<RefreshCw className="text-primary mr-2 h-4 w-4" />
+											)}
+											Change Payment Method
+										</Button>
+										<Button
+											className="rounded-2xl border-rose-500/30 text-xs font-medium text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 sm:text-sm dark:text-rose-400 dark:hover:text-rose-300"
+											disabled={cancelSubscriptionMutation.isPending}
+											onClick={() => {
+												setCancelImmediate(false);
+												setCancelDialogOpen(true);
+											}}
+											variant="outline"
+										>
+											<XCircle className="mr-2 h-4 w-4" />
+											Cancel Subscription
+										</Button>
+									</>
 								)}
-								Change Payment Method
-							</Button>
-							{(subscription?.status === "ACTIVE" ||
-								subscription?.status === "TRIALING") && (
-								<Button
-									className="rounded-2xl border-rose-500/30 text-xs font-medium text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 sm:text-sm dark:text-rose-400 dark:hover:text-rose-300"
-									disabled={cancelSubscriptionMutation.isPending}
-									onClick={() => {
-										setCancelImmediate(false);
-										setCancelDialogOpen(true);
-									}}
-									variant="outline"
-								>
-									<XCircle className="mr-2 h-4 w-4" />
-									Cancel Subscription
-								</Button>
-							)}
 						</div>
 					</div>
 				</CardHeader>
