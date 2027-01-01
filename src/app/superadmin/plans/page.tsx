@@ -82,6 +82,7 @@ export default function PlansPage() {
 	const [hasDataExport, setHasDataExport] = useState(false);
 	const [hasWebhooks, setHasWebhooks] = useState(false);
 	const [hasApiKeys, setHasApiKeys] = useState(true);
+	const [hasQuotes, setHasQuotes] = useState(true);
 	const [hasOnlinePayments, setHasOnlinePayments] = useState(true);
 
 	const createMutation = api.superadmin.createPlan.useMutation({
@@ -163,6 +164,7 @@ export default function PlansPage() {
 		setHasDataExport(false);
 		setHasWebhooks(false);
 		setHasApiKeys(true);
+		setHasQuotes(true);
 		setHasOnlinePayments(true);
 	};
 
@@ -192,6 +194,7 @@ export default function PlansPage() {
 		setHasDataExport(plan.hasDataExport ?? false);
 		setHasWebhooks(plan.hasWebhooks ?? false);
 		setHasApiKeys(plan.hasApiKeys ?? true);
+		setHasQuotes(plan.hasQuotes ?? true);
 		setHasOnlinePayments(plan.online_invoice_payments ?? true);
 		setDialogOpen(true);
 	};
@@ -222,6 +225,7 @@ export default function PlansPage() {
 				hasDataExport,
 				hasWebhooks,
 				hasApiKeys,
+				hasQuotes,
 				online_invoice_payments: hasOnlinePayments,
 			});
 		} else {
@@ -247,6 +251,7 @@ export default function PlansPage() {
 				hasDataExport,
 				hasWebhooks,
 				hasApiKeys,
+				hasQuotes,
 				online_invoice_payments: hasOnlinePayments,
 			});
 		}
@@ -863,6 +868,15 @@ export default function PlansPage() {
 										type="checkbox"
 									/>
 									<span>Online Payment Gateways</span>
+								</label>
+								<label className="flex cursor-pointer items-center gap-2">
+									<input
+										checked={hasQuotes}
+										className="border-border text-primary rounded"
+										onChange={(e) => setHasQuotes(e.target.checked)}
+										type="checkbox"
+									/>
+									<span>Quotations &amp; E-Sign</span>
 								</label>
 							</div>
 						</div>

@@ -206,7 +206,7 @@ export async function getTenantEntitlements(
 					hasWebhooks:
 						savedFeatures.hasWebhooks ?? planAny.hasWebhooks ?? false,
 					hasApiKeys: savedFeatures.hasApiKeys ?? planAny.hasApiKeys ?? true,
-					hasQuotes: true,
+					hasQuotes: savedFeatures.hasQuotes ?? planAny.hasQuotes ?? true,
 					hasInvoicing: true,
 					hasAiInsights: false,
 					online_invoice_payments:

@@ -8,6 +8,7 @@ import {
 	ChevronRight,
 	ChevronsUpDown,
 	CreditCard,
+	FileText,
 	LayoutDashboard,
 	Lock,
 	LogOut,
@@ -189,13 +190,24 @@ export function DashboardLayout({
 					},
 				]
 			: []),
-		...(isAdminEnabled("hasInvoicing") || isAdminEnabled("hasQuotes")
+		...(isAdminEnabled("hasQuotes")
 			? [
 					{
-						label: "Invoices & Quotes",
+						label: "Quotations",
+						href: "/billing/quotes",
+						icon: FileText,
+						locked: isPlanLocked("hasQuotes"),
+						featureKey: "hasQuotes",
+					},
+				]
+			: []),
+		...(isAdminEnabled("hasInvoicing")
+			? [
+					{
+						label: "Invoices",
 						href: "/billing/invoices",
 						icon: CreditCard,
-						locked: isPlanLocked("hasInvoicing") && isPlanLocked("hasQuotes"),
+						locked: isPlanLocked("hasInvoicing"),
 						featureKey: "hasInvoicing",
 					},
 				]

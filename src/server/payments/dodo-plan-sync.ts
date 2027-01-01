@@ -108,6 +108,11 @@ const PLAN_FEATURE_ENTITLEMENTS = [
 		featureId: "has_api_keys",
 		name: "Developer API Keys",
 	},
+	{
+		planField: "hasQuotes",
+		featureId: "has_quotes",
+		name: "Quotations & E-Sign",
+	},
 ] as const;
 
 type PlanFeatureField = (typeof PLAN_FEATURE_ENTITLEMENTS)[number]["planField"];
@@ -184,6 +189,7 @@ export async function syncPlanToDodo(
 		hasDataExport?: boolean;
 		hasWebhooks?: boolean;
 		hasApiKeys?: boolean;
+		hasQuotes?: boolean;
 	},
 ): Promise<{
 	synced: boolean;
@@ -472,6 +478,7 @@ export async function syncPlansWithDodo(
 						hasDataExport: productFeatureIds.has("has_data_export"),
 						hasWebhooks: productFeatureIds.has("has_webhooks"),
 						hasApiKeys: productFeatureIds.has("has_api_keys"),
+						hasQuotes: productFeatureIds.has("has_quotes"),
 					}
 				: {};
 

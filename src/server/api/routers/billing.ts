@@ -1464,6 +1464,7 @@ export const billingRouter = createTRPCRouter({
 				hasDataExport: f.hasDataExport ?? false,
 				hasWebhooks: f.hasWebhooks ?? false,
 				hasApiKeys: f.hasApiKeys ?? true,
+				hasQuotes: f.hasQuotes ?? true,
 				online_invoice_payments:
 					f.online_invoice_payments ??
 					(plan.priceMonthly > 0 || plan.priceYearly > 0),

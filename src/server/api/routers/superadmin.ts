@@ -74,6 +74,7 @@ async function savePlanExtendedConfig(
 		hasDataExport?: boolean;
 		hasWebhooks?: boolean;
 		hasApiKeys?: boolean;
+		hasQuotes?: boolean;
 		online_invoice_payments?: boolean;
 	},
 ) {
@@ -140,6 +141,7 @@ async function savePlanExtendedConfig(
 			"hasDataExport",
 			"hasWebhooks",
 			"hasApiKeys",
+			"hasQuotes",
 			"online_invoice_payments",
 		] as const;
 		const hasFeatures = featureKeys.some((k) => input[k] !== undefined);
@@ -389,6 +391,7 @@ export const superadminRouter = createTRPCRouter({
 				hasDataExport: savedFeatures.hasDataExport ?? false,
 				hasWebhooks: savedFeatures.hasWebhooks ?? false,
 				hasApiKeys: savedFeatures.hasApiKeys ?? true,
+				hasQuotes: savedFeatures.hasQuotes ?? true,
 				online_invoice_payments:
 					savedFeatures.online_invoice_payments ??
 					(plan.priceMonthly > 0 || plan.priceYearly > 0),
@@ -422,6 +425,7 @@ export const superadminRouter = createTRPCRouter({
 				hasDataExport: z.boolean().default(false),
 				hasWebhooks: z.boolean().default(false),
 				hasApiKeys: z.boolean().default(true),
+				hasQuotes: z.boolean().default(true),
 				online_invoice_payments: z.boolean().default(true),
 			}),
 		)
@@ -490,6 +494,7 @@ export const superadminRouter = createTRPCRouter({
 				hasDataExport: z.boolean().optional(),
 				hasWebhooks: z.boolean().optional(),
 				hasApiKeys: z.boolean().optional(),
+				hasQuotes: z.boolean().optional(),
 				online_invoice_payments: z.boolean().optional(),
 				isActive: z.boolean().optional(),
 			}),
