@@ -190,17 +190,13 @@ export function DashboardLayout({
 					},
 				]
 			: []),
-		...(isAdminEnabled("hasQuotes")
-			? [
-					{
-						label: "Quotations",
-						href: "/billing/quotes",
-						icon: FileText,
-						locked: isPlanLocked("hasQuotes"),
-						featureKey: "hasQuotes",
-					},
-				]
-			: []),
+		{
+			label: "Quotations",
+			href: "/billing/quotes",
+			icon: FileText,
+			locked: isPlanLocked("hasQuotes"),
+			featureKey: "hasQuotes",
+		},
 		...(isAdminEnabled("hasInvoicing")
 			? [
 					{
@@ -282,6 +278,7 @@ export function DashboardLayout({
 		...(isAdminEnabled("hasClients")
 			? [{ label: "Contacts", href: "/clients", icon: Users }]
 			: []),
+		{ label: "Quotations", href: "/billing/quotes", icon: FileText },
 		...(isAdminEnabled("hasInvoicing") || isAdminEnabled("hasQuotes")
 			? [{ label: "Invoices", href: "/billing/invoices", icon: CreditCard }]
 			: []),
