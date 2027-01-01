@@ -49,8 +49,10 @@ import {
 } from "~/server/db/schema";
 import { sendTransactionalEmail } from "~/server/notifications/mailer";
 import {
+	applySelectiveGatewaySync,
 	autoSyncPlansAcrossGateways,
 	deletePlanFromAllGateways,
+	previewGatewaySyncDiff,
 	syncAllGatewaysBidirectional,
 	syncPlanToAllGateways,
 } from "~/server/payments/gateway-sync";
@@ -689,6 +691,26 @@ export const superadminRouter = createTRPCRouter({
 	syncDodoPlans: superAdminProcedure.mutation(async ({ ctx }) => {
 		return syncAllGatewaysBidirectional(ctx.db);
 	}),
+
+	getGatewaySyncDiff: superAdminProcedure.query(async ({ ctx }) => {
+		return previewGatewaySyncDiff(ctx.db);
+	}),
+
+	applyGatewaySync: superAdminProcedure
+		.input(
+			z.object({
+				decisions: z.array(
+					z.object({
+						key: z.string(),
+						source: z.enum(["superadmin", "dodo", "razorpay", "skip"]),
+						targets: z.array(z.enum(["superadmin", "dodo", "razorpay"])),
+					}),
+				),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			return applySelectiveGatewaySync(ctx.db, input.decisions);
+		}),
 
 	// --- PER-TENANT OVERRIDES PROCEDURES ---
 	getTenantOverrides: superAdminProcedure

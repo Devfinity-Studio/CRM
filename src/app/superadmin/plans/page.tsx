@@ -5,15 +5,18 @@ import {
 	Edit,
 	Eye,
 	EyeOff,
+	GitMerge,
 	Layers,
+	Loader2,
 	Plus,
+	RefreshCw,
 	Shield,
 	Sparkles,
 	Trash2,
 	X,
 } from "lucide-react";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -103,6 +106,72 @@ export default function PlansPage() {
 			resetForm();
 		},
 		onError: (err) => toast.error(err.message),
+	});
+
+	type SyncSide = "superadmin" | "dodo" | "razorpay";
+	const [syncModalOpen, setSyncModalOpen] = useState(false);
+	const [syncDecisions, setSyncDecisions] = useState<
+		Record<string, { source: SyncSide | "skip"; targets: SyncSide[] }>
+	>({});
+
+	const syncDiffQuery = api.superadmin.getGatewaySyncDiff.useQuery(undefined, {
+		enabled: syncModalOpen,
+	});
+
+	useEffect(() => {
+		if (!syncDiffQuery.data?.rows) return;
+		const next: Record<
+			string,
+			{ source: SyncSide | "skip"; targets: SyncSide[] }
+		> = {};
+		for (const r of syncDiffQuery.data.rows) {
+			if (r.inSync) {
+				next[r.key] = { source: "skip", targets: [] };
+			} else if (r.superadmin) {
+				const targets: SyncSide[] = [];
+				if (
+					!r.dodo ||
+					r.dodo.name !== r.superadmin.name ||
+					r.dodo.priceMonthly !== r.superadmin.priceMonthly
+				) {
+					targets.push("dodo");
+				}
+				if (
+					!r.razorpay ||
+					r.razorpay.name !== r.superadmin.name ||
+					r.razorpay.priceMonthly !== r.superadmin.priceMonthly
+				) {
+					targets.push("razorpay");
+				}
+				next[r.key] = {
+					source: targets.length > 0 ? "superadmin" : "skip",
+					targets,
+				};
+			} else if (r.dodo) {
+				next[r.key] = {
+					source: "dodo",
+					targets: ["superadmin", "razorpay"],
+				};
+			} else if (r.razorpay) {
+				next[r.key] = {
+					source: "razorpay",
+					targets: ["superadmin", "dodo"],
+				};
+			}
+		}
+		setSyncDecisions(next);
+	}, [syncDiffQuery.data]);
+
+	const applySyncMutation = api.superadmin.applyGatewaySync.useMutation({
+		onSuccess: (res) => {
+			toast.success(
+				`Synced ${res.appliedCount} plan(s) across selected targets`,
+			);
+			setSyncModalOpen(false);
+			void utils.superadmin.getPlans.invalidate();
+			void utils.superadmin.getGatewaySyncDiff.invalidate();
+		},
+		onError: (err) => toast.error(err.message || "Selective sync failed"),
 	});
 
 	const syncDodoMutation = api.superadmin.syncDodoPlans.useMutation({
@@ -272,13 +341,11 @@ export default function PlansPage() {
 				<div className="flex flex-wrap items-center gap-2">
 					<Button
 						className="min-h-[44px] gap-2 font-medium"
-						disabled={syncDodoMutation.isPending}
-						onClick={() => syncDodoMutation.mutate()}
+						onClick={() => setSyncModalOpen(true)}
 						variant="outline"
 					>
-						{syncDodoMutation.isPending
-							? "Syncing Gateways..."
-							: "Sync Gateways (Dodo ↔ Razorpay)"}
+						<GitMerge className="h-4 w-4" />
+						Sync Gateways (Dodo ↔ Razorpay)
 					</Button>
 					<Button
 						className="min-h-[44px] gap-2 font-medium"
@@ -1107,6 +1174,287 @@ export default function PlansPage() {
 								: deleteTarget && deleteTarget.activeTenantsCount > 0
 									? "Migrate Tenants & Delete"
 									: "Delete Plan"}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+
+			{/* 3-Way Gateway Sync & Diff Modal */}
+			<Dialog onOpenChange={setSyncModalOpen} open={syncModalOpen}>
+				<DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-4xl">
+					<DialogHeader>
+						<DialogTitle className="flex items-center gap-2">
+							<GitMerge className="text-primary h-5 w-5" />
+							3-Way Gateway Sync (SuperAdmin ↔ Dodo ↔ Razorpay)
+						</DialogTitle>
+						<DialogDescription>
+							Inspect status across all three systems and choose which source to
+							keep and which targets to overwrite.
+						</DialogDescription>
+					</DialogHeader>
+
+					{/* Gateway Connection Status Bar */}
+					<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs">
+						<div className="flex flex-wrap items-center gap-2">
+							<Badge
+								variant={
+									syncDiffQuery.data?.gatewayStatus.superadmin.connected
+										? "default"
+										: "secondary"
+								}
+							>
+								SuperAdmin DB (
+								{syncDiffQuery.data?.gatewayStatus.superadmin.count ?? 0})
+							</Badge>
+							<Badge
+								className={
+									syncDiffQuery.data?.gatewayStatus.dodo.connected
+										? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+										: "border-rose-500/30 bg-rose-500/10 text-rose-600"
+								}
+								variant="outline"
+							>
+								Dodo:{" "}
+								{syncDiffQuery.data?.gatewayStatus.dodo.connected
+									? `Connected (${syncDiffQuery.data.gatewayStatus.dodo.count})`
+									: syncDiffQuery.data?.gatewayStatus.dodo.error ||
+										"Disconnected"}
+							</Badge>
+							<Badge
+								className={
+									syncDiffQuery.data?.gatewayStatus.razorpay.connected
+										? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+										: "border-rose-500/30 bg-rose-500/10 text-rose-600"
+								}
+								variant="outline"
+							>
+								Razorpay:{" "}
+								{syncDiffQuery.data?.gatewayStatus.razorpay.connected
+									? `Connected (${syncDiffQuery.data.gatewayStatus.razorpay.count})`
+									: syncDiffQuery.data?.gatewayStatus.razorpay.error ||
+										"Disconnected"}
+							</Badge>
+						</div>
+						<Button
+							disabled={syncDiffQuery.isFetching}
+							onClick={() => void syncDiffQuery.refetch()}
+							size="sm"
+							variant="ghost"
+						>
+							<RefreshCw
+								className={`mr-1.5 h-3.5 w-3.5 ${
+									syncDiffQuery.isFetching ? "animate-spin" : ""
+								}`}
+							/>
+							Refresh Diff
+						</Button>
+					</div>
+
+					{/* Quick Presets */}
+					{Boolean(syncDiffQuery.data?.rows.length) && (
+						<div className="flex flex-wrap items-center gap-2 text-xs">
+							<span className="text-muted-foreground font-medium">
+								Quick Select:
+							</span>
+							<Button
+								onClick={() => {
+									const next: typeof syncDecisions = {};
+									for (const r of syncDiffQuery.data?.rows ?? []) {
+										next[r.key] = r.superadmin
+											? { source: "superadmin", targets: ["dodo", "razorpay"] }
+											: { source: "skip", targets: [] };
+									}
+									setSyncDecisions(next);
+								}}
+								size="sm"
+								variant="outline"
+							>
+								Keep SuperAdmin → Overwrite Gateways
+							</Button>
+							<Button
+								onClick={() => {
+									const next: typeof syncDecisions = {};
+									for (const r of syncDiffQuery.data?.rows ?? []) {
+										next[r.key] = r.dodo
+											? { source: "dodo", targets: ["superadmin", "razorpay"] }
+											: { source: "skip", targets: [] };
+									}
+									setSyncDecisions(next);
+								}}
+								size="sm"
+								variant="outline"
+							>
+								Keep Dodo → Overwrite DB &amp; Razorpay
+							</Button>
+							<Button
+								onClick={() => {
+									const next: typeof syncDecisions = {};
+									for (const r of syncDiffQuery.data?.rows ?? []) {
+										next[r.key] = r.razorpay
+											? { source: "razorpay", targets: ["superadmin", "dodo"] }
+											: { source: "skip", targets: [] };
+									}
+									setSyncDecisions(next);
+								}}
+								size="sm"
+								variant="outline"
+							>
+								Keep Razorpay → Overwrite DB &amp; Dodo
+							</Button>
+						</div>
+					)}
+
+					{/* Diff Table */}
+					{syncDiffQuery.isLoading ? (
+						<div className="flex items-center justify-center py-10">
+							<Loader2 className="text-primary h-6 w-6 animate-spin" />
+						</div>
+					) : (
+						<div className="overflow-x-auto rounded-xl border">
+							<table className="w-full text-left text-xs">
+								<thead>
+									<tr className="bg-muted/40 border-b uppercase">
+										<th className="p-2.5">Plan</th>
+										<th className="p-2.5">SuperAdmin DB</th>
+										<th className="p-2.5">Dodo</th>
+										<th className="p-2.5">Razorpay</th>
+										<th className="p-2.5">Keep Source</th>
+										<th className="p-2.5">Overwrite Targets</th>
+									</tr>
+								</thead>
+								<tbody className="divide-y">
+									{syncDiffQuery.data?.rows.map((r) => {
+										const dec = syncDecisions[r.key] ?? {
+											source: "skip",
+											targets: [],
+										};
+										const toggleTarget = (t: SyncSide) => {
+											const exists = dec.targets.includes(t);
+											const nextTargets = exists
+												? dec.targets.filter((x) => x !== t)
+												: [...dec.targets, t];
+											setSyncDecisions((prev) => ({
+												...prev,
+												[r.key]: { ...dec, targets: nextTargets },
+											}));
+										};
+										return (
+											<tr key={r.key}>
+												<td className="p-2.5 font-semibold">
+													<div>{r.name}</div>
+													<Badge
+														className="mt-1 text-[10px]"
+														variant={r.inSync ? "secondary" : "outline"}
+													>
+														{r.inSync ? "In Sync" : "Diff"}
+													</Badge>
+												</td>
+												<td className="p-2.5 tabular-nums">
+													{r.superadmin
+														? `₹${r.superadmin.priceMonthly}/mo · ₹${r.superadmin.priceYearly}/yr`
+														: "Missing"}
+												</td>
+												<td className="p-2.5 tabular-nums">
+													{r.dodo
+														? `₹${r.dodo.priceMonthly}/mo · ₹${r.dodo.priceYearly}/yr`
+														: "Missing"}
+												</td>
+												<td className="p-2.5 tabular-nums">
+													{r.razorpay
+														? `₹${r.razorpay.priceMonthly}/mo · ₹${r.razorpay.priceYearly}/yr`
+														: "Missing"}
+												</td>
+												<td className="p-2.5">
+													<select
+														className="border-input bg-background rounded-md border px-2 py-1 text-xs"
+														onChange={(e) => {
+															const src = e.target.value as SyncSide | "skip";
+															const autoTargets: SyncSide[] =
+																src === "skip"
+																	? []
+																	: (
+																			[
+																				"superadmin",
+																				"dodo",
+																				"razorpay",
+																			] as SyncSide[]
+																		).filter((x) => x !== src);
+															setSyncDecisions((prev) => ({
+																...prev,
+																[r.key]: { source: src, targets: autoTargets },
+															}));
+														}}
+														value={dec.source}
+													>
+														<option value="skip">Skip (No change)</option>
+														{r.superadmin && (
+															<option value="superadmin">
+																Keep SuperAdmin
+															</option>
+														)}
+														{r.dodo && <option value="dodo">Keep Dodo</option>}
+														{r.razorpay && (
+															<option value="razorpay">Keep Razorpay</option>
+														)}
+													</select>
+												</td>
+												<td className="p-2.5">
+													{dec.source === "skip" ? (
+														<span className="text-muted-foreground">—</span>
+													) : (
+														<div className="flex flex-wrap gap-2">
+															{(
+																["superadmin", "dodo", "razorpay"] as SyncSide[]
+															)
+																.filter((t) => t !== dec.source)
+																.map((t) => (
+																	<label
+																		className="flex cursor-pointer items-center gap-1 capitalize"
+																		key={t}
+																	>
+																		<input
+																			checked={dec.targets.includes(t)}
+																			onChange={() => toggleTarget(t)}
+																			type="checkbox"
+																		/>
+																		{t === "superadmin" ? "DB" : t}
+																	</label>
+																))}
+														</div>
+													)}
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+					)}
+
+					<DialogFooter>
+						<Button onClick={() => setSyncModalOpen(false)} variant="outline">
+							Cancel
+						</Button>
+						<Button
+							disabled={applySyncMutation.isPending || syncDiffQuery.isLoading}
+							onClick={() => {
+								const decisions = Object.entries(syncDecisions).map(
+									([key, v]) => ({
+										key,
+										source: v.source,
+										targets: v.targets,
+									}),
+								);
+								applySyncMutation.mutate({ decisions });
+							}}
+							type="button"
+						>
+							{applySyncMutation.isPending ? (
+								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+							) : (
+								<GitMerge className="mr-2 h-4 w-4" />
+							)}
+							Apply Selected Sync
 						</Button>
 					</DialogFooter>
 				</DialogContent>
