@@ -228,28 +228,28 @@ export default function ClientSubscriptionsPage() {
 		switch (s) {
 			case "ACTIVE":
 				return (
-					<span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 font-medium text-emerald-500 text-xs">
+					<span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-500">
 						<span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-sm" />
 						Active
 					</span>
 				);
 			case "CANCELLED":
 				return (
-					<span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted px-2.5 py-0.5 font-medium text-muted-foreground text-xs">
-						<span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60" />
+					<span className="border-border/70 bg-muted text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium">
+						<span className="bg-muted-foreground/60 h-1.5 w-1.5 rounded-full" />
 						Cancelled
 					</span>
 				);
 			case "EXPIRED":
 				return (
-					<span className="inline-flex items-center gap-1.5 rounded-full border border-destructive/20 bg-destructive/10 px-2.5 py-0.5 font-medium text-destructive text-xs">
-						<span className="h-1.5 w-1.5 rounded-full bg-destructive shadow-sm" />
+					<span className="border-destructive/20 bg-destructive/10 text-destructive inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium">
+						<span className="bg-destructive h-1.5 w-1.5 rounded-full shadow-sm" />
 						Expired
 					</span>
 				);
 			default:
 				return (
-					<span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 font-medium text-xs">
+					<span className="border-border inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium">
 						{s}
 					</span>
 				);
@@ -261,15 +261,17 @@ export default function ClientSubscriptionsPage() {
 		const days = differenceInDays(date, new Date());
 		if (days < 0) {
 			return (
-				<div className="mt-1 flex items-center font-medium text-destructive text-xs">
-					<AlertTriangle className="mr-1 h-3 w-3 shrink-0" /> Overdue by {Math.abs(days)} days
+				<div className="text-destructive mt-1 flex items-center text-xs font-medium">
+					<AlertTriangle className="mr-1 h-3 w-3 shrink-0" /> Overdue by{" "}
+					{Math.abs(days)} days
 				</div>
 			);
 		}
 		if (days <= 7) {
 			return (
-				<div className="mt-1 flex items-center font-medium text-amber-500 text-xs">
-					<CalendarIcon className="mr-1 h-3 w-3 shrink-0" /> Renews in {days} days
+				<div className="mt-1 flex items-center text-xs font-medium text-amber-500">
+					<CalendarIcon className="mr-1 h-3 w-3 shrink-0" /> Renews in {days}{" "}
+					days
 				</div>
 			);
 		}
@@ -284,26 +286,27 @@ export default function ClientSubscriptionsPage() {
 		<DashboardLayout>
 			<div className="mx-auto flex max-w-[1700px] flex-col gap-6 pb-12">
 				{/* Header Section */}
-				<section className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/75 p-6 shadow-sm backdrop-blur-md">
+				<section className="border-border/70 bg-card/75 relative overflow-hidden rounded-3xl border p-6 shadow-sm backdrop-blur-md">
 					<div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
 						<div className="space-y-1">
 							<div className="flex items-center gap-2">
-								<span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary text-xs">
+								<span className="border-primary/20 bg-primary/10 text-primary rounded-full border px-2.5 py-0.5 text-xs font-semibold">
 									Recurring Services
 								</span>
 								<span className="text-muted-foreground text-xs">
 									Retainers & Subscriptions
 								</span>
 							</div>
-							<h1 className="font-bold text-2xl text-foreground tracking-tight sm:text-3xl">
+							<h1 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
 								Client Subscriptions
 							</h1>
 							<p className="text-muted-foreground text-xs sm:text-sm">
-								Track recurring services, contract retainers, and upcoming renewal dates.
+								Track recurring services, contract retainers, and upcoming
+								renewal dates.
 							</p>
 						</div>
 						<Button
-							className="gap-2 rounded-xl min-h-[44px] sm:min-h-0"
+							className="min-h-[44px] gap-2 rounded-xl sm:min-h-0"
 							onClick={() => handleOpenDialog()}
 						>
 							<Plus className="h-4 w-4" />
@@ -313,57 +316,64 @@ export default function ClientSubscriptionsPage() {
 
 					{/* Metrics Scorecards */}
 					<div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-						<div className="flex flex-col rounded-2xl border border-border/60 bg-background/50 p-3.5 shadow-2xs backdrop-blur-xs">
-							<span className="font-medium text-muted-foreground text-xs">
+						<div className="border-border/60 bg-background/50 flex flex-col rounded-2xl border p-3.5 shadow-2xs backdrop-blur-xs">
+							<span className="text-muted-foreground text-xs font-medium">
 								Active Retainers
 							</span>
 							<div className="mt-1 flex items-baseline gap-1.5">
-								<span className="font-bold text-emerald-500 text-xl tabular-nums tracking-tight sm:text-2xl">
+								<span className="text-xl font-bold tracking-tight text-emerald-500 tabular-nums sm:text-2xl">
 									{stats.active}
 								</span>
-								<span className="text-[11px] text-muted-foreground">
+								<span className="text-muted-foreground text-[11px]">
 									of {stats.total} total
 								</span>
 							</div>
 						</div>
 
-						<div className="flex flex-col rounded-2xl border border-border/60 bg-background/50 p-3.5 shadow-2xs backdrop-blur-xs">
-							<span className="font-medium text-muted-foreground text-xs">
+						<div className="border-border/60 bg-background/50 flex flex-col rounded-2xl border p-3.5 shadow-2xs backdrop-blur-xs">
+							<span className="text-muted-foreground text-xs font-medium">
 								Estimated MRR
 							</span>
 							<div className="mt-1 flex items-baseline gap-1.5">
-								<span className="font-bold text-foreground text-xl tabular-nums tracking-tight sm:text-2xl">
-									${stats.mrr.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+								<span className="text-foreground text-xl font-bold tracking-tight tabular-nums sm:text-2xl">
+									₹
+									{stats.mrr.toLocaleString("en-IN", {
+										maximumFractionDigits: 0,
+									})}
 								</span>
-								<span className="text-[11px] text-primary font-medium">
+								<span className="text-primary text-[11px] font-medium">
 									/month
 								</span>
 							</div>
 						</div>
 
-						<div className="flex flex-col rounded-2xl border border-border/60 bg-background/50 p-3.5 shadow-2xs backdrop-blur-xs">
-							<span className="font-medium text-muted-foreground text-xs">
+						<div className="border-border/60 bg-background/50 flex flex-col rounded-2xl border p-3.5 shadow-2xs backdrop-blur-xs">
+							<span className="text-muted-foreground text-xs font-medium">
 								Upcoming Renewals
 							</span>
 							<div className="mt-1 flex items-baseline gap-1.5">
-								<span className="font-bold text-sky-500 text-xl tabular-nums tracking-tight sm:text-2xl">
+								<span className="text-xl font-bold tracking-tight text-sky-500 tabular-nums sm:text-2xl">
 									{stats.active}
 								</span>
-								<span className="text-[11px] text-muted-foreground">
+								<span className="text-muted-foreground text-[11px]">
 									tracked
 								</span>
 							</div>
 						</div>
 
-						<div className="flex flex-col rounded-2xl border border-border/60 bg-background/50 p-3.5 shadow-2xs backdrop-blur-xs">
-							<span className="font-medium text-muted-foreground text-xs">
+						<div className="border-border/60 bg-background/50 flex flex-col rounded-2xl border p-3.5 shadow-2xs backdrop-blur-xs">
+							<span className="text-muted-foreground text-xs font-medium">
 								Overdue Renewals
 							</span>
 							<div className="mt-1 flex items-baseline gap-1.5">
-								<span className={`font-bold text-xl tabular-nums tracking-tight sm:text-2xl ${stats.overdue > 0 ? "text-destructive" : "text-foreground"}`}>
+								<span
+									className={`text-xl font-bold tracking-tight tabular-nums sm:text-2xl ${stats.overdue > 0 ? "text-destructive" : "text-foreground"}`}
+								>
 									{stats.overdue}
 								</span>
-								<span className={`text-[11px] ${stats.overdue > 0 ? "text-destructive font-semibold" : "text-muted-foreground"}`}>
+								<span
+									className={`text-[11px] ${stats.overdue > 0 ? "text-destructive font-semibold" : "text-muted-foreground"}`}
+								>
 									past renewal
 								</span>
 							</div>
@@ -372,11 +382,14 @@ export default function ClientSubscriptionsPage() {
 				</section>
 
 				{/* Table Container */}
-				<Card className="rounded-3xl border border-border/70 bg-card/75 shadow-sm backdrop-blur-md">
-					<CardHeader className="p-4 sm:p-6 pb-2">
-						<CardTitle className="text-lg font-bold">Active & Upcoming Renewals</CardTitle>
+				<Card className="border-border/70 bg-card/75 rounded-3xl border shadow-sm backdrop-blur-md">
+					<CardHeader className="p-4 pb-2 sm:p-6">
+						<CardTitle className="text-lg font-bold">
+							Active & Upcoming Renewals
+						</CardTitle>
 						<CardDescription className="text-xs">
-							A complete list of all client subscriptions linked to your catalog.
+							A complete list of all client subscriptions linked to your
+							catalog.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="p-0 sm:p-6 sm:pt-0">
@@ -384,26 +397,43 @@ export default function ClientSubscriptionsPage() {
 							<Table>
 								<TableHeader>
 									<TableRow className="border-border/60">
-										<TableHead className="text-xs font-semibold">Client</TableHead>
-										<TableHead className="text-xs font-semibold">Service / Product</TableHead>
-										<TableHead className="text-xs font-semibold">Cycle</TableHead>
-										<TableHead className="text-xs font-semibold">Price</TableHead>
-										<TableHead className="text-xs font-semibold">Status</TableHead>
-										<TableHead className="text-xs font-semibold">Next Renewal</TableHead>
-										<TableHead className="w-[100px] text-right text-xs font-semibold">Actions</TableHead>
+										<TableHead className="text-xs font-semibold">
+											Client
+										</TableHead>
+										<TableHead className="text-xs font-semibold">
+											Service / Product
+										</TableHead>
+										<TableHead className="text-xs font-semibold">
+											Cycle
+										</TableHead>
+										<TableHead className="text-xs font-semibold">
+											Price
+										</TableHead>
+										<TableHead className="text-xs font-semibold">
+											Status
+										</TableHead>
+										<TableHead className="text-xs font-semibold">
+											Next Renewal
+										</TableHead>
+										<TableHead className="w-[100px] text-right text-xs font-semibold">
+											Actions
+										</TableHead>
 									</TableRow>
 								</TableHeader>
 								<TableBody>
 									{isLoading ? (
 										<TableRow>
-											<TableCell className="h-28 text-center text-muted-foreground text-xs" colSpan={7}>
+											<TableCell
+												className="text-muted-foreground h-28 text-center text-xs"
+												colSpan={7}
+											>
 												Loading subscriptions...
 											</TableCell>
 										</TableRow>
 									) : subscriptions?.length === 0 ? (
 										<TableRow>
 											<TableCell
-												className="h-28 text-center text-muted-foreground text-xs"
+												className="text-muted-foreground h-28 text-center text-xs"
 												colSpan={7}
 											>
 												No client subscriptions tracked yet.
@@ -411,24 +441,27 @@ export default function ClientSubscriptionsPage() {
 										</TableRow>
 									) : (
 										subscriptions?.map((sub) => (
-											<TableRow className="border-border/60 hover:bg-accent/40" key={sub.id}>
-												<TableCell className="font-semibold text-foreground text-xs">
+											<TableRow
+												className="border-border/60 hover:bg-accent/40"
+												key={sub.id}
+											>
+												<TableCell className="text-foreground text-xs font-semibold">
 													{sub.company?.name || "Direct Customer"}
 												</TableCell>
 												<TableCell className="text-xs">
-													<div className="font-medium text-foreground">
+													<div className="text-foreground font-medium">
 														{sub.product?.name || "Standard Service"}
 													</div>
 												</TableCell>
 												<TableCell className="text-xs">
 													<Badge
-														className="text-xs font-mono"
+														className="font-mono text-xs"
 														variant="outline"
 													>
 														{sub.billingCycle}
 													</Badge>
 												</TableCell>
-												<TableCell className="font-semibold font-mono text-foreground text-xs tabular-nums">
+												<TableCell className="text-foreground font-mono text-xs font-semibold tabular-nums">
 													{new Intl.NumberFormat("en-US", {
 														style: "currency",
 														currency: "USD",
@@ -436,8 +469,11 @@ export default function ClientSubscriptionsPage() {
 												</TableCell>
 												<TableCell>{renderStatusBadge(sub.status)}</TableCell>
 												<TableCell className="text-xs">
-													<div className="font-medium text-foreground">
-														{format(new Date(sub.nextRenewalDate), "MMM d, yyyy")}
+													<div className="text-foreground font-medium">
+														{format(
+															new Date(sub.nextRenewalDate),
+															"MMM d, yyyy",
+														)}
 													</div>
 													{getRenewalWarning(
 														new Date(sub.nextRenewalDate),
@@ -455,7 +491,7 @@ export default function ClientSubscriptionsPage() {
 															<Edit className="h-4 w-4" />
 														</Button>
 														<Button
-															className="h-9 w-9 rounded-lg text-destructive hover:text-destructive"
+															className="text-destructive hover:text-destructive h-9 w-9 rounded-lg"
 															onClick={() => handleDelete(sub.id)}
 															size="icon"
 															variant="ghost"
@@ -506,8 +542,13 @@ export default function ClientSubscriptionsPage() {
 									</div>
 
 									<div className="space-y-1.5">
-										<Label className="text-xs">Service / Product (from Catalog)</Label>
-										<Select onValueChange={handleProductChange} value={productId}>
+										<Label className="text-xs">
+											Service / Product (from Catalog)
+										</Label>
+										<Select
+											onValueChange={handleProductChange}
+											value={productId}
+										>
 											<SelectTrigger className="h-10">
 												<SelectValue placeholder="Select a catalog item" />
 											</SelectTrigger>
@@ -586,7 +627,7 @@ export default function ClientSubscriptionsPage() {
 								</p>
 							</div>
 
-							<DialogFooter className="pt-4 flex flex-col sm:flex-row gap-2">
+							<DialogFooter className="flex flex-col gap-2 pt-4 sm:flex-row">
 								<Button
 									className="min-h-[44px] sm:min-h-0"
 									onClick={() => setDialogOpen(false)}
@@ -597,7 +638,9 @@ export default function ClientSubscriptionsPage() {
 								</Button>
 								<Button
 									className="min-h-[44px] sm:min-h-0"
-									disabled={createMutation.isPending || updateMutation.isPending}
+									disabled={
+										createMutation.isPending || updateMutation.isPending
+									}
 									type="submit"
 								>
 									{editingItem ? "Save Changes" : "Create Subscription"}

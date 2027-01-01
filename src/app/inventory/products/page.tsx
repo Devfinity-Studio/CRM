@@ -177,39 +177,46 @@ export default function ProductsPage() {
 		<DashboardLayout>
 			<div className="mx-auto flex max-w-[1600px] flex-col gap-6 pb-8">
 				{/* Top Control Bar */}
-				<section className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/75 p-6 shadow-sm backdrop-blur-md">
+				<section className="border-border/70 bg-card/75 relative overflow-hidden rounded-3xl border p-6 shadow-sm backdrop-blur-md">
 					<div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
 						<div className="flex flex-col gap-1.5">
 							<div className="flex items-center gap-2.5">
-								<span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary text-xs">
+								<span className="border-primary/25 bg-primary/10 text-primary rounded-full border px-2.5 py-0.5 text-xs font-semibold">
 									Inventory &amp; SKUs
 								</span>
 								<span className="text-muted-foreground text-xs">
 									Product Catalog &amp; Services
 								</span>
 							</div>
-							<h1 className="font-bold text-2xl text-foreground tracking-tight sm:text-3xl">
+							<h1 className="text-foreground text-2xl font-bold tracking-tight sm:text-3xl">
 								Products &amp; Inventory
 							</h1>
 							<p className="text-muted-foreground text-sm">
-								Manage billable items, SKU codes, pricing tiers, and stock availability.
+								Manage billable items, SKU codes, pricing tiers, and stock
+								availability.
 							</p>
 						</div>
 
 						<div className="flex items-center gap-3">
-							<Button className="gap-2 rounded-xl shadow-xs" onClick={() => handleOpenDialog()} size="sm">
+							<Button
+								className="gap-2 rounded-xl shadow-xs"
+								onClick={() => handleOpenDialog()}
+								size="sm"
+							>
 								<Plus className="h-4 w-4" />
 								<span>New Item</span>
 							</Button>
 						</div>
 					</div>
-					<div className="pointer-events-none absolute -top-16 -right-16 h-80 w-80 rounded-full bg-primary/5 blur-3xl" />
+					<div className="bg-primary/5 pointer-events-none absolute -top-16 -right-16 h-80 w-80 rounded-full blur-3xl" />
 				</section>
 
 				{/* Products Table Card */}
-				<Card className="rounded-2xl border border-border/70 bg-card/75 backdrop-blur-md">
-					<CardHeader className="border-b border-border/60 pb-4">
-						<CardTitle className="font-bold text-foreground text-lg">Catalog Items</CardTitle>
+				<Card className="border-border/70 bg-card/75 rounded-2xl border backdrop-blur-md">
+					<CardHeader className="border-border/60 border-b pb-4">
+						<CardTitle className="text-foreground text-lg font-bold">
+							Catalog Items
+						</CardTitle>
 						<CardDescription className="text-muted-foreground text-sm">
 							All active products and services available on Quotes and Invoices.
 						</CardDescription>
@@ -224,20 +231,25 @@ export default function ProductsPage() {
 									<TableHead>Price</TableHead>
 									<TableHead>Inventory</TableHead>
 									<TableHead>Visibility</TableHead>
-									<TableHead className="w-[100px] text-right">Actions</TableHead>
+									<TableHead className="w-[100px] text-right">
+										Actions
+									</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
 								{isLoading ? (
 									<TableRow>
-										<TableCell className="h-24 text-center text-muted-foreground" colSpan={7}>
+										<TableCell
+											className="text-muted-foreground h-24 text-center"
+											colSpan={7}
+										>
 											Loading catalog items...
 										</TableCell>
 									</TableRow>
 								) : products?.length === 0 ? (
 									<TableRow>
 										<TableCell
-											className="h-24 text-center text-muted-foreground"
+											className="text-muted-foreground h-24 text-center"
 											colSpan={7}
 										>
 											No items in catalog yet. Add one to get started.
@@ -256,23 +268,25 @@ export default function ProductsPage() {
 												</Badge>
 											</TableCell>
 											<TableCell>
-												<div className="font-semibold text-foreground">{item.name}</div>
+												<div className="text-foreground font-semibold">
+													{item.name}
+												</div>
 												{item.sku && (
-													<div className="mt-0.5 font-mono text-muted-foreground text-xs">
+													<div className="text-muted-foreground mt-0.5 font-mono text-xs">
 														SKU: {item.sku}
 													</div>
 												)}
 											</TableCell>
-											<TableCell className="max-w-xs truncate text-muted-foreground text-sm">
+											<TableCell className="text-muted-foreground max-w-xs truncate text-sm">
 												{item.description || "-"}
 											</TableCell>
-											<TableCell className="font-mono font-semibold text-foreground">
-												{new Intl.NumberFormat("en-US", {
+											<TableCell className="text-foreground font-mono font-semibold">
+												{new Intl.NumberFormat("en-IN", {
 													style: "currency",
-													currency: "USD",
+													currency: "INR",
 												}).format(item.unitPrice / 100)}
 												{item.unit && (
-													<span className="ml-1 font-normal text-muted-foreground text-xs">
+													<span className="text-muted-foreground ml-1 text-xs font-normal">
 														/ {item.unit}
 													</span>
 												)}
@@ -280,12 +294,12 @@ export default function ProductsPage() {
 											<TableCell>
 												{item.type === "PRODUCT" ? (
 													<div className="flex items-center gap-2">
-														<Package className="h-4 w-4 text-muted-foreground" />
+														<Package className="text-muted-foreground h-4 w-4" />
 														<span
 															className={
 																item.stockQuantity <= 0
-																	? "font-medium text-destructive"
-																	: "font-medium text-foreground"
+																	? "text-destructive font-medium"
+																	: "text-foreground font-medium"
 															}
 														>
 															{item.stockQuantity} in stock
@@ -299,9 +313,7 @@ export default function ProductsPage() {
 											</TableCell>
 											<TableCell>
 												{item.isPublic ? (
-													<Badge variant="success">
-														Public
-													</Badge>
+													<Badge variant="success">Public</Badge>
 												) : (
 													<Badge variant="secondary">Internal</Badge>
 												)}
@@ -336,7 +348,9 @@ export default function ProductsPage() {
 				<Dialog onOpenChange={setDialogOpen} open={dialogOpen}>
 					<DialogContent>
 						<DialogHeader>
-							<DialogTitle>{editingItem ? "Edit Item" : "New Item"}</DialogTitle>
+							<DialogTitle>
+								{editingItem ? "Edit Item" : "New Item"}
+							</DialogTitle>
 							<DialogDescription>
 								{editingItem
 									? "Update the details for this catalog item."
@@ -348,7 +362,10 @@ export default function ProductsPage() {
 							<div className="grid grid-cols-[120px_1fr] gap-4">
 								<div className="space-y-2">
 									<Label>Type</Label>
-									<Select onValueChange={(val: any) => setType(val)} value={type}>
+									<Select
+										onValueChange={(val: any) => setType(val)}
+										value={type}
+									>
 										<SelectTrigger>
 											<SelectValue />
 										</SelectTrigger>
@@ -403,7 +420,7 @@ export default function ProductsPage() {
 							<div className="grid grid-cols-2 gap-4">
 								<div className="space-y-2">
 									<Label>
-										Unit Price ($) <span className="text-destructive">*</span>
+										Unit Price (₹) <span className="text-destructive">*</span>
 									</Label>
 									<Input
 										min="0"
@@ -433,11 +450,11 @@ export default function ProductsPage() {
 								<label className="flex items-center space-x-2">
 									<input
 										checked={isPublic}
-										className="rounded border-border accent-primary"
+										className="border-border accent-primary rounded"
 										onChange={(e) => setIsPublic(e.target.checked)}
 										type="checkbox"
 									/>
-									<span className="font-medium text-sm text-foreground leading-none">
+									<span className="text-foreground text-sm leading-none font-medium">
 										Visible in Public Catalogue
 									</span>
 								</label>
@@ -452,7 +469,9 @@ export default function ProductsPage() {
 									Cancel
 								</Button>
 								<Button
-									disabled={createMutation.isPending || updateMutation.isPending}
+									disabled={
+										createMutation.isPending || updateMutation.isPending
+									}
 									type="submit"
 								>
 									{editingItem ? "Save Changes" : "Create Item"}
