@@ -37,6 +37,7 @@ function UpgradeWorkspace() {
 		"DODO" | "RAZORPAY" | null
 	>(null);
 
+	const utils = api.useUtils();
 	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
 	const {
 		data: subData,
@@ -54,6 +55,8 @@ function UpgradeWorkspace() {
 	const verifyRazorpay = api.billing.verifyRazorpayPlatformPayment.useMutation({
 		onSuccess: (res) => {
 			toast.success(`Upgraded to ${res.planName} via Razorpay`);
+			void utils.billing.getPlatformSubscription.invalidate();
+			void utils.dashboard.getLayoutData.invalidate();
 			void refetch();
 		},
 		onError: (err) => {
@@ -148,7 +151,7 @@ function UpgradeWorkspace() {
 			planId,
 			billingCycle,
 			provider: effectiveProvider,
-			returnUrl: `${window.location.origin}/settings/billing`,
+			returnUrl: `${window.location.origin}/settings/billing?plan_id=${encodeURIComponent(planId)}`,
 		});
 	};
 

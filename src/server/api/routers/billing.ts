@@ -10,6 +10,7 @@ import {
 	createPlatformCheckoutSession,
 	createPlatformCustomerPortalSession,
 	getAvailablePlatformGateways,
+	reconcileDodoPlatformReturn,
 	verifyRazorpayPlatformPayment,
 } from "~/server/api/services/platform-billing";
 import {
@@ -1433,6 +1434,24 @@ export const billingRouter = createTRPCRouter({
 		.mutation(async ({ ctx, input }) => {
 			const tenant = await resolveTenantContext(ctx);
 			return verifyRazorpayPlatformPayment(ctx.db, {
+				organizationId: tenant.organizationId,
+				...input,
+			});
+		}),
+
+	reconcileDodoReturn: protectedProcedure
+		.input(
+			z.object({
+				sessionId: z.string().optional(),
+				paymentId: z.string().optional(),
+				subscriptionId: z.string().optional(),
+				planId: z.string().optional(),
+				status: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const tenant = await resolveTenantContext(ctx);
+			return reconcileDodoPlatformReturn(ctx.db, {
 				organizationId: tenant.organizationId,
 				...input,
 			});

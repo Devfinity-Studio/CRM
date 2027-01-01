@@ -1,5 +1,4 @@
 import { asc, eq } from "drizzle-orm";
-import { autoSyncPlansFromDodo } from "~/server/payments/dodo-plan-sync";
 import { db } from "~/server/db";
 import { subscriptionPlans } from "~/server/db/schema";
 import { autoSyncPlansFromDodo } from "~/server/payments/dodo-plan-sync";

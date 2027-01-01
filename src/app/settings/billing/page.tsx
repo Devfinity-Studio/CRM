@@ -9,8 +9,8 @@ import {
 	Loader2,
 	ShieldCheck,
 } from "lucide-react";
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -27,8 +27,14 @@ import { formatPlanPrice, resolveDefaultCurrency } from "~/lib/geo-currency";
 import { api } from "~/trpc/react";
 
 export default function SettingsBillingPage() {
+	const router = useRouter();
 	const searchParams = useSearchParams();
-	const isSuccessRedirect = searchParams.get("status") === "success";
+	const utils = api.useUtils();
+	const isSuccessRedirect =
+		searchParams.get("status") === "success" ||
+		searchParams.get("status") === "succeeded" ||
+		searchParams.get("status") === "active";
+	const reconciledRef = useRef(false);
 
 	const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">(
 		"yearly",
@@ -57,12 +63,49 @@ export default function SettingsBillingPage() {
 		api.billing.verifyRazorpayPlatformPayment.useMutation({
 			onSuccess: (res) => {
 				toast.success(`Upgraded to ${res.planName} via Razorpay`);
+				void utils.billing.getPlatformSubscription.invalidate();
+				void utils.dashboard.getLayoutData.invalidate();
 				void refetchSub();
 			},
 			onError: (err) => {
 				toast.error(err.message || "Razorpay payment verification failed");
 			},
 		});
+
+	const reconcileDodoMutation = api.billing.reconcileDodoReturn.useMutation({
+		onSuccess: (res) => {
+			if (res.reconciled && res.planName) {
+				toast.success(`Plan upgraded to ${res.planName}`);
+				void utils.billing.getPlatformSubscription.invalidate();
+				void utils.dashboard.getLayoutData.invalidate();
+				void refetchSub();
+				router.replace("/settings/billing");
+			}
+		},
+		onError: (err) => {
+			toast.error(err.message || "Could not verify Dodo payment status");
+		},
+	});
+
+	useEffect(() => {
+		if (reconciledRef.current) return;
+		const sessionId = searchParams.get("session_id") ?? undefined;
+		const paymentId = searchParams.get("payment_id") ?? undefined;
+		const subscriptionId = searchParams.get("subscription_id") ?? undefined;
+		const planId = searchParams.get("plan_id") ?? undefined;
+		const status = searchParams.get("status") ?? undefined;
+
+		if (paymentId || subscriptionId || sessionId) {
+			reconciledRef.current = true;
+			reconcileDodoMutation.mutate({
+				sessionId,
+				paymentId,
+				subscriptionId,
+				planId,
+				status,
+			});
+		}
+	}, [searchParams, reconcileDodoMutation]);
 
 	const openRazorpayModal = async (
 		order: {

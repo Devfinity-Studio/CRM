@@ -360,7 +360,7 @@ export async function verifyRazorpayPlatformPayment(
 
 		await tx
 			.update(organizations)
-			.set({ planId: plan.code })
+			.set({ planId: plan.id })
 			.where(eq(organizations.id, input.organizationId));
 	});
 
@@ -374,6 +374,184 @@ export async function verifyRazorpayPlatformPayment(
 
 	return {
 		success: true,
+		planName: plan.name,
+		planCode: plan.code,
+	};
+}
+
+/**
+ * Reconciles a Dodo Payments return redirect synchronously (for local dev or when
+ * the redirect lands before the async webhook) and activates the upgraded plan.
+ */
+export async function reconcileDodoPlatformReturn(
+	db: PostgresJsDatabase<typeof schema>,
+	input: {
+		organizationId: string;
+		sessionId?: string;
+		paymentId?: string;
+		subscriptionId?: string;
+		planId?: string;
+		status?: string;
+	},
+): Promise<{
+	reconciled: boolean;
+	planName?: string;
+	planCode?: string;
+}> {
+	let targetPlanId = input.planId;
+	let billingCycle: "monthly" | "yearly" = "monthly";
+	let verified = false;
+	let dodoCustomerId: string | undefined;
+	let dodoSubscriptionId = input.subscriptionId;
+
+	if (isDodoConfigured()) {
+		const client = getDodoClient();
+
+		if (input.paymentId) {
+			const payment = await client.payments
+				.retrieve(input.paymentId)
+				.catch(() => null);
+			if (payment) {
+				const pAny = payment as unknown as Record<string, unknown>;
+				const meta = (pAny.metadata as Record<string, string>) ?? {};
+				if (
+					meta.organizationId &&
+					meta.organizationId !== input.organizationId
+				) {
+					throw new Error("Payment does not belong to this organization.");
+				}
+				const status = String(pAny.status ?? "").toLowerCase();
+				if (
+					status === "succeeded" ||
+					status === "paid" ||
+					status === "active"
+				) {
+					verified = true;
+					targetPlanId = meta.planId || targetPlanId;
+					if (meta.billingCycle === "yearly") billingCycle = "yearly";
+					dodoSubscriptionId =
+						(pAny.subscription_id as string | undefined) || dodoSubscriptionId;
+					dodoCustomerId =
+						(pAny.customer as { customer_id?: string } | undefined)
+							?.customer_id || dodoCustomerId;
+				}
+			}
+		}
+
+		if (!verified && input.subscriptionId) {
+			const sub = await client.subscriptions
+				.retrieve(input.subscriptionId)
+				.catch(() => null);
+			if (sub) {
+				const sAny = sub as unknown as Record<string, unknown>;
+				const meta = (sAny.metadata as Record<string, string>) ?? {};
+				if (
+					meta.organizationId &&
+					meta.organizationId !== input.organizationId
+				) {
+					throw new Error("Subscription does not belong to this organization.");
+				}
+				const status = String(sAny.status ?? "").toLowerCase();
+				if (status === "active" || status === "succeeded") {
+					verified = true;
+					targetPlanId = meta.planId || targetPlanId;
+					if (meta.billingCycle === "yearly") billingCycle = "yearly";
+					dodoCustomerId =
+						(sAny.customer as { customer_id?: string } | undefined)
+							?.customer_id || dodoCustomerId;
+				}
+			}
+		}
+
+		if (
+			!verified &&
+			input.sessionId &&
+			!input.sessionId.startsWith("pl_sess_")
+		) {
+			const sess = await client.checkoutSessions
+				.retrieve(input.sessionId)
+				.catch(() => null);
+			if (sess) {
+				const csAny = sess as unknown as Record<string, unknown>;
+				const payStatus = String(csAny.payment_status ?? "").toLowerCase();
+				if (payStatus === "succeeded" || payStatus === "paid") {
+					verified = true;
+					dodoCustomerId =
+						(csAny.customer_id as string | undefined) || dodoCustomerId;
+				}
+			}
+		}
+	} else if (
+		input.sessionId?.startsWith("pl_sess_") &&
+		input.status === "success" &&
+		targetPlanId
+	) {
+		verified = true;
+	}
+
+	if (!verified || !targetPlanId) {
+		return { reconciled: false };
+	}
+
+	const plan = await db.query.subscriptionPlans.findFirst({
+		where: eq(subscriptionPlans.id, targetPlanId),
+	});
+	if (!plan) {
+		return { reconciled: false };
+	}
+
+	const now = new Date();
+	const periodEnd = new Date(
+		now.getTime() +
+			(billingCycle === "yearly" ? 365 : 30) * 24 * 60 * 60 * 1000,
+	);
+
+	await db.transaction(async (tx) => {
+		const existingSub = await tx.query.subscriptions.findFirst({
+			where: eq(subscriptions.organizationId, input.organizationId),
+		});
+
+		if (existingSub) {
+			await tx
+				.update(subscriptions)
+				.set({
+					planId: plan.id,
+					status: "ACTIVE",
+					currentPeriodStart: now,
+					currentPeriodEnd: periodEnd,
+					...(dodoSubscriptionId ? { dodoSubscriptionId } : {}),
+					...(dodoCustomerId ? { dodoCustomerId } : {}),
+				} as Record<string, unknown>)
+				.where(eq(subscriptions.id, existingSub.id));
+		} else {
+			await tx.insert(subscriptions).values({
+				organizationId: input.organizationId,
+				planId: plan.id,
+				status: "ACTIVE",
+				currentPeriodStart: now,
+				currentPeriodEnd: periodEnd,
+				...(dodoSubscriptionId ? { dodoSubscriptionId } : {}),
+				...(dodoCustomerId ? { dodoCustomerId } : {}),
+			} as typeof subscriptions.$inferInsert);
+		}
+
+		await tx
+			.update(organizations)
+			.set({ planId: plan.id })
+			.where(eq(organizations.id, input.organizationId));
+	});
+
+	try {
+		revalidateTag(`tenant-entitlements-${input.organizationId}`);
+		revalidatePath("/settings/billing");
+		revalidatePath("/dashboard");
+		revalidatePath("/upgrade");
+	} catch {
+		// Safe outside Next.js request lifecycle
+	}
+
+	return {
+		reconciled: true,
 		planName: plan.name,
 		planCode: plan.code,
 	};
@@ -447,18 +625,38 @@ export async function handlePlatformBillingWebhook(
 				});
 			}
 
-			// Fallback: lookup default active plan if planId wasn't directly in metadata
+			// Fallback: lookup via billing.dodo_product_map or plan metadata
 			if (!targetPlan && event.data.product_id) {
-				const allPlans = await db.query.subscriptionPlans.findMany();
-				targetPlan =
-					allPlans.find((p) => {
-						const meta =
-							((p as Record<string, unknown>).metadata as Record<
-								string,
-								unknown
-							>) || {};
-						return meta.dodoProductId === event.data.product_id;
-					}) || null;
+				const dodoMap = await getSystemConfig<
+					Record<
+						string,
+						{ monthlyProductId?: string; yearlyProductId?: string }
+					>
+				>(db, "billing.dodo_product_map", {});
+				const matchedPlanId = Object.entries(dodoMap).find(
+					([, entry]) =>
+						entry.monthlyProductId === event.data.product_id ||
+						entry.yearlyProductId === event.data.product_id,
+				)?.[0];
+
+				if (matchedPlanId) {
+					targetPlan = await db.query.subscriptionPlans.findFirst({
+						where: eq(subscriptionPlans.id, matchedPlanId),
+					});
+				}
+
+				if (!targetPlan) {
+					const allPlans = await db.query.subscriptionPlans.findMany();
+					targetPlan =
+						allPlans.find((p) => {
+							const meta =
+								((p as Record<string, unknown>).metadata as Record<
+									string,
+									unknown
+								>) || {};
+							return meta.dodoProductId === event.data.product_id;
+						}) || null;
+				}
 			}
 
 			// 2. Synchronize organization quotas and plan tier
