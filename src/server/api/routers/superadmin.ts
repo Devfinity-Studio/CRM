@@ -907,21 +907,24 @@ export const superadminRouter = createTRPCRouter({
 			}
 
 			// Members with user profile
-			const members = await ctx.db.query.organizationMembers.findMany({
-				where: eq(organizationMembers.organizationId, input.orgId),
-				with: {
+			const members = await ctx.db
+				.select({
+					id: organizationMembers.id,
+					userId: organizationMembers.userId,
+					role: organizationMembers.role,
+					createdAt: organizationMembers.createdAt,
 					user: {
-						columns: {
-							id: true,
-							name: true,
-							email: true,
-							image: true,
-							systemRole: true,
-							createdAt: true,
-						},
+						id: users.id,
+						name: users.name,
+						email: users.email,
+						image: users.image,
+						systemRole: users.systemRole,
+						createdAt: users.createdAt,
 					},
-				},
-			});
+				})
+				.from(organizationMembers)
+				.leftJoin(users, eq(organizationMembers.userId, users.id))
+				.where(eq(organizationMembers.organizationId, input.orgId));
 
 			// Financials & Commercial Metrics
 			const tenantDeals = await ctx.db
@@ -990,16 +993,13 @@ export const superadminRouter = createTRPCRouter({
 
 			return {
 				organization: org,
-				members: members.map((m) => {
-					const mAny = m as Record<string, any>;
-					return {
-						id: m.id,
-						userId: m.userId,
-						role: m.role,
-						joinedAt: mAny.joinedAt ?? m.createdAt,
-						user: mAny.user,
-					};
-				}),
+				members: members.map((m) => ({
+					id: m.id,
+					userId: m.userId,
+					role: m.role,
+					joinedAt: m.createdAt,
+					user: m.user,
+				})),
 				metrics: {
 					deals: {
 						total: tenantDeals.length,
