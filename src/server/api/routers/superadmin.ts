@@ -389,7 +389,9 @@ export const superadminRouter = createTRPCRouter({
 				hasDataExport: savedFeatures.hasDataExport ?? false,
 				hasWebhooks: savedFeatures.hasWebhooks ?? false,
 				hasApiKeys: savedFeatures.hasApiKeys ?? true,
-				online_invoice_payments: savedFeatures.online_invoice_payments ?? true,
+				online_invoice_payments:
+					savedFeatures.online_invoice_payments ??
+					(plan.priceMonthly > 0 || plan.priceYearly > 0),
 				activeTenantsCount,
 				activeUsersCount,
 			};

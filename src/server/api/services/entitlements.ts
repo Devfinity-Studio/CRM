@@ -85,7 +85,7 @@ const DEFAULT_STARTER_ENTITLEMENTS: TenantEntitlements = {
 		hasQuotes: true,
 		hasInvoicing: true,
 		hasAiInsights: false,
-		online_invoice_payments: true,
+		online_invoice_payments: false,
 		accounting_reports: true,
 	},
 	quotas: {
@@ -212,7 +212,7 @@ export async function getTenantEntitlements(
 					online_invoice_payments:
 						savedFeatures.online_invoice_payments ??
 						planAny.online_invoice_payments ??
-						true,
+						(plan.priceMonthly > 0 || plan.priceYearly > 0),
 					accounting_reports: planAny.accounting_reports ?? true,
 				},
 				quotas: {
