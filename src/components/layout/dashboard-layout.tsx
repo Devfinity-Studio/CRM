@@ -7,6 +7,7 @@ import {
 	Building2,
 	Check,
 	CheckCircle2,
+	ChevronDown,
 	ChevronLeft,
 	ChevronRight,
 	ChevronsUpDown,
@@ -35,7 +36,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GlobalCommandPalette } from "~/components/layout/global-command-palette";
 import { ImpersonationBanner } from "~/components/layout/impersonation-banner";
 import { NotificationsBell } from "~/components/layout/notifications-bell";
@@ -82,8 +83,72 @@ export function DashboardLayout({
 }: DashboardLayoutProps) {
 	const pathname = usePathname();
 	const [isCollapsed, setIsCollapsed] = useState(false);
+	const [sidebarWidth, setSidebarWidth] = useState(264);
+	const [isResizing, setIsResizing] = useState(false);
+	const [collapsedCategories, setCollapsedCategories] = useState<
+		Record<string, boolean>
+	>({});
+	const isResizingRef = useRef(false);
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
+	useEffect(() => {
+		try {
+			const savedWidth = localStorage.getItem("devcrm_sidebar_width");
+			const savedCollapsed = localStorage.getItem("devcrm_sidebar_collapsed");
+			if (savedWidth) {
+				const parsed = Number(savedWidth);
+				if (Number.isFinite(parsed) && parsed >= 200 && parsed <= 420) {
+					setSidebarWidth(parsed);
+				}
+			}
+			if (savedCollapsed === "true") {
+				setIsCollapsed(true);
+			}
+		} catch {
+			// Ignore storage errors
+		}
+	}, []);
+
+	useEffect(() => {
+		const handleMouseMove = (e: MouseEvent) => {
+			if (!isResizingRef.current) return;
+			const nextX = e.clientX;
+			if (nextX < 120) {
+				setIsCollapsed(true);
+				try {
+					localStorage.setItem("devcrm_sidebar_collapsed", "true");
+				} catch {}
+			} else {
+				const clamped = Math.min(420, Math.max(200, nextX));
+				setIsCollapsed(false);
+				setSidebarWidth(clamped);
+				try {
+					localStorage.setItem("devcrm_sidebar_collapsed", "false");
+					localStorage.setItem("devcrm_sidebar_width", String(clamped));
+				} catch {}
+			}
+		};
+
+		const handleMouseUp = () => {
+			if (!isResizingRef.current) return;
+			isResizingRef.current = false;
+			setIsResizing(false);
+			document.body.style.cursor = "";
+			document.body.style.userSelect = "";
+		};
+
+		window.addEventListener("mousemove", handleMouseMove);
+		window.addEventListener("mouseup", handleMouseUp);
+		return () => {
+			window.removeEventListener("mousemove", handleMouseMove);
+			window.removeEventListener("mouseup", handleMouseUp);
+		};
+	}, []);
+
+	const toggleCategory = (catId: string) => {
+		setCollapsedCategories((prev) => ({ ...prev, [catId]: !prev[catId] }));
+	};
 
 	const {
 		data: layoutData,
@@ -157,176 +222,218 @@ export function DashboardLayout({
 		return false;
 	};
 
-	const navItems = [
+	type NavItem = {
+		label: string;
+		href: string;
+		icon: React.ComponentType<{ className?: string }>;
+		locked: boolean;
+		featureKey?: string;
+	};
+
+	const navCategories: Array<{
+		id: string;
+		label: string;
+		items: NavItem[];
+	}> = [
 		{
-			label: "Dashboard",
-			href: "/dashboard",
-			icon: LayoutDashboard,
-			locked: false,
+			id: "overview",
+			label: "Overview",
+			items: [
+				{
+					label: "Dashboard",
+					href: "/dashboard",
+					icon: LayoutDashboard,
+					locked: false,
+				},
+			],
 		},
-		...(isAdminEnabled("hasDeals")
-			? [
-					{
-						label: "Deals",
-						href: "/deals",
-						icon: Building2,
-						locked: isPlanLocked("hasDeals"),
-						featureKey: "hasDeals",
-					},
-				]
-			: []),
-		...(isAdminEnabled("hasClients")
-			? [
-					{
-						label: "Contacts",
-						href: "/clients",
-						icon: Users,
-						locked: isPlanLocked("hasClients"),
-						featureKey: "hasClients",
-					},
-				]
-			: []),
-		...(isAdminEnabled("hasTasks")
-			? [
-					{
-						label: "Tasks",
-						href: "/tasks",
-						icon: CheckCircle2,
-						locked: isPlanLocked("hasTasks"),
-						featureKey: "hasTasks",
-					},
-				]
-			: []),
 		{
-			label: "Quotations",
-			href: "/billing/quotes",
-			icon: FileText,
-			locked: isPlanLocked("hasQuotes"),
-			featureKey: "hasQuotes",
+			id: "crm",
+			label: "CRM & Sales",
+			items: [
+				...(isAdminEnabled("hasDeals")
+					? [
+							{
+								label: "Deals",
+								href: "/deals",
+								icon: Building2,
+								locked: isPlanLocked("hasDeals"),
+								featureKey: "hasDeals",
+							},
+						]
+					: []),
+				...(isAdminEnabled("hasClients")
+					? [
+							{
+								label: "Contacts",
+								href: "/clients",
+								icon: Users,
+								locked: isPlanLocked("hasClients"),
+								featureKey: "hasClients",
+							},
+						]
+					: []),
+				...(isAdminEnabled("hasTasks")
+					? [
+							{
+								label: "Tasks",
+								href: "/tasks",
+								icon: CheckCircle2,
+								locked: isPlanLocked("hasTasks"),
+								featureKey: "hasTasks",
+							},
+						]
+					: []),
+				{
+					label: "Reminders",
+					href: "/reminders",
+					icon: BellRing,
+					locked: false,
+				},
+			],
 		},
-		...(isAdminEnabled("hasInvoicing")
-			? [
-					{
-						label: "Invoices",
-						href: "/billing/invoices",
-						icon: CreditCard,
-						locked: isPlanLocked("hasInvoicing"),
-						featureKey: "hasInvoicing",
-					},
-					{
-						label: "Proforma Invoices",
-						href: "/billing/proforma",
-						icon: FileCheck2,
-						locked: isPlanLocked("hasInvoicing"),
-						featureKey: "hasInvoicing",
-					},
-					{
-						label: "Delivery Challans",
-						href: "/billing/challans",
-						icon: Truck,
-						locked: isPlanLocked("hasInvoicing"),
-						featureKey: "hasInvoicing",
-					},
-					{
-						label: "Receipts & Payments",
-						href: "/billing/payments",
-						icon: Receipt,
-						locked: isPlanLocked("hasInvoicing"),
-						featureKey: "hasInvoicing",
-					},
-					{
-						label: "Accounts & Party Ledger",
-						href: "/billing/ledger",
-						icon: BookOpen,
-						locked: isPlanLocked("hasInvoicing"),
-						featureKey: "hasInvoicing",
-					},
-				]
-			: []),
-		...(isAdminEnabled("hasInventory")
-			? [
-					{
-						label: "Inventory",
-						href: "/inventory/products",
-						icon: Package,
-						locked: isPlanLocked("hasInventory"),
-						featureKey: "hasInventory",
-					},
-					{
-						label: "Catalogues",
-						href: "/inventory/catalogues",
-						icon: BookImage,
-						locked: isPlanLocked("hasInventory"),
-						featureKey: "hasInventory",
-					},
-				]
-			: []),
-		...(isAdminEnabled("hasMarketing")
-			? [
-					{
-						label: "Ads & Campaigns",
-						href: "/marketing/ads",
-						icon: Megaphone,
-						locked: isPlanLocked("hasMarketing"),
-						featureKey: "hasMarketing",
-					},
-				]
-			: []),
 		{
-			label: "Reminders",
-			href: "/reminders",
-			icon: BellRing,
-			locked: false,
+			id: "billing",
+			label: "Billing & Accounting",
+			items: [
+				{
+					label: "Quotations",
+					href: "/billing/quotes",
+					icon: FileText,
+					locked: isPlanLocked("hasQuotes"),
+					featureKey: "hasQuotes",
+				},
+				...(isAdminEnabled("hasInvoicing")
+					? [
+							{
+								label: "Invoices",
+								href: "/billing/invoices",
+								icon: CreditCard,
+								locked: isPlanLocked("hasInvoicing"),
+								featureKey: "hasInvoicing",
+							},
+							{
+								label: "Proforma Invoices",
+								href: "/billing/proforma",
+								icon: FileCheck2,
+								locked: isPlanLocked("hasInvoicing"),
+								featureKey: "hasInvoicing",
+							},
+							{
+								label: "Delivery Challans",
+								href: "/billing/challans",
+								icon: Truck,
+								locked: isPlanLocked("hasInvoicing"),
+								featureKey: "hasInvoicing",
+							},
+							{
+								label: "Receipts & Payments",
+								href: "/billing/payments",
+								icon: Receipt,
+								locked: isPlanLocked("hasInvoicing"),
+								featureKey: "hasInvoicing",
+							},
+							{
+								label: "Accounts & Party Ledger",
+								href: "/billing/ledger",
+								icon: BookOpen,
+								locked: isPlanLocked("hasInvoicing"),
+								featureKey: "hasInvoicing",
+							},
+						]
+					: []),
+				...(isAdminEnabled("hasSubscriptions")
+					? [
+							{
+								label: "Subscriptions",
+								href: "/billing/subscriptions",
+								icon: Repeat,
+								locked: isPlanLocked("hasSubscriptions"),
+								featureKey: "hasSubscriptions",
+							},
+						]
+					: []),
+			],
 		},
-		...(isAdminEnabled("hasSubscriptions")
-			? [
-					{
-						label: "Subscriptions",
-						href: "/billing/subscriptions",
-						icon: Repeat,
-						locked: isPlanLocked("hasSubscriptions"),
-						featureKey: "hasSubscriptions",
-					},
-				]
-			: []),
-		...(isAdminEnabled("hasAutomations")
-			? [
-					{
-						label: "Automations",
-						href: "/automations",
-						icon: Zap,
-						locked: isPlanLocked("hasAutomations"),
-						featureKey: "hasAutomations",
-					},
-				]
-			: []),
-		...(canAdminTenant
-			? [
-					{
-						label: "Tenant Admin",
-						href: "/dashboard/admin",
-						icon: ShieldAlert,
-						locked: false,
-					},
-				]
-			: []),
-		...(!isUpgraded
-			? [
-					{
-						label: "Upgrade",
-						href: "/upgrade",
-						icon: Sparkles,
-						locked: false,
-					},
-				]
-			: []),
 		{
-			label: "Settings",
-			href: "/settings/profile",
-			icon: Settings,
-			locked: false,
+			id: "catalog",
+			label: "Catalog & Growth",
+			items: [
+				...(isAdminEnabled("hasInventory")
+					? [
+							{
+								label: "Inventory",
+								href: "/inventory/products",
+								icon: Package,
+								locked: isPlanLocked("hasInventory"),
+								featureKey: "hasInventory",
+							},
+							{
+								label: "Catalogues",
+								href: "/inventory/catalogues",
+								icon: BookImage,
+								locked: isPlanLocked("hasInventory"),
+								featureKey: "hasInventory",
+							},
+						]
+					: []),
+				...(isAdminEnabled("hasMarketing")
+					? [
+							{
+								label: "Ads & Campaigns",
+								href: "/marketing/ads",
+								icon: Megaphone,
+								locked: isPlanLocked("hasMarketing"),
+								featureKey: "hasMarketing",
+							},
+						]
+					: []),
+				...(isAdminEnabled("hasAutomations")
+					? [
+							{
+								label: "Automations",
+								href: "/automations",
+								icon: Zap,
+								locked: isPlanLocked("hasAutomations"),
+								featureKey: "hasAutomations",
+							},
+						]
+					: []),
+			],
 		},
-	];
+		{
+			id: "admin",
+			label: "Administration",
+			items: [
+				...(canAdminTenant
+					? [
+							{
+								label: "Tenant Admin",
+								href: "/dashboard/admin",
+								icon: ShieldAlert,
+								locked: false,
+							},
+						]
+					: []),
+				...(!isUpgraded
+					? [
+							{
+								label: "Upgrade",
+								href: "/upgrade",
+								icon: Sparkles,
+								locked: false,
+							},
+						]
+					: []),
+				{
+					label: "Settings",
+					href: "/settings/profile",
+					icon: Settings,
+					locked: false,
+				},
+			],
+		},
+	].filter((cat) => cat.items.length > 0);
 
 	// Primary tabs for mobile bottom navigation bar
 	const mobileBottomTabs = [
@@ -345,7 +452,7 @@ export function DashboardLayout({
 
 	const sidebarContent = (collapsed: boolean) => (
 		<div className="flex h-full flex-col justify-between p-3">
-			<div className="flex flex-col gap-4">
+			<div className="flex min-h-0 flex-1 flex-col gap-4">
 				{/* Brand & Organization Switcher */}
 				<div className="border-border/60 border-b pb-3">
 					<DropdownMenu>
@@ -443,74 +550,104 @@ export function DashboardLayout({
 					</Tooltip>
 				)}
 
-				{/* Navigation Items */}
-				<nav className="flex flex-col gap-1">
-					{navItems.map((item) => {
-						const Icon = item.icon;
-						const targetHref = item.locked
-							? `/upgrade?feature=${item.featureKey ?? ""}`
-							: item.href;
-						const isActive =
-							!item.locked &&
-							(pathname === item.href ||
-								(item.href !== "/dashboard" && pathname.startsWith(item.href)));
-
-						if (collapsed) {
-							return (
-								<Tooltip key={item.href}>
-									<TooltipTrigger asChild>
-										<Link
-											className={cn(
-												"mx-auto flex h-10 w-10 items-center justify-center rounded-xl transition-all",
-												isActive
-													? "bg-primary text-primary-foreground shadow-sm"
-													: "text-muted-foreground hover:bg-accent/80 hover:text-foreground",
-											)}
-											href={targetHref}
-										>
-											{item.locked ? (
-												<Lock className="h-4 w-4 text-amber-500" />
-											) : (
-												<Icon className="h-4 w-4" />
-											)}
-										</Link>
-									</TooltipTrigger>
-									<TooltipContent side="right">
-										{item.label}
-										{item.locked ? " (Pro)" : ""}
-									</TooltipContent>
-								</Tooltip>
-							);
-						}
-
+				{/* Navigation Items (Categorized & Collapsible) */}
+				<nav className="flex flex-1 flex-col gap-3 overflow-y-auto pr-0.5">
+					{navCategories.map((cat, idx) => {
+						const isCatCollapsed = Boolean(collapsedCategories[cat.id]);
 						return (
-							<Link
-								className={cn(
-									"flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
-									isActive
-										? "bg-primary/15 text-primary font-semibold shadow-2xs"
-										: "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-								)}
-								href={targetHref}
-								key={item.href}
-								onClick={() => setMobileOpen(false)}
-							>
-								<span className="flex items-center gap-3">
-									<Icon
-										className={cn(
-											"h-4 w-4",
-											isActive ? "text-primary" : "text-muted-foreground",
+							<div className="flex flex-col gap-1" key={cat.id}>
+								{collapsed ? (
+									idx > 0 && (
+										<div className="border-border/50 mx-2 my-1 border-t" />
+									)
+								) : (
+									<button
+										className="text-muted-foreground hover:text-foreground flex w-full items-center justify-between px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase transition-colors"
+										onClick={() => toggleCategory(cat.id)}
+										type="button"
+									>
+										<span className="truncate">{cat.label}</span>
+										{isCatCollapsed ? (
+											<ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-70" />
+										) : (
+											<ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" />
 										)}
-									/>
-									<span>{item.label}</span>
-								</span>
-								{item.locked && (
-									<span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-										<Lock className="h-2.5 w-2.5" />
-										PRO
-									</span>
+									</button>
 								)}
-							</Link>
+
+								{(collapsed || !isCatCollapsed) &&
+									cat.items.map((item) => {
+										const Icon = item.icon;
+										const targetHref = item.locked
+											? `/upgrade?feature=${item.featureKey ?? ""}`
+											: item.href;
+										const isActive =
+											!item.locked &&
+											(pathname === item.href ||
+												(item.href !== "/dashboard" &&
+													pathname.startsWith(item.href)));
+
+										if (collapsed) {
+											return (
+												<Tooltip key={item.href}>
+													<TooltipTrigger asChild>
+														<Link
+															className={cn(
+																"mx-auto flex h-10 w-10 items-center justify-center rounded-xl transition-all",
+																isActive
+																	? "bg-primary text-primary-foreground shadow-sm"
+																	: "text-muted-foreground hover:bg-accent/80 hover:text-foreground",
+															)}
+															href={targetHref}
+														>
+															{item.locked ? (
+																<Lock className="h-4 w-4 text-amber-500" />
+															) : (
+																<Icon className="h-4 w-4" />
+															)}
+														</Link>
+													</TooltipTrigger>
+													<TooltipContent side="right">
+														{item.label}
+														{item.locked ? " (Pro)" : ""}
+													</TooltipContent>
+												</Tooltip>
+											);
+										}
+
+										return (
+											<Link
+												className={cn(
+													"flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-all",
+													isActive
+														? "bg-primary/15 text-primary font-semibold shadow-2xs"
+														: "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+												)}
+												href={targetHref}
+												key={item.href}
+												onClick={() => setMobileOpen(false)}
+											>
+												<span className="flex min-w-0 items-center gap-3">
+													<Icon
+														className={cn(
+															"h-4 w-4 shrink-0",
+															isActive
+																? "text-primary"
+																: "text-muted-foreground",
+														)}
+													/>
+													<span className="truncate">{item.label}</span>
+												</span>
+												{item.locked && (
+													<span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+														<Lock className="h-2.5 w-2.5" />
+														PRO
+													</span>
+												)}
+											</Link>
+										);
+									})}
+							</div>
 						);
 					})}
 				</nav>
@@ -627,7 +764,13 @@ export function DashboardLayout({
 							"text-muted-foreground hover:text-foreground",
 							collapsed && "mx-auto",
 						)}
-						onClick={() => setIsCollapsed(!isCollapsed)}
+						onClick={() => {
+							const next = !isCollapsed;
+							setIsCollapsed(next);
+							try {
+								localStorage.setItem("devcrm_sidebar_collapsed", String(next));
+							} catch {}
+						}}
 						size="icon"
 						title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
 						type="button"
@@ -660,14 +803,37 @@ export function DashboardLayout({
 	return (
 		<TooltipProvider delayDuration={150}>
 			<div className="bg-background text-foreground selection:bg-primary/20 selection:text-primary flex min-h-dvh flex-col md:flex-row">
-				{/* Desktop Sidebar */}
+				{/* Desktop Sidebar (Collapsible & Draggable) */}
 				<aside
 					className={cn(
-						"border-border/70 bg-card/85 z-40 hidden flex-col border-r backdrop-blur-md transition-all duration-300 md:sticky md:top-0 md:flex md:h-dvh",
-						isCollapsed ? "w-16" : "w-64",
+						"border-border/70 bg-card/85 relative z-40 hidden shrink-0 flex-col border-r backdrop-blur-md md:sticky md:top-0 md:flex md:h-dvh",
+						!isResizing && "transition-[width] duration-200",
 					)}
+					style={{ width: isCollapsed ? 72 : sidebarWidth }}
 				>
 					{sidebarContent(isCollapsed)}
+					{/* Draggable Resize Handle */}
+					<hr
+						aria-label="Resize sidebar"
+						aria-orientation="vertical"
+						className="hover:bg-primary/40 active:bg-primary/60 absolute top-0 right-0 z-50 m-0 h-full w-1.5 cursor-col-resize border-0 transition-colors"
+						onDoubleClick={() => {
+							setIsCollapsed(false);
+							setSidebarWidth(264);
+							try {
+								localStorage.setItem("devcrm_sidebar_collapsed", "false");
+								localStorage.setItem("devcrm_sidebar_width", "264");
+							} catch {}
+						}}
+						onMouseDown={(e) => {
+							e.preventDefault();
+							isResizingRef.current = true;
+							setIsResizing(true);
+							document.body.style.cursor = "col-resize";
+							document.body.style.userSelect = "none";
+						}}
+						title="Drag to resize sidebar (double-click to reset)"
+					/>
 				</aside>
 
 				{/* Main Content Area */}
