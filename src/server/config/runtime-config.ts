@@ -31,6 +31,7 @@ export interface FeatureResolutionContext {
 	organizationId: string;
 	planCode?: string | null;
 	planEntitlements?: Partial<Record<RuntimeFeatureKey, boolean>> | null;
+	dodoEntitlements?: string[] | null;
 	preloadedSettings?: typeof globalSettings.$inferSelect | null;
 	preloadedOverride?: typeof tenantOverrides.$inferSelect | null;
 }
@@ -160,6 +161,7 @@ export async function resolveFeatureFlag(
 			? {
 					organizationId: ctx.organizationId,
 					planCode,
+					dodoEntitlements: ctx.dodoEntitlements ?? undefined,
 				}
 			: undefined,
 	);

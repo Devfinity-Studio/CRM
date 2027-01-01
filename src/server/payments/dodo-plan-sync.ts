@@ -62,6 +62,90 @@ async function saveDodoProductMap(
 	await invalidateSystemConfigCache([DODO_PRODUCT_MAP_KEY]);
 }
 
+const PLAN_FEATURE_ENTITLEMENTS = [
+	{
+		planField: "hasInventory",
+		featureId: "has_inventory",
+		name: "Inventory & Stock Ledger",
+	},
+	{
+		planField: "hasSubscriptions",
+		featureId: "has_subscriptions",
+		name: "Recurring Subscriptions",
+	},
+	{
+		planField: "hasAutomations",
+		featureId: "has_automations",
+		name: "Workflow Automations",
+	},
+	{
+		planField: "hasCustomDomains",
+		featureId: "has_custom_domains",
+		name: "Custom Tenant Domains",
+	},
+	{
+		planField: "hasWebhooks",
+		featureId: "has_webhooks",
+		name: "Outbound Webhooks (Svix)",
+	},
+	{
+		planField: "hasApiKeys",
+		featureId: "has_api_keys",
+		name: "Developer API Keys",
+	},
+] as const;
+
+type PlanFeatureField = (typeof PLAN_FEATURE_ENTITLEMENTS)[number]["planField"];
+
+/**
+ * Ensures Dodo Payments feature_flag entitlements exist for DevCRM plan features
+ * and returns lookup maps between feature_id and Dodo entitlement_id.
+ */
+async function ensureDodoFeatureEntitlements(
+	client: ReturnType<typeof getDodoClient>,
+): Promise<{
+	byFeatureId: Record<string, string>;
+	byEntitlementId: Record<string, string>;
+}> {
+	const byFeatureId: Record<string, string> = {};
+	const byEntitlementId: Record<string, string> = {};
+
+	try {
+		for await (const ent of client.entitlements.list()) {
+			if (
+				ent.integration_type === "feature_flag" &&
+				"feature_id" in ent.integration_config
+			) {
+				const fid = ent.integration_config.feature_id;
+				byFeatureId[fid] = ent.id;
+				byEntitlementId[ent.id] = fid;
+			}
+		}
+
+		for (const def of PLAN_FEATURE_ENTITLEMENTS) {
+			if (!byFeatureId[def.featureId]) {
+				const created = await client.entitlements.create({
+					name: def.name,
+					integration_type: "feature_flag",
+					integration_config: {
+						feature_id: def.featureId,
+						feature_type: "boolean",
+					},
+				});
+				byFeatureId[def.featureId] = created.id;
+				byEntitlementId[created.id] = def.featureId;
+			}
+		}
+	} catch (err) {
+		console.warn(
+			"[DodoPlanSync] Could not sync feature_flag entitlements (continuing with plan metadata):",
+			err,
+		);
+	}
+
+	return { byFeatureId, byEntitlementId };
+}
+
 /**
  * Pushes a DevCRM subscription plan to Dodo Payments (creating, updating,
  * or archiving monthly & yearly recurring products) and persists the mapping.
@@ -76,6 +160,12 @@ export async function syncPlanToDodo(
 		priceMonthly: number;
 		priceYearly: number;
 		isActive?: boolean;
+		hasInventory?: boolean;
+		hasSubscriptions?: boolean;
+		hasAutomations?: boolean;
+		hasCustomDomains?: boolean;
+		hasWebhooks?: boolean;
+		hasApiKeys?: boolean;
 	},
 ): Promise<{
 	synced: boolean;
@@ -114,11 +204,19 @@ export async function syncPlanToDodo(
 			)
 		).toUpperCase() as Currency;
 
+		const { byFeatureId } = await ensureDodoFeatureEntitlements(client);
+		const attachedEntitlements = PLAN_FEATURE_ENTITLEMENTS.filter(
+			(def) => plan[def.planField] === true && byFeatureId[def.featureId],
+		).map((def) => ({ entitlement_id: byFeatureId[def.featureId]! }));
+
 		if (plan.priceMonthly > 0) {
 			const monthlyPayload = {
 				name: `${plan.name} (Monthly)`,
 				description: plan.description ?? `${plan.name} monthly subscription`,
 				tax_category: "saas" as const,
+				...(attachedEntitlements.length > 0
+					? { entitlements: attachedEntitlements }
+					: {}),
 				price: {
 					type: "recurring_price" as const,
 					currency: platformCurrency,
@@ -152,6 +250,9 @@ export async function syncPlanToDodo(
 				name: `${plan.name} (Yearly)`,
 				description: plan.description ?? `${plan.name} annual subscription`,
 				tax_category: "saas" as const,
+				...(attachedEntitlements.length > 0
+					? { entitlements: attachedEntitlements }
+					: {}),
 				price: {
 					type: "recurring_price" as const,
 					currency: platformCurrency,
@@ -243,6 +344,11 @@ export async function syncPlansWithDodo(
 	const client = getDodoClient();
 	const map = await loadDodoProductMap(db);
 	const existingPlans = await db.query.subscriptionPlans.findMany();
+	const { byEntitlementId } = await ensureDodoFeatureEntitlements(client);
+	const planFeatureMap = await getSystemConfig<
+		Record<string, Record<string, boolean>>
+	>(db, "billing.plan_feature_flags", {});
+	let planFeatureMapDirty = false;
 	const platformCurrency = (
 		await getSystemConfig<string>(
 			db,
@@ -320,6 +426,34 @@ export async function syncPlansWithDodo(
 			? String(prodAny.description)
 			: null;
 
+		// Extract Dodo feature_flag entitlements attached to this product
+		const rawEntitlements = Array.isArray(prodAny.entitlements)
+			? (prodAny.entitlements as Array<{
+					id?: string;
+					entitlement_id?: string;
+					integration_type?: string;
+					feature_id?: string;
+				}>)
+			: [];
+		const productFeatureIds = new Set<string>();
+		for (const ent of rawEntitlements) {
+			const eid = ent.id ?? ent.entitlement_id;
+			const fid = ent.feature_id ?? (eid ? byEntitlementId[eid] : undefined);
+			if (fid) productFeatureIds.add(fid);
+		}
+		const hasSyncedEntitlements = productFeatureIds.size > 0;
+		const entitlementUpdates: Partial<Record<PlanFeatureField, boolean>> =
+			hasSyncedEntitlements
+				? {
+						hasInventory: productFeatureIds.has("has_inventory"),
+						hasSubscriptions: productFeatureIds.has("has_subscriptions"),
+						hasAutomations: productFeatureIds.has("has_automations"),
+						hasCustomDomains: productFeatureIds.has("has_custom_domains"),
+						hasWebhooks: productFeatureIds.has("has_webhooks"),
+						hasApiKeys: productFeatureIds.has("has_api_keys"),
+					}
+				: {};
+
 		let matchedPlan = existingPlans.find(
 			(p) =>
 				p.id === meta.planId ||
@@ -344,9 +478,15 @@ export async function syncPlansWithDodo(
 				matchedPlan = created;
 				existingPlans.push(created);
 				importedCount++;
+				if (hasSyncedEntitlements) {
+					planFeatureMap[created.id] = {
+						...(entitlementUpdates as Record<string, boolean>),
+					};
+					planFeatureMapDirty = true;
+				}
 			}
 		} else {
-			// Propagate edits from Dodo back to DevCRM
+			// Propagate edits & feature entitlements from Dodo back to DevCRM
 			const nextName = cleanName || rawName;
 			const nextPriceMonthly =
 				!isYearly && rawPriceSubunits !== null
@@ -356,12 +496,28 @@ export async function syncPlansWithDodo(
 				isYearly && rawPriceSubunits !== null
 					? unitPrice
 					: matchedPlan.priceYearly;
+			const currentSavedFlags = planFeatureMap[matchedPlan.id] ?? {};
+			const entitlementsChanged =
+				hasSyncedEntitlements &&
+				PLAN_FEATURE_ENTITLEMENTS.some(
+					(def) =>
+						currentSavedFlags[def.planField] !==
+						entitlementUpdates[def.planField],
+				);
 			const needsUpdate =
 				matchedPlan.name !== nextName ||
 				(description !== null && matchedPlan.description !== description) ||
 				matchedPlan.priceMonthly !== nextPriceMonthly ||
 				matchedPlan.priceYearly !== nextPriceYearly ||
 				!matchedPlan.isActive;
+
+			if (entitlementsChanged) {
+				planFeatureMap[matchedPlan.id] = {
+					...currentSavedFlags,
+					...(entitlementUpdates as Record<string, boolean>),
+				};
+				planFeatureMapDirty = true;
+			}
 
 			if (needsUpdate) {
 				const [updated] = await db
@@ -423,6 +579,27 @@ export async function syncPlansWithDodo(
 	}
 
 	await saveDodoProductMap(db, map);
+
+	if (planFeatureMapDirty) {
+		const existingCfg = await db.query.systemConfig.findFirst({
+			where: eq(systemConfig.key, "billing.plan_feature_flags"),
+		});
+		if (existingCfg) {
+			await db
+				.update(systemConfig)
+				.set({ value: planFeatureMap, updatedAt: new Date() })
+				.where(eq(systemConfig.key, "billing.plan_feature_flags"));
+		} else {
+			await db.insert(systemConfig).values({
+				key: "billing.plan_feature_flags",
+				value: planFeatureMap,
+				valueType: "json",
+				category: "billing",
+				description: "Per-plan feature flags synced with Dodo entitlements",
+			});
+		}
+		await invalidateSystemConfigCache(["billing.plan_feature_flags"]);
+	}
 
 	// 3. Push any active local paid plans missing a Dodo product ID
 	for (const plan of existingPlans) {

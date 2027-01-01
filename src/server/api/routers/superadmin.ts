@@ -216,7 +216,7 @@ export const superadminRouter = createTRPCRouter({
 					targetId: plan.id,
 					metadata: { name: plan.name, code: plan.code },
 				});
-				await syncPlanToDodo(ctx.db, plan).catch(() => null);
+				await syncPlanToDodo(ctx.db, { ...plan, ...input }).catch(() => null);
 			}
 
 			return plan;
@@ -262,7 +262,9 @@ export const superadminRouter = createTRPCRouter({
 			});
 
 			if (updated) {
-				await syncPlanToDodo(ctx.db, updated).catch(() => null);
+				await syncPlanToDodo(ctx.db, { ...updated, ...updates }).catch(
+					() => null,
+				);
 			}
 
 			return updated;

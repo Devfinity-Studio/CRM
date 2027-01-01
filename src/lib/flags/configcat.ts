@@ -12,6 +12,7 @@ export interface TenantTargetingContext {
 	readonly userEmail?: string;
 	readonly userRole?: string;
 	readonly planCode?: string;
+	readonly dodoEntitlements?: readonly string[];
 	readonly customAttributes?: Record<string, string | number | boolean>;
 }
 
@@ -67,6 +68,10 @@ export function createConfigCatUser(
 		environment: process.env.NODE_ENV ?? "development",
 		...(context.customAttributes ?? {}),
 	};
+
+	if (context.dodoEntitlements && context.dodoEntitlements.length > 0) {
+		custom.dodoEntitlements = context.dodoEntitlements.join(",");
+	}
 
 	if (context.userId) {
 		custom.userId = context.userId;

@@ -27,6 +27,7 @@ export const configRouter = createTRPCRouter({
 		}
 
 		let planCode = "FREE";
+		const dodoEntitlements: string[] = [];
 		if (organizationId && ctx.db?.query?.subscriptions?.findFirst) {
 			const sub = await ctx.db.query.subscriptions.findFirst({
 				where: and(
@@ -34,16 +35,48 @@ export const configRouter = createTRPCRouter({
 					eq(subscriptions.status, "ACTIVE"),
 				),
 			});
+			let matchedPlan: typeof subscriptionPlans.$inferSelect | undefined;
 			if (sub?.planId) {
-				const plan = await ctx.db.query.subscriptionPlans.findFirst({
+				matchedPlan = await ctx.db.query.subscriptionPlans.findFirst({
 					where: eq(subscriptionPlans.id, sub.planId),
 				});
-				if (plan?.code) planCode = plan.code;
+				if (matchedPlan?.code) planCode = matchedPlan.code;
 			} else {
 				const org = await ctx.db.query.organizations.findFirst({
 					where: eq(organizations.id, organizationId),
 				});
-				if (org?.planId) planCode = org.planId;
+				if (org?.planId) {
+					matchedPlan = await ctx.db.query.subscriptionPlans.findFirst({
+						where: eq(subscriptionPlans.id, org.planId),
+					});
+					planCode = matchedPlan?.code || org.planId;
+				}
+			}
+
+			if (matchedPlan) {
+				const planAny = matchedPlan as Record<string, unknown>;
+				const planFeatureMap = await getSystemConfig<
+					Record<string, Record<string, boolean>>
+				>(ctx.db, "billing.plan_feature_flags", {});
+				const savedFlags = planFeatureMap[matchedPlan.id] ?? {};
+				const hasFeat = (field: string, fallback = false) =>
+					typeof savedFlags[field] === "boolean"
+						? savedFlags[field]
+						: typeof planAny[field] === "boolean"
+							? (planAny[field] as boolean)
+							: fallback;
+
+				if (hasFeat("hasInventory", true))
+					dodoEntitlements.push("has_inventory");
+				if (hasFeat("hasSubscriptions", true))
+					dodoEntitlements.push("has_subscriptions");
+				if (hasFeat("hasAutomations", true))
+					dodoEntitlements.push("has_automations");
+				if (hasFeat("hasCustomDomains", false))
+					dodoEntitlements.push("has_custom_domains");
+				if (hasFeat("hasWebhooks", false))
+					dodoEntitlements.push("has_webhooks");
+				if (hasFeat("hasApiKeys", true)) dodoEntitlements.push("has_api_keys");
 			}
 		}
 
@@ -63,6 +96,7 @@ export const configRouter = createTRPCRouter({
 				const resolved = await resolveFeatureFlag(ctx.db, key, {
 					organizationId,
 					planCode,
+					dodoEntitlements,
 					preloadedSettings,
 					preloadedOverride,
 				});
