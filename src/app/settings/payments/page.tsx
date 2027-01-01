@@ -9,8 +9,9 @@ import {
 	ShieldCheck,
 	Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PlanFeatureLock } from "~/components/features/plan-feature-lock";
+import { ProBadge } from "~/components/features/plan-feature-lock";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -205,9 +206,12 @@ export default function SettingsPaymentsPage() {
 						<ShieldCheck className="h-5 w-5" />
 					</div>
 					<div>
-						<h2 className="text-foreground text-sm font-semibold sm:text-base">
-							Tenant Online Invoice Payments
-						</h2>
+						<div className="flex items-center gap-2">
+							<h2 className="text-foreground text-sm font-semibold sm:text-base">
+								Tenant Online Invoice Payments
+							</h2>
+							{isLocked && <ProBadge featureKey="online_invoice_payments" />}
+						</div>
 						<p className="text-muted-foreground text-xs sm:text-sm">
 							API secrets and webhook signing keys are encrypted at rest with
 							AES-256-GCM. Only masked last-4 characters are ever displayed.
@@ -216,211 +220,211 @@ export default function SettingsPaymentsPage() {
 				</div>
 			</div>
 
-			{isLocked && (
-				<PlanFeatureLock
-					description="Online Invoice Payment Gateways (Razorpay & Stripe) are not included in your current plan. Upgrade to accept online payments on invoices."
-					featureKey="online_invoice_payments"
-					title="Payment Gateways Locked"
-				/>
-			)}
+			{(["RAZORPAY", "STRIPE"] as Provider[]).map((provider) => {
+				const meta = PROVIDER_META[provider];
+				const existing = data?.gateways.find((g) => g.provider === provider);
+				const form = forms[provider];
+				const webhookPath = `/api/webhooks/tenant-payments/${meta.slug}/${orgId}`;
+				const webhookUrl = origin ? `${origin}${webhookPath}` : webhookPath;
 
-			{(isLocked ? [] : (["RAZORPAY", "STRIPE"] as Provider[])).map(
-				(provider) => {
-					const meta = PROVIDER_META[provider];
-					const existing = data?.gateways.find((g) => g.provider === provider);
-					const form = forms[provider];
-					const webhookPath = `/api/webhooks/tenant-payments/${meta.slug}/${orgId}`;
-					const webhookUrl = origin ? `${origin}${webhookPath}` : webhookPath;
-
-					return (
-						<Card
-							className="border-border/70 bg-card/80 backdrop-blur-sm"
-							key={provider}
-						>
-							<CardHeader className="flex flex-row items-start justify-between gap-4">
-								<div className="space-y-1">
-									<div className="flex items-center gap-2">
-										<CreditCard className="text-primary h-4 w-4" />
-										<CardTitle className="text-lg">{meta.title}</CardTitle>
-										{existing ? (
-											<Badge
-												variant={existing.isActive ? "default" : "secondary"}
-											>
-												{existing.isActive ? "Active" : "Paused"}
-											</Badge>
-										) : (
-											<Badge variant="outline">Not Configured</Badge>
-										)}
-										{existing && (
-											<Badge variant="outline">
-												{existing.isTestMode ? "Test Mode" : "Live Mode"}
-											</Badge>
-										)}
-									</div>
-									<CardDescription>{meta.subtitle}</CardDescription>
-								</div>
-
-								{existing && (
-									<div className="flex items-center gap-4">
-										<div className="flex items-center gap-2">
-											<Label
-												className="text-muted-foreground text-xs"
-												htmlFor={`${provider}-test`}
-											>
-												Test Mode
-											</Label>
-											<Switch
-												checked={existing.isTestMode}
-												id={`${provider}-test`}
-												onCheckedChange={(checked) =>
-													toggleTestMutation.mutate({
-														provider,
-														isTestMode: checked,
-													})
-												}
-											/>
-										</div>
-										<div className="flex items-center gap-2">
-											<Label
-												className="text-muted-foreground text-xs"
-												htmlFor={`${provider}-active`}
-											>
-												Enabled
-											</Label>
-											<Switch
-												checked={existing.isActive}
-												id={`${provider}-active`}
-												onCheckedChange={(checked) =>
-													toggleActiveMutation.mutate({
-														provider,
-														isActive: checked,
-													})
-												}
-											/>
-										</div>
-									</div>
-								)}
-							</CardHeader>
-
-							<CardContent className="space-y-4">
-								<div className="border-border/60 bg-muted/40 rounded-xl border p-3">
-									<div className="mb-1 flex items-center justify-between">
-										<span className="text-muted-foreground text-xs font-medium">
-											Tenant Webhook Endpoint URL
-										</span>
-										<Button
-											onClick={() => copyWebhookUrl(provider)}
-											size="sm"
-											type="button"
-											variant="ghost"
+				return (
+					<Card
+						className="border-border/70 bg-card/80 backdrop-blur-sm"
+						key={provider}
+					>
+						<CardHeader className="flex flex-row items-start justify-between gap-4">
+							<div className="space-y-1">
+								<div className="flex items-center gap-2">
+									<CreditCard className="text-primary h-4 w-4" />
+									<CardTitle className="text-lg">{meta.title}</CardTitle>
+									{existing ? (
+										<Badge
+											variant={existing.isActive ? "default" : "secondary"}
 										>
-											{copiedProvider === provider ? (
-												<>
-													<Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
-													Copied
-												</>
-											) : (
-												<>
-													<Copy className="mr-1.5 h-3.5 w-3.5" />
-													Copy URL
-												</>
-											)}
-										</Button>
-									</div>
-									<code className="text-foreground block font-mono text-xs break-all">
-										{webhookUrl}
-									</code>
+											{existing.isActive ? "Active" : "Paused"}
+										</Badge>
+									) : (
+										<Badge variant="outline">Not Configured</Badge>
+									)}
+									{existing && (
+										<Badge variant="outline">
+											{existing.isTestMode ? "Test Mode" : "Live Mode"}
+										</Badge>
+									)}
 								</div>
+								<CardDescription>{meta.subtitle}</CardDescription>
+							</div>
 
-								<div className="grid gap-4 sm:grid-cols-2">
-									<div className="space-y-1.5 sm:col-span-2">
-										<Label htmlFor={`${provider}-public`}>
-											{meta.publicLabel}
+							{existing && (
+								<div className="flex items-center gap-4">
+									<div className="flex items-center gap-2">
+										<Label
+											className="text-muted-foreground text-xs"
+											htmlFor={`${provider}-test`}
+										>
+											Test Mode
 										</Label>
-										<Input
-											id={`${provider}-public`}
-											onChange={(e) =>
-												setForms((prev) => ({
-													...prev,
-													[provider]: {
-														...prev[provider],
-														publicKey: e.target.value,
-													},
-												}))
+										<Switch
+											checked={existing.isTestMode}
+											id={`${provider}-test`}
+											onCheckedChange={(checked) =>
+												toggleTestMutation.mutate({
+													provider,
+													isTestMode: checked,
+												})
 											}
-											placeholder={meta.publicPlaceholder}
-											value={form.publicKey}
 										/>
 									</div>
-
-									<div className="space-y-1.5">
-										<Label htmlFor={`${provider}-secret`}>
-											Secret Key{" "}
-											{existing?.secretKeyMasked && (
-												<span className="text-muted-foreground ml-1 font-mono text-xs">
-													({existing.secretKeyMasked})
-												</span>
-											)}
+									<div className="flex items-center gap-2">
+										<Label
+											className="text-muted-foreground text-xs"
+											htmlFor={`${provider}-active`}
+										>
+											Enabled
 										</Label>
-										<Input
-											id={`${provider}-secret`}
-											onChange={(e) =>
-												setForms((prev) => ({
-													...prev,
-													[provider]: {
-														...prev[provider],
-														secretKey: e.target.value,
-													},
-												}))
+										<Switch
+											checked={existing.isActive}
+											id={`${provider}-active`}
+											onCheckedChange={(checked) =>
+												toggleActiveMutation.mutate({
+													provider,
+													isActive: checked,
+												})
 											}
-											placeholder={
-												existing
-													? "Leave blank to keep existing"
-													: meta.secretPlaceholder
-											}
-											type="password"
-											value={form.secretKey}
-										/>
-									</div>
-
-									<div className="space-y-1.5">
-										<Label htmlFor={`${provider}-webhook`}>
-											Webhook Secret{" "}
-											{existing?.webhookSecretMasked && (
-												<span className="text-muted-foreground ml-1 font-mono text-xs">
-													({existing.webhookSecretMasked})
-												</span>
-											)}
-										</Label>
-										<Input
-											id={`${provider}-webhook`}
-											onChange={(e) =>
-												setForms((prev) => ({
-													...prev,
-													[provider]: {
-														...prev[provider],
-														webhookSecret: e.target.value,
-													},
-												}))
-											}
-											placeholder={
-												existing
-													? "Leave blank to keep existing"
-													: meta.webhookPlaceholder
-											}
-											type="password"
-											value={form.webhookSecret}
 										/>
 									</div>
 								</div>
+							)}
+						</CardHeader>
 
-								{feedback[provider] && (
-									<p className="text-primary text-xs font-medium">
-										{feedback[provider]}
-									</p>
-								)}
+						<CardContent className="space-y-4">
+							<div className="border-border/60 bg-muted/40 rounded-xl border p-3">
+								<div className="mb-1 flex items-center justify-between">
+									<span className="text-muted-foreground text-xs font-medium">
+										Tenant Webhook Endpoint URL
+									</span>
+									<Button
+										onClick={() => copyWebhookUrl(provider)}
+										size="sm"
+										type="button"
+										variant="ghost"
+									>
+										{copiedProvider === provider ? (
+											<>
+												<Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+												Copied
+											</>
+										) : (
+											<>
+												<Copy className="mr-1.5 h-3.5 w-3.5" />
+												Copy URL
+											</>
+										)}
+									</Button>
+								</div>
+								<code className="text-foreground block font-mono text-xs break-all">
+									{webhookUrl}
+								</code>
+							</div>
 
-								<div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+							<div className="grid gap-4 sm:grid-cols-2">
+								<div className="space-y-1.5 sm:col-span-2">
+									<Label htmlFor={`${provider}-public`}>
+										{meta.publicLabel}
+									</Label>
+									<Input
+										id={`${provider}-public`}
+										onChange={(e) =>
+											setForms((prev) => ({
+												...prev,
+												[provider]: {
+													...prev[provider],
+													publicKey: e.target.value,
+												},
+											}))
+										}
+										placeholder={meta.publicPlaceholder}
+										value={form.publicKey}
+									/>
+								</div>
+
+								<div className="space-y-1.5">
+									<Label htmlFor={`${provider}-secret`}>
+										Secret Key{" "}
+										{existing?.secretKeyMasked && (
+											<span className="text-muted-foreground ml-1 font-mono text-xs">
+												({existing.secretKeyMasked})
+											</span>
+										)}
+									</Label>
+									<Input
+										id={`${provider}-secret`}
+										onChange={(e) =>
+											setForms((prev) => ({
+												...prev,
+												[provider]: {
+													...prev[provider],
+													secretKey: e.target.value,
+												},
+											}))
+										}
+										placeholder={
+											existing
+												? "Leave blank to keep existing"
+												: meta.secretPlaceholder
+										}
+										type="password"
+										value={form.secretKey}
+									/>
+								</div>
+
+								<div className="space-y-1.5">
+									<Label htmlFor={`${provider}-webhook`}>
+										Webhook Secret{" "}
+										{existing?.webhookSecretMasked && (
+											<span className="text-muted-foreground ml-1 font-mono text-xs">
+												({existing.webhookSecretMasked})
+											</span>
+										)}
+									</Label>
+									<Input
+										id={`${provider}-webhook`}
+										onChange={(e) =>
+											setForms((prev) => ({
+												...prev,
+												[provider]: {
+													...prev[provider],
+													webhookSecret: e.target.value,
+												},
+											}))
+										}
+										placeholder={
+											existing
+												? "Leave blank to keep existing"
+												: meta.webhookPlaceholder
+										}
+										type="password"
+										value={form.webhookSecret}
+									/>
+								</div>
+							</div>
+
+							{feedback[provider] && (
+								<p className="text-primary text-xs font-medium">
+									{feedback[provider]}
+								</p>
+							)}
+
+							<div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+								{isLocked ? (
+									<Button asChild type="button">
+										<Link href="/upgrade?feature=online_invoice_payments">
+											<KeyRound className="mr-2 h-4 w-4" />
+											{existing ? "Update Gateway" : "Connect Gateway"}
+											<ProBadge className="ml-2" />
+										</Link>
+									</Button>
+								) : (
 									<Button
 										disabled={upsertMutation.isPending}
 										onClick={() => handleSave(provider)}
@@ -433,25 +437,25 @@ export default function SettingsPaymentsPage() {
 										)}
 										{existing ? "Update Gateway" : "Connect Gateway"}
 									</Button>
+								)}
 
-									{existing && (
-										<Button
-											disabled={removeMutation.isPending}
-											onClick={() => removeMutation.mutate({ provider })}
-											size="sm"
-											type="button"
-											variant="destructive"
-										>
-											<Trash2 className="mr-1.5 h-3.5 w-3.5" />
-											Disconnect
-										</Button>
-									)}
-								</div>
-							</CardContent>
-						</Card>
-					);
-				},
-			)}
+								{existing && (
+									<Button
+										disabled={removeMutation.isPending}
+										onClick={() => removeMutation.mutate({ provider })}
+										size="sm"
+										type="button"
+										variant="destructive"
+									>
+										<Trash2 className="mr-1.5 h-3.5 w-3.5" />
+										Disconnect
+									</Button>
+								)}
+							</div>
+						</CardContent>
+					</Card>
+				);
+			})}
 		</div>
 	);
 }

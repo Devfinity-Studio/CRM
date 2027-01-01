@@ -2,11 +2,12 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle } from "lucide-react";
+import Link from "next/link";
 import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { PlanFeatureLock } from "~/components/features/plan-feature-lock";
+import { ProBadge } from "~/components/features/plan-feature-lock";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import {
@@ -84,45 +85,7 @@ export default function SettingsBrandingPage() {
 	});
 
 	if (isLoading) {
-		if (isBrandingLocked) {
-			return (
-				<div className="space-y-6">
-					<div>
-						<h3 className="text-lg font-medium">Branding</h3>
-						<p className="text-muted-foreground text-sm">
-							Manage custom brand marks, domains, and document numbering.
-						</p>
-					</div>
-					<Separator />
-					<PlanFeatureLock
-						description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
-						featureKey="hasCustomDomains"
-						title="Branding & Custom Domains Locked"
-					/>
-				</div>
-			);
-		}
-
-		if (isBrandingLocked) {
 		return (
-			<div className="space-y-6">
-				<div>
-					<h3 className="font-medium text-lg">Branding</h3>
-					<p className="text-muted-foreground text-sm">
-						Manage custom brand marks, domains, and document numbering.
-					</p>
-				</div>
-				<Separator />
-				<PlanFeatureLock
-					description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
-					featureKey="hasCustomDomains"
-					title="Branding & Custom Domains Locked"
-				/>
-			</div>
-		);
-	}
-
-	return (
 			<div className="text-muted-foreground flex justify-center p-8">
 				Loading branding settings...
 			</div>
@@ -131,45 +94,7 @@ export default function SettingsBrandingPage() {
 
 	// Handle unauthorized view
 	if (error?.data?.code === "FORBIDDEN") {
-		if (isBrandingLocked) {
-			return (
-				<div className="space-y-6">
-					<div>
-						<h3 className="text-lg font-medium">Branding</h3>
-						<p className="text-muted-foreground text-sm">
-							Manage custom brand marks, domains, and document numbering.
-						</p>
-					</div>
-					<Separator />
-					<PlanFeatureLock
-						description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
-						featureKey="hasCustomDomains"
-						title="Branding & Custom Domains Locked"
-					/>
-				</div>
-			);
-		}
-
-		if (isBrandingLocked) {
 		return (
-			<div className="space-y-6">
-				<div>
-					<h3 className="font-medium text-lg">Branding</h3>
-					<p className="text-muted-foreground text-sm">
-						Manage custom brand marks, domains, and document numbering.
-					</p>
-				</div>
-				<Separator />
-				<PlanFeatureLock
-					description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
-					featureKey="hasCustomDomains"
-					title="Branding & Custom Domains Locked"
-				/>
-			</div>
-		);
-	}
-
-	return (
 			<div className="space-y-6">
 				<div>
 					<h3 className="text-lg font-medium">Branding Settings</h3>
@@ -203,48 +128,13 @@ export default function SettingsBrandingPage() {
 			.replace(/{SEQ}/g, "001");
 	};
 
-	if (isBrandingLocked) {
-		return (
-			<div className="space-y-6">
-				<div>
-					<h3 className="text-lg font-medium">Branding</h3>
-					<p className="text-muted-foreground text-sm">
-						Manage custom brand marks, domains, and document numbering.
-					</p>
-				</div>
-				<Separator />
-				<PlanFeatureLock
-					description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
-					featureKey="hasCustomDomains"
-					title="Branding & Custom Domains Locked"
-				/>
-			</div>
-		);
-	}
-
-	if (isBrandingLocked) {
-		return (
-			<div className="space-y-6">
-				<div>
-					<h3 className="font-medium text-lg">Branding</h3>
-					<p className="text-muted-foreground text-sm">
-						Manage custom brand marks, domains, and document numbering.
-					</p>
-				</div>
-				<Separator />
-				<PlanFeatureLock
-					description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
-					featureKey="hasCustomDomains"
-					title="Branding & Custom Domains Locked"
-				/>
-			</div>
-		);
-	}
-
 	return (
 		<div className="space-y-6">
 			<div>
-				<h3 className="text-lg font-medium">Branding</h3>
+				<div className="flex items-center gap-2">
+					<h3 className="text-lg font-medium">Branding</h3>
+					{isBrandingLocked && <ProBadge featureKey="hasCustomDomains" />}
+				</div>
 				<p className="text-muted-foreground text-sm">
 					Configure how quotes and invoices are generated and numbered.
 				</p>
@@ -314,16 +204,26 @@ export default function SettingsBrandingPage() {
 							</div>
 
 							<div className="flex justify-end">
-								<Button
-									disabled={
-										updateBrandingMutation.isPending || !form.formState.isDirty
-									}
-									type="submit"
-								>
-									{updateBrandingMutation.isPending
-										? "Saving..."
-										: "Save Patterns"}
-								</Button>
+								{isBrandingLocked ? (
+									<Button asChild type="button">
+										<Link href="/upgrade?feature=hasCustomDomains">
+											Save Patterns
+											<ProBadge className="ml-2" />
+										</Link>
+									</Button>
+								) : (
+									<Button
+										disabled={
+											updateBrandingMutation.isPending ||
+											!form.formState.isDirty
+										}
+										type="submit"
+									>
+										{updateBrandingMutation.isPending
+											? "Saving..."
+											: "Save Patterns"}
+									</Button>
+								)}
 							</div>
 						</form>
 					</Form>
