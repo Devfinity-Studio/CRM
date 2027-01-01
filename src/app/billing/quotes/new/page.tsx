@@ -327,6 +327,7 @@ export default function NewQuotePage() {
 
 					<div className="p-4 pb-4 sm:px-8">
 						<PricingSummarySection
+							currency={docCurrency}
 							data={quoteData}
 							onChange={setQuoteData}
 							subtotal={subtotal}

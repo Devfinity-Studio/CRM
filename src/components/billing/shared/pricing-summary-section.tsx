@@ -12,6 +12,7 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { amountToWords } from "~/lib/number-to-words";
 import { cn } from "~/lib/utils";
 import type { DiscountType, DocumentData } from "~/types/document";
 import { CessConfigurationModal } from "./cess-configuration-modal";
@@ -21,15 +22,41 @@ interface PricingSummarySectionProps {
 	data: DocumentData;
 	onChange: (data: DocumentData) => void;
 	subtotal: number;
+	currency?: string;
 }
 
 export function PricingSummarySection({
 	data,
 	onChange,
 	subtotal,
+	currency = "INR",
 }: PricingSummarySectionProps) {
 	const [taxModalOpen, setTaxModalOpen] = React.useState(false);
 	const [cessModalOpen, setCessModalOpen] = React.useState(false);
+
+	const discountValue =
+		data.discount.type === "none"
+			? 0
+			: data.discount.isPercentage
+				? (subtotal * (data.discount.amount || 0)) / 100
+				: data.discount.amount || 0;
+	const afterDiscount = Math.max(0, subtotal - discountValue);
+	const additionalValue = data.additionalCharges.amount
+		? data.additionalCharges.isPercentage
+			? (afterDiscount * data.additionalCharges.amount) / 100
+			: data.additionalCharges.amount
+		: 0;
+	const computedTotal = Math.max(0, afterDiscount + additionalValue);
+	const autoTotalWords = React.useMemo(
+		() => amountToWords(computedTotal, currency),
+		[computedTotal, currency],
+	);
+
+	React.useEffect(() => {
+		if (data.totalInWordsValue !== autoTotalWords) {
+			onChange({ ...data, totalInWordsValue: autoTotalWords });
+		}
+	}, [autoTotalWords, data, onChange]);
 
 	// Handlers for Eye toggles
 	const toggleTotalSection = () =>
@@ -37,19 +64,13 @@ export function PricingSummarySection({
 	const toggleTotalInWords = () =>
 		onChange({ ...data, showTotalInWords: !data.showTotalInWords });
 
-	// Capitalize first letter of each word
-	const handleWordsChange = (val: string) => {
-		const capitalized = val.replace(/\b\w/g, (char) => char.toUpperCase());
-		onChange({ ...data, totalInWordsValue: capitalized });
-	};
-
 	return (
 		<div className="mt-8 space-y-8">
 			{/* TOTAL SECTION */}
 			<div>
 				<div className="mb-4 flex items-center gap-2">
 					<Button
-						className="h-auto p-0 text-muted-foreground hover:text-foreground"
+						className="text-muted-foreground hover:text-foreground h-auto p-0"
 						onClick={toggleTotalSection}
 						size="sm"
 						variant="ghost"
@@ -65,7 +86,7 @@ export function PricingSummarySection({
 
 				<div
 					className={cn(
-						"rounded-lg border bg-card p-6 transition-all duration-300",
+						"bg-card rounded-lg border p-6 transition-all duration-300",
 						!data.showTotalSection &&
 							"pointer-events-none opacity-50 grayscale",
 					)}
@@ -148,7 +169,7 @@ export function PricingSummarySection({
 
 							{/* Configurations Summary Text */}
 							{data.taxConfig.type === "GST (India)" && (
-								<div className="mt-2 rounded bg-slate-50 p-2 text-muted-foreground text-sm">
+								<div className="text-muted-foreground mt-2 rounded bg-slate-50 p-2 text-sm">
 									<p>
 										<strong>GST Type:</strong> {data.taxConfig.gstType}
 									</p>
@@ -318,17 +339,22 @@ export function PricingSummarySection({
 							)}
 
 							{/* TOTAL ROW */}
-							<div className="mt-2 flex items-center justify-between border-slate-200 border-t-2 py-4">
+							<div className="mt-2 flex items-center justify-between border-t-2 border-slate-200 py-4">
 								<Input
-									className="h-8 w-32 border-dashed bg-transparent px-1 font-bold text-lg hover:bg-slate-50"
+									className="h-8 w-32 border-dashed bg-transparent px-1 text-lg font-bold hover:bg-slate-50"
 									onChange={(e) =>
 										onChange({ ...data, totalLabel: e.target.value })
 									}
 									value={data.totalLabel}
 								/>
-								<span className="font-bold text-xl">
-									{/* Calculation would go here, currently just subtotal for visual */}
-									₹ {subtotal.toFixed(2)}
+								<span className="text-xl font-bold">
+									{new Intl.NumberFormat(
+										currency === "INR" ? "en-IN" : "en-US",
+										{
+											style: "currency",
+											currency,
+										},
+									).format(computedTotal)}
 								</span>
 							</div>
 
@@ -340,7 +366,7 @@ export function PricingSummarySection({
 										onChange({ ...data, summariseQuantity: checked === true })
 									}
 								/>
-								<Label className="font-normal text-sm" htmlFor="summarise-qty">
+								<Label className="text-sm font-normal" htmlFor="summarise-qty">
 									Summarise Total Quantity
 								</Label>
 							</div>
@@ -353,7 +379,7 @@ export function PricingSummarySection({
 			<div>
 				<div className="mb-4 flex items-center gap-2">
 					<Button
-						className="h-auto p-0 text-muted-foreground hover:text-foreground"
+						className="text-muted-foreground hover:text-foreground h-auto p-0"
 						onClick={toggleTotalInWords}
 						size="sm"
 						variant="ghost"
@@ -369,7 +395,7 @@ export function PricingSummarySection({
 
 				<div
 					className={cn(
-						"rounded-lg border bg-card p-6 transition-all duration-300",
+						"bg-card rounded-lg border p-6 transition-all duration-300",
 						!data.showTotalInWords &&
 							"pointer-events-none opacity-50 grayscale",
 					)}
@@ -384,10 +410,9 @@ export function PricingSummarySection({
 								value={data.totalInWordsLabel}
 							/>
 							<Input
-								className="flex-1"
-								onChange={(e) => handleWordsChange(e.target.value)}
-								placeholder="e.g. One Thousand Five Hundred Only"
-								value={data.totalInWordsValue}
+								className="bg-muted/40 flex-1 font-medium"
+								readOnly
+								value={autoTotalWords}
 							/>
 						</div>
 					</div>

@@ -288,6 +288,7 @@ export default function NewInvoicePage() {
 					{/* Pricing Summary */}
 					<div className="p-4 pb-4 sm:px-8">
 						<PricingSummarySection
+							currency={docCurrency}
 							data={invoiceData}
 							onChange={setInvoiceData}
 							subtotal={subtotal}

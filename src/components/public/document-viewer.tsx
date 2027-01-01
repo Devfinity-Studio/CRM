@@ -7,6 +7,7 @@ import { useReactToPrint } from "react-to-print";
 import { QuoteSignDialog } from "~/components/public/quote-sign-dialog";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { amountToWords } from "~/lib/number-to-words";
 import {
 	Dialog,
 	DialogContent,
@@ -17,6 +18,7 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { amountToWords } from "~/lib/number-to-words";
 import { api } from "~/trpc/react";
 
 interface DocumentLineItem {
@@ -530,6 +532,12 @@ export function DocumentViewer({ type, data }: DocumentViewerProps) {
 								}).format((data.totalAmount || 0) / 100)}
 							</span>
 						</div>
+						<p className="text-right text-xs text-slate-500 italic">
+							{amountToWords((data.totalAmount || 0) / 100, docCurrency)}
+						</p>
+						<p className="text-right text-xs italic text-slate-500">
+							{amountToWords((data.totalAmount || 0) / 100, docCurrency)}
+						</p>
 						{isExportInvoice && (
 							<div className="flex justify-between text-xs text-slate-500">
 								<span>
