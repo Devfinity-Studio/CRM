@@ -52,7 +52,11 @@ export default function PlansPage() {
 	const [deleteTarget, setDeleteTarget] = useState<{
 		id: string;
 		name: string;
+		priceMonthly: number;
+		activeTenantsCount: number;
+		activeUsersCount: number;
 	} | null>(null);
+	const [replacementPlanId, setReplacementPlanId] = useState<string>("");
 
 	// Form states
 	const [name, setName] = useState("");
@@ -117,10 +121,15 @@ export default function PlansPage() {
 	});
 
 	const deletePlanMutation = api.superadmin.deletePlan.useMutation({
-		onSuccess: () => {
-			toast.success("Plan deleted");
+		onSuccess: (res) => {
+			toast.success(
+				res.migratedToPlanName
+					? `Migrated tenants to ${res.migratedToPlanName} and deleted plan`
+					: "Plan deleted",
+			);
 			utils.superadmin.getPlans.invalidate();
 			setDeleteTarget(null);
+			setReplacementPlanId("");
 		},
 		onError: (err) => toast.error(err.message || "Failed to delete plan"),
 	});
@@ -300,9 +309,25 @@ export default function PlansPage() {
 										<Button
 											aria-label="Delete plan"
 											className="text-destructive hover:text-destructive h-8 w-8 p-0"
-											onClick={() =>
-												setDeleteTarget({ id: plan.id, name: plan.name })
-											}
+											onClick={() => {
+												const otherPlans = (plans ?? [])
+													.filter((p) => p.id !== plan.id)
+													.sort((a, b) => a.priceMonthly - b.priceMonthly);
+												const above = otherPlans.find(
+													(p) => p.priceMonthly >= plan.priceMonthly,
+												);
+												const below = [...otherPlans]
+													.reverse()
+													.find((p) => p.priceMonthly <= plan.priceMonthly);
+												setReplacementPlanId(above?.id ?? below?.id ?? "");
+												setDeleteTarget({
+													id: plan.id,
+													name: plan.name,
+													priceMonthly: plan.priceMonthly,
+													activeTenantsCount: plan.activeTenantsCount ?? 0,
+													activeUsersCount: plan.activeUsersCount ?? 0,
+												});
+											}}
 											size="sm"
 											title="Delete plan"
 											variant="ghost"
@@ -325,6 +350,31 @@ export default function PlansPage() {
 									<span className="text-muted-foreground ml-2 text-xs">
 										({formatPlanPrice(plan.priceYearly, platformCurrency)}/yr)
 									</span>
+								</div>
+
+								{/* Active Tenants & Users */}
+								<div className="border-border/60 bg-muted/30 flex items-center justify-between rounded-xl border px-3 py-2 text-xs">
+									<div className="flex items-center gap-2">
+										<span
+											className={`h-2 w-2 rounded-full ${
+												(plan.activeTenantsCount ?? 0) > 0
+													? "bg-emerald-500"
+													: "bg-muted-foreground/40"
+											}`}
+										/>
+										<span className="text-muted-foreground">
+											Active Tenants:
+										</span>
+										<span className="text-foreground font-semibold">
+											{plan.activeTenantsCount ?? 0}
+										</span>
+									</div>
+									<div>
+										<span className="text-muted-foreground">Users: </span>
+										<span className="text-foreground font-semibold">
+											{plan.activeUsersCount ?? 0}
+										</span>
+									</div>
 								</div>
 
 								{/* Quotas */}
@@ -731,41 +781,181 @@ export default function PlansPage() {
 				</DialogContent>
 			</Dialog>
 
-			{/* Delete Confirmation Dialog */}
+			{/* Delete Confirmation & Tenant Migration Dialog */}
 			<Dialog
-				onOpenChange={(open) => !open && setDeleteTarget(null)}
+				onOpenChange={(open) => {
+					if (!open) {
+						setDeleteTarget(null);
+						setReplacementPlanId("");
+					}
+				}}
 				open={!!deleteTarget}
 			>
 				<DialogContent className="max-w-md">
 					<DialogHeader>
 						<DialogTitle>Delete Subscription Plan</DialogTitle>
 						<DialogDescription>
-							Are you sure you want to permanently delete{" "}
-							<span className="text-foreground font-semibold">
-								{deleteTarget?.name}
-							</span>
-							? If tenants are currently subscribed to this plan, you must hide
-							it instead.
+							{deleteTarget && deleteTarget.activeTenantsCount > 0 ? (
+								<>
+									<span className="text-foreground font-semibold">
+										{deleteTarget.name}
+									</span>{" "}
+									currently has{" "}
+									<span className="text-foreground font-semibold">
+										{deleteTarget.activeTenantsCount} active tenant(s)
+									</span>{" "}
+									({deleteTarget.activeUsersCount} user(s)). Choose a plan above
+									or below to move them before deleting.
+								</>
+							) : (
+								<>
+									Are you sure you want to permanently delete{" "}
+									<span className="text-foreground font-semibold">
+										{deleteTarget?.name}
+									</span>
+									?
+								</>
+							)}
 						</DialogDescription>
 					</DialogHeader>
+
+					{deleteTarget &&
+						deleteTarget.activeTenantsCount > 0 &&
+						(() => {
+							const otherPlans = (plans ?? [])
+								.filter((p) => p.id !== deleteTarget.id)
+								.sort((a, b) => a.priceMonthly - b.priceMonthly);
+							const planAbove = otherPlans.find(
+								(p) => p.priceMonthly >= deleteTarget.priceMonthly,
+							);
+							const planBelow = [...otherPlans]
+								.reverse()
+								.find((p) => p.priceMonthly <= deleteTarget.priceMonthly);
+
+							return (
+								<div className="space-y-3 py-2">
+									<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+										{planAbove && (
+											<button
+												className={`rounded-xl border p-3 text-left text-xs transition-all ${
+													replacementPlanId === planAbove.id
+														? "border-primary bg-primary/10 ring-primary/30 ring-1"
+														: "border-border hover:bg-muted/50"
+												}`}
+												onClick={() => setReplacementPlanId(planAbove.id)}
+												type="button"
+											>
+												<div className="text-primary text-[10px] font-semibold tracking-wide uppercase">
+													Upgrade to Plan Above
+												</div>
+												<div className="text-foreground mt-0.5 font-bold">
+													{planAbove.name}
+												</div>
+												<div className="text-muted-foreground">
+													{formatPlanPrice(
+														planAbove.priceMonthly,
+														platformCurrency,
+													)}
+													/mo
+												</div>
+											</button>
+										)}
+										{planBelow && planBelow.id !== planAbove?.id && (
+											<button
+												className={`rounded-xl border p-3 text-left text-xs transition-all ${
+													replacementPlanId === planBelow.id
+														? "border-primary bg-primary/10 ring-primary/30 ring-1"
+														: "border-border hover:bg-muted/50"
+												}`}
+												onClick={() => setReplacementPlanId(planBelow.id)}
+												type="button"
+											>
+												<div className="text-[10px] font-semibold tracking-wide text-amber-600 uppercase dark:text-amber-400">
+													Move to Plan Below
+												</div>
+												<div className="text-foreground mt-0.5 font-bold">
+													{planBelow.name}
+												</div>
+												<div className="text-muted-foreground">
+													{formatPlanPrice(
+														planBelow.priceMonthly,
+														platformCurrency,
+													)}
+													/mo
+												</div>
+											</button>
+										)}
+									</div>
+
+									{otherPlans.length > 0 ? (
+										<div className="space-y-1">
+											<label
+												className="text-muted-foreground text-xs font-medium"
+												htmlFor="replacement-plan-select"
+											>
+												Or pick any replacement plan:
+											</label>
+											<select
+												className="border-input bg-background h-9 w-full rounded-md border px-3 text-xs"
+												id="replacement-plan-select"
+												onChange={(e) => setReplacementPlanId(e.target.value)}
+												value={replacementPlanId}
+											>
+												<option value="">Select a plan...</option>
+												{otherPlans.map((p) => (
+													<option key={p.id} value={p.id}>
+														{p.name} (
+														{formatPlanPrice(p.priceMonthly, platformCurrency)}
+														/mo)
+													</option>
+												))}
+											</select>
+										</div>
+									) : (
+										<p className="text-destructive text-xs">
+											Create another plan first before deleting the only
+											remaining plan.
+										</p>
+									)}
+								</div>
+							);
+						})()}
+
 					<DialogFooter>
 						<Button
-							onClick={() => setDeleteTarget(null)}
+							onClick={() => {
+								setDeleteTarget(null);
+								setReplacementPlanId("");
+							}}
 							type="button"
 							variant="outline"
 						>
 							Cancel
 						</Button>
 						<Button
-							disabled={deletePlanMutation.isPending}
+							disabled={
+								deletePlanMutation.isPending ||
+								(!!deleteTarget &&
+									deleteTarget.activeTenantsCount > 0 &&
+									!replacementPlanId)
+							}
 							onClick={() =>
 								deleteTarget &&
-								deletePlanMutation.mutate({ id: deleteTarget.id })
+								deletePlanMutation.mutate({
+									id: deleteTarget.id,
+									...(deleteTarget.activeTenantsCount > 0 && replacementPlanId
+										? { replacementPlanId }
+										: {}),
+								})
 							}
 							type="button"
 							variant="destructive"
 						>
-							{deletePlanMutation.isPending ? "Deleting..." : "Delete Plan"}
+							{deletePlanMutation.isPending
+								? "Deleting..."
+								: deleteTarget && deleteTarget.activeTenantsCount > 0
+									? "Migrate Tenants & Delete"
+									: "Delete Plan"}
 						</Button>
 					</DialogFooter>
 				</DialogContent>
