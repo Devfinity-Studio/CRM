@@ -275,16 +275,28 @@ export async function syncPlansWithDodo(
 			meta.planCode || cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-")
 		).slice(0, 90);
 
-		const priceObj = prodAny.price as
+		const priceDetail = prodAny.price_detail as
 			| {
 					price?: number;
 					currency?: string;
 					type?: string;
 					payment_frequency_interval?: string;
 			  }
-			| undefined;
-		const prodCurrency = (priceObj?.currency ?? platformCurrency).toUpperCase();
-		let unitPrice = Math.max(0, Math.round(Number(priceObj?.price ?? 0) / 100));
+			| undefined
+			| null;
+		const rawPriceSubunits =
+			typeof prodAny.price === "number"
+				? prodAny.price
+				: typeof priceDetail?.price === "number"
+					? priceDetail.price
+					: null;
+		const prodCurrency = String(
+			prodAny.currency ?? priceDetail?.currency ?? platformCurrency,
+		).toUpperCase();
+		let unitPrice =
+			rawPriceSubunits !== null
+				? Math.max(0, Math.round(rawPriceSubunits / 100))
+				: 0;
 		if (unitPrice > 0 && prodCurrency !== platformCurrency) {
 			try {
 				const fx = await getExchangeRate(
@@ -302,7 +314,7 @@ export async function syncPlansWithDodo(
 
 		const isYearly =
 			meta.billingCycle === "yearly" ||
-			priceObj?.payment_frequency_interval?.toLowerCase() === "year" ||
+			priceDetail?.payment_frequency_interval?.toLowerCase() === "year" ||
 			/\(yearly\)/i.test(rawName);
 		const description = prodAny.description
 			? String(prodAny.description)
@@ -336,8 +348,14 @@ export async function syncPlansWithDodo(
 		} else {
 			// Propagate edits from Dodo back to DevCRM
 			const nextName = cleanName || rawName;
-			const nextPriceMonthly = isYearly ? matchedPlan.priceMonthly : unitPrice;
-			const nextPriceYearly = isYearly ? unitPrice : matchedPlan.priceYearly;
+			const nextPriceMonthly =
+				!isYearly && rawPriceSubunits !== null
+					? unitPrice
+					: matchedPlan.priceMonthly;
+			const nextPriceYearly =
+				isYearly && rawPriceSubunits !== null
+					? unitPrice
+					: matchedPlan.priceYearly;
 			const needsUpdate =
 				matchedPlan.name !== nextName ||
 				(description !== null && matchedPlan.description !== description) ||
@@ -358,6 +376,8 @@ export async function syncPlansWithDodo(
 					.where(eq(subscriptionPlans.id, matchedPlan.id))
 					.returning();
 				if (updated) {
+					const idx = existingPlans.findIndex((p) => p.id === updated.id);
+					if (idx >= 0) existingPlans[idx] = updated;
 					matchedPlan = updated;
 				}
 			}
