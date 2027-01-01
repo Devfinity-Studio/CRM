@@ -1327,6 +1327,29 @@ export const billingRouter = createTRPCRouter({
 				),
 			);
 
+		const [membersList, entitlements] = await Promise.all([
+			ctx.db.query?.organizationMembers?.findMany
+				? ctx.db.query.organizationMembers.findMany({
+						where: eq(
+							organizationMembers.organizationId,
+							tenant.organizationId,
+						),
+					})
+				: Promise.resolve([]),
+			(async () => {
+				const { getTenantEntitlements } = await import(
+					"~/server/api/services/entitlements"
+				);
+				return getTenantEntitlements(ctx.db, tenant.organizationId);
+			})(),
+		]);
+
+		const totalMembers = membersList.length || Number(membersResult?.val ?? 1);
+		const adminSeatsUsed = membersList.filter(
+			(m) => m.role === "OWNER" || m.role === "ADMIN",
+		).length;
+		const memberSeatsUsed = Math.max(0, totalMembers - adminSeatsUsed);
+
 		const orgAny = org as Record<string, any>;
 		const activePlanAny = activePlan as Record<string, any> | null;
 		const subAny = sub as Record<string, any> | null;
@@ -1336,7 +1359,7 @@ export const billingRouter = createTRPCRouter({
 				id: org.id,
 				name: org.name,
 				slug: org.slug,
-				plan: orgAny.plan || "Free",
+				plan: orgAny.plan || entitlements.planName || "Free",
 				status: orgAny.status || "ACTIVE",
 				dodoCustomerId: orgAny.dodoCustomerId,
 			},
@@ -1363,19 +1386,32 @@ export const billingRouter = createTRPCRouter({
 			usage: {
 				contacts: {
 					used: Number(contactsResult?.val ?? 0),
-					max: orgAny.maxContacts ?? 100,
+					max: orgAny.maxContacts ?? entitlements.quotas.maxContacts,
 				},
 				invoices: {
 					used: Number(invoicesResult?.val ?? 0),
-					max: orgAny.maxInvoices ?? 50,
+					max: orgAny.maxInvoices ?? entitlements.quotas.maxInvoicesPerMonth,
 				},
 				teamSeats: {
-					used: Number(membersResult?.val ?? 1),
-					max: orgAny.maxTeamSeats ?? 3,
+					used: totalMembers,
+					max: orgAny.maxTeamSeats ?? entitlements.quotas.maxUsers,
+				},
+				adminSeats: {
+					used: adminSeatsUsed,
+					max: entitlements.quotas.maxAdminSeats,
+				},
+				memberSeats: {
+					used: memberSeatsUsed,
+					max: entitlements.quotas.maxMemberSeats,
 				},
 				automations: {
 					used: Number(automationsResult?.val ?? 0),
-					max: orgAny.maxAutomationsMonthly ?? 500,
+					max:
+						orgAny.maxAutomationsMonthly ??
+						entitlements.quotas.maxAutomationsPerMonth,
+				},
+				storageMb: {
+					max: entitlements.quotas.maxStorageMb,
 				},
 			},
 		};
@@ -1406,19 +1442,29 @@ export const billingRouter = createTRPCRouter({
 		return plans.map((plan) => {
 			const q = quotaMap[plan.id] ?? {};
 			const f = featureMap[plan.id] ?? {};
+			const maxAdminSeats = q.maxAdminSeats ?? 1;
+			const maxMemberSeats =
+				q.maxMemberSeats ?? Math.max(0, (plan.maxUsers ?? 5) - maxAdminSeats);
 			return {
 				...plan,
+				maxAdminSeats,
+				maxMemberSeats,
+				maxTeamSeats: plan.maxUsers,
 				maxInvoices: q.maxInvoicesPerMonth ?? 100,
 				maxInvoicesPerMonth: q.maxInvoicesPerMonth ?? 100,
 				maxAutomationsMonthly: q.maxAutomationsPerMonth ?? 500,
 				maxAutomationsPerMonth: q.maxAutomationsPerMonth ?? 500,
 				maxStorageMb: q.maxStorageMb ?? 1024,
+				hasDeals: f.hasDeals ?? true,
+				hasTasks: f.hasTasks ?? true,
 				hasInventory: f.hasInventory ?? true,
 				hasSubscriptions: f.hasSubscriptions ?? true,
 				hasAutomations: f.hasAutomations ?? true,
 				hasCustomDomains: f.hasCustomDomains ?? false,
+				hasDataExport: f.hasDataExport ?? false,
 				hasWebhooks: f.hasWebhooks ?? false,
 				hasApiKeys: f.hasApiKeys ?? true,
+				online_invoice_payments: f.online_invoice_payments ?? true,
 			};
 		});
 	}),

@@ -64,6 +64,16 @@ async function saveDodoProductMap(
 
 const PLAN_FEATURE_ENTITLEMENTS = [
 	{
+		planField: "hasDeals",
+		featureId: "has_deals",
+		name: "Deals & Sales Pipeline",
+	},
+	{
+		planField: "hasTasks",
+		featureId: "has_tasks",
+		name: "Tasks & Follow-ups",
+	},
+	{
 		planField: "hasInventory",
 		featureId: "has_inventory",
 		name: "Inventory & Stock Ledger",
@@ -81,7 +91,12 @@ const PLAN_FEATURE_ENTITLEMENTS = [
 	{
 		planField: "hasCustomDomains",
 		featureId: "has_custom_domains",
-		name: "Custom Tenant Domains",
+		name: "Custom Tenant Domains & Brand Mark",
+	},
+	{
+		planField: "hasDataExport",
+		featureId: "has_data_export",
+		name: "Data Export & Portability",
 	},
 	{
 		planField: "hasWebhooks",
@@ -160,10 +175,13 @@ export async function syncPlanToDodo(
 		priceMonthly: number;
 		priceYearly: number;
 		isActive?: boolean;
+		hasDeals?: boolean;
+		hasTasks?: boolean;
 		hasInventory?: boolean;
 		hasSubscriptions?: boolean;
 		hasAutomations?: boolean;
 		hasCustomDomains?: boolean;
+		hasDataExport?: boolean;
 		hasWebhooks?: boolean;
 		hasApiKeys?: boolean;
 	},
@@ -445,10 +463,13 @@ export async function syncPlansWithDodo(
 		const entitlementUpdates: Partial<Record<PlanFeatureField, boolean>> =
 			hasSyncedEntitlements
 				? {
+						hasDeals: productFeatureIds.has("has_deals"),
+						hasTasks: productFeatureIds.has("has_tasks"),
 						hasInventory: productFeatureIds.has("has_inventory"),
 						hasSubscriptions: productFeatureIds.has("has_subscriptions"),
 						hasAutomations: productFeatureIds.has("has_automations"),
 						hasCustomDomains: productFeatureIds.has("has_custom_domains"),
+						hasDataExport: productFeatureIds.has("has_data_export"),
 						hasWebhooks: productFeatureIds.has("has_webhooks"),
 						hasApiKeys: productFeatureIds.has("has_api_keys"),
 					}

@@ -65,18 +65,24 @@ export default function PlansPage() {
 	const [priceMonthly, setPriceMonthly] = useState(29);
 	const [priceYearly, setPriceYearly] = useState(290);
 	const [maxUsers, setMaxUsers] = useState(5);
+	const [maxAdminSeats, setMaxAdminSeats] = useState(1);
+	const [maxMemberSeats, setMaxMemberSeats] = useState(4);
 	const [maxContacts, setMaxContacts] = useState(1000);
 	const [maxInvoices, setMaxInvoices] = useState(100);
 	const [maxAutomations, setMaxAutomations] = useState(500);
 	const [maxStorageMb, setMaxStorageMb] = useState(1024);
 
 	// Features
+	const [hasDeals, setHasDeals] = useState(true);
+	const [hasTasks, setHasTasks] = useState(true);
 	const [hasInventory, setHasInventory] = useState(true);
 	const [hasSubscriptions, setHasSubscriptions] = useState(true);
 	const [hasAutomations, setHasAutomations] = useState(true);
 	const [hasCustomDomains, setHasCustomDomains] = useState(false);
+	const [hasDataExport, setHasDataExport] = useState(false);
 	const [hasWebhooks, setHasWebhooks] = useState(false);
 	const [hasApiKeys, setHasApiKeys] = useState(true);
+	const [hasOnlinePayments, setHasOnlinePayments] = useState(true);
 
 	const createMutation = api.superadmin.createPlan.useMutation({
 		onSuccess: () => {
@@ -142,16 +148,22 @@ export default function PlansPage() {
 		setPriceMonthly(29);
 		setPriceYearly(290);
 		setMaxUsers(5);
+		setMaxAdminSeats(1);
+		setMaxMemberSeats(4);
 		setMaxContacts(1000);
 		setMaxInvoices(100);
 		setMaxAutomations(500);
 		setMaxStorageMb(1024);
+		setHasDeals(true);
+		setHasTasks(true);
 		setHasInventory(true);
 		setHasSubscriptions(true);
 		setHasAutomations(true);
 		setHasCustomDomains(false);
+		setHasDataExport(false);
 		setHasWebhooks(false);
 		setHasApiKeys(true);
+		setHasOnlinePayments(true);
 	};
 
 	const handleEdit = (plan: any) => {
@@ -161,22 +173,32 @@ export default function PlansPage() {
 		setDescription(plan.description || "");
 		setPriceMonthly(plan.priceMonthly);
 		setPriceYearly(plan.priceYearly);
-		setMaxUsers(plan.maxUsers);
+		const admins = plan.maxAdminSeats ?? 1;
+		const members =
+			plan.maxMemberSeats ?? Math.max(0, (plan.maxUsers ?? 5) - admins);
+		setMaxAdminSeats(admins);
+		setMaxMemberSeats(members);
+		setMaxUsers(admins + members);
 		setMaxContacts(plan.maxContacts);
 		setMaxInvoices(plan.maxInvoicesPerMonth || 100);
 		setMaxAutomations(plan.maxAutomationsPerMonth || 500);
 		setMaxStorageMb(plan.maxStorageMb || 1024);
+		setHasDeals(plan.hasDeals ?? true);
+		setHasTasks(plan.hasTasks ?? true);
 		setHasInventory(plan.hasInventory ?? true);
 		setHasSubscriptions(plan.hasSubscriptions ?? true);
 		setHasAutomations(plan.hasAutomations ?? true);
 		setHasCustomDomains(plan.hasCustomDomains ?? false);
+		setHasDataExport(plan.hasDataExport ?? false);
 		setHasWebhooks(plan.hasWebhooks ?? false);
 		setHasApiKeys(plan.hasApiKeys ?? true);
+		setHasOnlinePayments(plan.online_invoice_payments ?? true);
 		setDialogOpen(true);
 	};
 
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
+		const totalUsers = maxAdminSeats + maxMemberSeats;
 		if (editingPlan) {
 			updateMutation.mutate({
 				id: editingPlan.id,
@@ -184,17 +206,23 @@ export default function PlansPage() {
 				description,
 				priceMonthly,
 				priceYearly,
-				maxUsers,
+				maxUsers: totalUsers,
+				maxAdminSeats,
+				maxMemberSeats,
 				maxContacts,
 				maxInvoicesPerMonth: maxInvoices,
 				maxAutomationsPerMonth: maxAutomations,
 				maxStorageMb,
+				hasDeals,
+				hasTasks,
 				hasInventory,
 				hasSubscriptions,
 				hasAutomations,
 				hasCustomDomains,
+				hasDataExport,
 				hasWebhooks,
 				hasApiKeys,
+				online_invoice_payments: hasOnlinePayments,
 			});
 		} else {
 			createMutation.mutate({
@@ -203,17 +231,23 @@ export default function PlansPage() {
 				description,
 				priceMonthly,
 				priceYearly,
-				maxUsers,
+				maxUsers: totalUsers,
+				maxAdminSeats,
+				maxMemberSeats,
 				maxContacts,
 				maxInvoicesPerMonth: maxInvoices,
 				maxAutomationsPerMonth: maxAutomations,
 				maxStorageMb,
+				hasDeals,
+				hasTasks,
 				hasInventory,
 				hasSubscriptions,
 				hasAutomations,
 				hasCustomDomains,
+				hasDataExport,
 				hasWebhooks,
 				hasApiKeys,
+				online_invoice_payments: hasOnlinePayments,
 			});
 		}
 	};
@@ -622,16 +656,53 @@ export default function PlansPage() {
 								<div className="space-y-1">
 									<label
 										className="text-xs font-medium"
-										htmlFor="plan-max-users"
+										htmlFor="plan-max-admins"
 									>
-										Max Team Users
+										Max Admin Seats
 									</label>
 									<Input
-										id="plan-max-users"
+										id="plan-max-admins"
 										min="1"
-										onChange={(e) => setMaxUsers(Number(e.target.value))}
+										onChange={(e) => {
+											const v = Math.max(1, Number(e.target.value));
+											setMaxAdminSeats(v);
+											setMaxUsers(v + maxMemberSeats);
+										}}
 										type="number"
-										value={maxUsers}
+										value={maxAdminSeats}
+									/>
+								</div>
+								<div className="space-y-1">
+									<label
+										className="text-xs font-medium"
+										htmlFor="plan-max-members"
+									>
+										Max Employee Seats
+									</label>
+									<Input
+										id="plan-max-members"
+										min="0"
+										onChange={(e) => {
+											const v = Math.max(0, Number(e.target.value));
+											setMaxMemberSeats(v);
+											setMaxUsers(maxAdminSeats + v);
+										}}
+										type="number"
+										value={maxMemberSeats}
+									/>
+								</div>
+								<div className="space-y-1">
+									<label
+										className="text-xs font-medium"
+										htmlFor="plan-max-users"
+									>
+										Total Seats (Auto)
+									</label>
+									<Input
+										disabled
+										id="plan-max-users"
+										type="number"
+										value={maxAdminSeats + maxMemberSeats}
 									/>
 								</div>
 								<div className="space-y-1">
@@ -705,12 +776,30 @@ export default function PlansPage() {
 							<div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
 								<label className="flex cursor-pointer items-center gap-2">
 									<input
+										checked={hasDeals}
+										className="border-border text-primary rounded"
+										onChange={(e) => setHasDeals(e.target.checked)}
+										type="checkbox"
+									/>
+									<span>Deals &amp; Pipeline</span>
+								</label>
+								<label className="flex cursor-pointer items-center gap-2">
+									<input
+										checked={hasTasks}
+										className="border-border text-primary rounded"
+										onChange={(e) => setHasTasks(e.target.checked)}
+										type="checkbox"
+									/>
+									<span>Tasks &amp; Follow-ups</span>
+								</label>
+								<label className="flex cursor-pointer items-center gap-2">
+									<input
 										checked={hasInventory}
 										className="border-border text-primary rounded"
 										onChange={(e) => setHasInventory(e.target.checked)}
 										type="checkbox"
 									/>
-									<span>Inventory & Stock Control</span>
+									<span>Inventory &amp; Stock Control</span>
 								</label>
 								<label className="flex cursor-pointer items-center gap-2">
 									<input
@@ -737,7 +826,16 @@ export default function PlansPage() {
 										onChange={(e) => setHasCustomDomains(e.target.checked)}
 										type="checkbox"
 									/>
-									<span>Custom Domains</span>
+									<span>Custom Domains &amp; Brand Mark</span>
+								</label>
+								<label className="flex cursor-pointer items-center gap-2">
+									<input
+										checked={hasDataExport}
+										className="border-border text-primary rounded"
+										onChange={(e) => setHasDataExport(e.target.checked)}
+										type="checkbox"
+									/>
+									<span>Data Export &amp; Portability</span>
 								</label>
 								<label className="flex cursor-pointer items-center gap-2">
 									<input
@@ -756,6 +854,15 @@ export default function PlansPage() {
 										type="checkbox"
 									/>
 									<span>Developer API Keys</span>
+								</label>
+								<label className="flex cursor-pointer items-center gap-2">
+									<input
+										checked={hasOnlinePayments}
+										className="border-border text-primary rounded"
+										onChange={(e) => setHasOnlinePayments(e.target.checked)}
+										type="checkbox"
+									/>
+									<span>Online Payment Gateways</span>
 								</label>
 							</div>
 						</div>

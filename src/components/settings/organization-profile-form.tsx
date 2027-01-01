@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { PlanFeatureLock } from "~/components/features/plan-feature-lock";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import {
@@ -56,9 +57,14 @@ export function OrganizationProfileForm() {
 		retry: false,
 	});
 	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
-	const isOwner =
-		layoutData?.tenantRole === "OWNER" ||
-		layoutData?.user?.systemRole === "SUPER_ADMIN";
+	const isSuperAdmin = layoutData?.user?.systemRole === "SUPER_ADMIN";
+	const isBrandingLocked =
+		!isSuperAdmin &&
+		layoutData?.entitlements?.features?.hasCustomDomains === false;
+	const isExportLocked =
+		!isSuperAdmin &&
+		layoutData?.entitlements?.features?.hasDataExport === false;
+	const isOwner = layoutData?.tenantRole === "OWNER" || isSuperAdmin;
 	const [exportPending, setExportPending] = useState(false);
 
 	const handleTenantExport = async (mode: "json" | "csv") => {
@@ -295,40 +301,48 @@ export function OrganizationProfileForm() {
 									<FormLabel className="text-foreground block font-semibold">
 										Company Brand Mark
 									</FormLabel>
-									<div className="border-border bg-muted/20 space-y-3 rounded-xl border p-4">
-										<FileUploadDropzone
-											folder="logos"
-											onUploadSuccess={handleLogoUpload}
+									{isBrandingLocked ? (
+										<PlanFeatureLock
+											description="Custom Brand Marks are linked to the Custom Domains feature. Upgrade your plan to upload your own logo."
+											featureKey="hasCustomDomains"
+											title="Custom Brand Mark Locked"
 										/>
-										{form.watch("logoUrl") ? (
-											<div className="space-y-1.5 pt-2">
-												<p className="text-muted-foreground text-xs font-medium">
-													Active Logo Preview:
-												</p>
-												{/* eslint-disable-next-line @next/next/no-img-element */}
-												<img
-													alt="Company Logo Preview"
-													className="border-border bg-background max-h-[120px] max-w-full rounded-xl border object-contain p-3 shadow-xs"
-													src={form.watch("logoUrl")}
-												/>
-											</div>
-										) : (
-											<div className="space-y-1.5 pt-2">
-												<p className="text-muted-foreground text-xs font-medium">
-													Default Brand Mark:
-												</p>
-												{/* eslint-disable-next-line @next/next/no-img-element */}
-												<img
-													alt="Default Brand Mark"
-													className="border-border bg-background max-h-[80px] max-w-full rounded-xl border object-contain p-2 shadow-xs"
-													src="/logo-indigo.svg"
-												/>
-												<p className="text-muted-foreground text-xs">
-													PNG, SVG or WEBP up to 2MB recommended.
-												</p>
-											</div>
-										)}
-									</div>
+									) : (
+										<div className="border-border bg-muted/20 space-y-3 rounded-xl border p-4">
+											<FileUploadDropzone
+												folder="logos"
+												onUploadSuccess={handleLogoUpload}
+											/>
+											{form.watch("logoUrl") ? (
+												<div className="space-y-1.5 pt-2">
+													<p className="text-muted-foreground text-xs font-medium">
+														Active Logo Preview:
+													</p>
+													{/* eslint-disable-next-line @next/next/no-img-element */}
+													<img
+														alt="Company Logo Preview"
+														className="border-border bg-background max-h-[120px] max-w-full rounded-xl border object-contain p-3 shadow-xs"
+														src={form.watch("logoUrl")}
+													/>
+												</div>
+											) : (
+												<div className="space-y-1.5 pt-2">
+													<p className="text-muted-foreground text-xs font-medium">
+														Default Brand Mark:
+													</p>
+													{/* eslint-disable-next-line @next/next/no-img-element */}
+													<img
+														alt="Default Brand Mark"
+														className="border-border bg-background max-h-[80px] max-w-full rounded-xl border object-contain p-2 shadow-xs"
+														src="/logo-indigo.svg"
+													/>
+													<p className="text-muted-foreground text-xs">
+														PNG, SVG or WEBP up to 2MB recommended.
+													</p>
+												</div>
+											)}
+										</div>
+									)}
 								</div>
 							</div>
 
@@ -358,43 +372,50 @@ export function OrganizationProfileForm() {
 				</CardContent>
 			</Card>
 
-			{isOwner && (
-				<Card className="border-border bg-card rounded-2xl border shadow-sm">
-					<CardHeader className="border-border/60 border-b pb-4">
-						<CardTitle className="text-foreground flex items-center gap-2 text-lg font-semibold">
-							<Download className="text-primary h-5 w-5" />
-							Data Portability &amp; Full Workspace Archive
-						</CardTitle>
-						<CardDescription className="text-muted-foreground text-xs sm:text-sm">
-							Owner-only 1-click export of all Companies, Contacts, Deals,
-							Products, and Invoices in JSON or CSV format.
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="flex flex-wrap gap-3 pt-6">
-						<Button
-							disabled={exportPending}
-							onClick={() => handleTenantExport("json")}
-							type="button"
-						>
-							{exportPending ? (
-								<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-							) : (
+			{isOwner &&
+				(isExportLocked ? (
+					<PlanFeatureLock
+						description="Full Workspace Data Export & Portability (JSON/CSV) is not included in your current plan. Upgrade to export your CRM records."
+						featureKey="hasDataExport"
+						title="Data Export Locked"
+					/>
+				) : (
+					<Card className="border-border bg-card rounded-2xl border shadow-sm">
+						<CardHeader className="border-border/60 border-b pb-4">
+							<CardTitle className="text-foreground flex items-center gap-2 text-lg font-semibold">
+								<Download className="text-primary h-5 w-5" />
+								Data Portability &amp; Full Workspace Archive
+							</CardTitle>
+							<CardDescription className="text-muted-foreground text-xs sm:text-sm">
+								Owner-only 1-click export of all Companies, Contacts, Deals,
+								Products, and Invoices in JSON or CSV format.
+							</CardDescription>
+						</CardHeader>
+						<CardContent className="flex flex-wrap gap-3 pt-6">
+							<Button
+								disabled={exportPending}
+								onClick={() => handleTenantExport("json")}
+								type="button"
+							>
+								{exportPending ? (
+									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+								) : (
+									<Download className="mr-2 h-4 w-4" />
+								)}
+								Export JSON Archive
+							</Button>
+							<Button
+								disabled={exportPending}
+								onClick={() => handleTenantExport("csv")}
+								type="button"
+								variant="outline"
+							>
 								<Download className="mr-2 h-4 w-4" />
-							)}
-							Export JSON Archive
-						</Button>
-						<Button
-							disabled={exportPending}
-							onClick={() => handleTenantExport("csv")}
-							type="button"
-							variant="outline"
-						>
-							<Download className="mr-2 h-4 w-4" />
-							Export CSV Bundle
-						</Button>
-					</CardContent>
-				</Card>
-			)}
+								Export CSV Bundle
+							</Button>
+						</CardContent>
+					</Card>
+				))}
 		</div>
 	);
 }

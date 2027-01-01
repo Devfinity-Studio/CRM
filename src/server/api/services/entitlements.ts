@@ -11,10 +11,13 @@ import {
 } from "~/server/db/schema";
 
 export type FeatureKey =
+	| "hasDeals"
+	| "hasTasks"
 	| "hasInventory"
 	| "hasSubscriptions"
 	| "hasAutomations"
 	| "hasCustomDomains"
+	| "hasDataExport"
 	| "hasWebhooks"
 	| "hasApiKeys"
 	| "hasQuotes"
@@ -25,6 +28,8 @@ export type FeatureKey =
 
 export type QuotaKey =
 	| "maxUsers"
+	| "maxAdminSeats"
+	| "maxMemberSeats"
 	| "maxContacts"
 	| "maxInvoicesPerMonth"
 	| "maxAutomationsPerMonth"
@@ -50,10 +55,13 @@ export interface TenantEntitlements {
 }
 
 export const DEFAULT_GLOBAL_FEATURE_FLAGS: Record<FeatureKey, boolean> = {
+	hasDeals: true,
+	hasTasks: true,
 	hasInventory: true,
 	hasSubscriptions: true,
 	hasAutomations: true,
 	hasCustomDomains: true,
+	hasDataExport: true,
 	hasWebhooks: true,
 	hasApiKeys: true,
 	hasQuotes: true,
@@ -65,10 +73,13 @@ export const DEFAULT_GLOBAL_FEATURE_FLAGS: Record<FeatureKey, boolean> = {
 
 const DEFAULT_STARTER_ENTITLEMENTS: TenantEntitlements = {
 	features: {
+		hasDeals: true,
+		hasTasks: true,
 		hasInventory: true,
 		hasSubscriptions: false,
 		hasAutomations: false,
 		hasCustomDomains: false,
+		hasDataExport: false,
 		hasWebhooks: false,
 		hasApiKeys: true,
 		hasQuotes: true,
@@ -79,6 +90,8 @@ const DEFAULT_STARTER_ENTITLEMENTS: TenantEntitlements = {
 	},
 	quotas: {
 		maxUsers: 3,
+		maxAdminSeats: 1,
+		maxMemberSeats: 2,
 		maxContacts: 500,
 		maxInvoicesPerMonth: 50,
 		maxAutomationsPerMonth: 100,
@@ -169,8 +182,17 @@ export async function getTenantEntitlements(
 			const savedQuotas = quotaMap[plan.id] ?? {};
 			const savedFeatures = featureMap[plan.id] ?? {};
 
+			const maxAdminSeats =
+				savedQuotas.maxAdminSeats ?? planAny.maxAdminSeats ?? 1;
+			const maxMemberSeats =
+				savedQuotas.maxMemberSeats ??
+				planAny.maxMemberSeats ??
+				Math.max(0, (plan.maxUsers ?? 5) - maxAdminSeats);
+
 			baseEntitlements = {
 				features: {
+					hasDeals: savedFeatures.hasDeals ?? planAny.hasDeals ?? true,
+					hasTasks: savedFeatures.hasTasks ?? planAny.hasTasks ?? true,
 					hasInventory:
 						savedFeatures.hasInventory ?? planAny.hasInventory ?? true,
 					hasSubscriptions:
@@ -179,17 +201,24 @@ export async function getTenantEntitlements(
 						savedFeatures.hasAutomations ?? planAny.hasAutomations ?? true,
 					hasCustomDomains:
 						savedFeatures.hasCustomDomains ?? planAny.hasCustomDomains ?? false,
+					hasDataExport:
+						savedFeatures.hasDataExport ?? planAny.hasDataExport ?? false,
 					hasWebhooks:
 						savedFeatures.hasWebhooks ?? planAny.hasWebhooks ?? false,
 					hasApiKeys: savedFeatures.hasApiKeys ?? planAny.hasApiKeys ?? true,
 					hasQuotes: true,
 					hasInvoicing: true,
 					hasAiInsights: false,
-					online_invoice_payments: planAny.online_invoice_payments ?? true,
+					online_invoice_payments:
+						savedFeatures.online_invoice_payments ??
+						planAny.online_invoice_payments ??
+						true,
 					accounting_reports: planAny.accounting_reports ?? true,
 				},
 				quotas: {
 					maxUsers: plan.maxUsers,
+					maxAdminSeats,
+					maxMemberSeats,
 					maxContacts: plan.maxContacts,
 					maxInvoicesPerMonth:
 						savedQuotas.maxInvoicesPerMonth ??

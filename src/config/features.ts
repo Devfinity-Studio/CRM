@@ -9,6 +9,7 @@ export const FEATURE_KEYS = [
 	"hasSubscriptions",
 	"hasAutomations",
 	"hasCustomDomains",
+	"hasDataExport",
 	"hasWebhooks",
 	"hasApiKeys",
 	"hasQuotes",
@@ -100,9 +101,19 @@ export const CANONICAL_FEATURES: Record<
 	},
 	hasCustomDomains: {
 		key: "hasCustomDomains",
-		name: "Custom Tenant Domains",
-		description: "White-label portal CNAME routing for client portals.",
+		name: "Custom Tenant Domains & Brand Mark",
+		description:
+			"White-label portal CNAME routing and custom brand mark uploads.",
 		defaultEnabled: false,
+		defaultRolloutPercentage: 100,
+		targetPlans: [],
+	},
+	hasDataExport: {
+		key: "hasDataExport",
+		name: "Data Export & Portability",
+		description:
+			"Export CRM records, GSTR-1 compliance reports, and full workspace JSON/CSV archives.",
+		defaultEnabled: true,
 		defaultRolloutPercentage: 100,
 		targetPlans: [],
 	},

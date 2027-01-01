@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { PlanFeatureLock } from "~/components/features/plan-feature-lock";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import {
@@ -38,6 +39,12 @@ const brandingSchema = z.object({
 type BrandingFormValues = z.infer<typeof brandingSchema>;
 
 export default function SettingsBrandingPage() {
+	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
+	const isSuperAdmin = layoutData?.user?.systemRole === "SUPER_ADMIN";
+	const isBrandingLocked =
+		!isSuperAdmin &&
+		layoutData?.entitlements?.features?.hasCustomDomains === false;
+
 	const {
 		data: orgData,
 		isLoading,
@@ -77,8 +84,46 @@ export default function SettingsBrandingPage() {
 	});
 
 	if (isLoading) {
+		if (isBrandingLocked) {
+			return (
+				<div className="space-y-6">
+					<div>
+						<h3 className="text-lg font-medium">Branding</h3>
+						<p className="text-muted-foreground text-sm">
+							Manage custom brand marks, domains, and document numbering.
+						</p>
+					</div>
+					<Separator />
+					<PlanFeatureLock
+						description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
+						featureKey="hasCustomDomains"
+						title="Branding & Custom Domains Locked"
+					/>
+				</div>
+			);
+		}
+
+		if (isBrandingLocked) {
 		return (
-			<div className="flex justify-center p-8 text-muted-foreground">
+			<div className="space-y-6">
+				<div>
+					<h3 className="font-medium text-lg">Branding</h3>
+					<p className="text-muted-foreground text-sm">
+						Manage custom brand marks, domains, and document numbering.
+					</p>
+				</div>
+				<Separator />
+				<PlanFeatureLock
+					description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
+					featureKey="hasCustomDomains"
+					title="Branding & Custom Domains Locked"
+				/>
+			</div>
+		);
+	}
+
+	return (
+			<div className="text-muted-foreground flex justify-center p-8">
 				Loading branding settings...
 			</div>
 		);
@@ -86,10 +131,48 @@ export default function SettingsBrandingPage() {
 
 	// Handle unauthorized view
 	if (error?.data?.code === "FORBIDDEN") {
+		if (isBrandingLocked) {
+			return (
+				<div className="space-y-6">
+					<div>
+						<h3 className="text-lg font-medium">Branding</h3>
+						<p className="text-muted-foreground text-sm">
+							Manage custom brand marks, domains, and document numbering.
+						</p>
+					</div>
+					<Separator />
+					<PlanFeatureLock
+						description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
+						featureKey="hasCustomDomains"
+						title="Branding & Custom Domains Locked"
+					/>
+				</div>
+			);
+		}
+
+		if (isBrandingLocked) {
 		return (
 			<div className="space-y-6">
 				<div>
-					<h3 className="font-medium text-lg">Branding Settings</h3>
+					<h3 className="font-medium text-lg">Branding</h3>
+					<p className="text-muted-foreground text-sm">
+						Manage custom brand marks, domains, and document numbering.
+					</p>
+				</div>
+				<Separator />
+				<PlanFeatureLock
+					description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
+					featureKey="hasCustomDomains"
+					title="Branding & Custom Domains Locked"
+				/>
+			</div>
+		);
+	}
+
+	return (
+			<div className="space-y-6">
+				<div>
+					<h3 className="text-lg font-medium">Branding Settings</h3>
 					<p className="text-muted-foreground text-sm">
 						Manage document numbering
 					</p>
@@ -120,10 +203,48 @@ export default function SettingsBrandingPage() {
 			.replace(/{SEQ}/g, "001");
 	};
 
+	if (isBrandingLocked) {
+		return (
+			<div className="space-y-6">
+				<div>
+					<h3 className="text-lg font-medium">Branding</h3>
+					<p className="text-muted-foreground text-sm">
+						Manage custom brand marks, domains, and document numbering.
+					</p>
+				</div>
+				<Separator />
+				<PlanFeatureLock
+					description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
+					featureKey="hasCustomDomains"
+					title="Branding & Custom Domains Locked"
+				/>
+			</div>
+		);
+	}
+
+	if (isBrandingLocked) {
+		return (
+			<div className="space-y-6">
+				<div>
+					<h3 className="font-medium text-lg">Branding</h3>
+					<p className="text-muted-foreground text-sm">
+						Manage custom brand marks, domains, and document numbering.
+					</p>
+				</div>
+				<Separator />
+				<PlanFeatureLock
+					description="Custom Brand Marks, Domains, and Document Branding are included in higher-tier plans. Upgrade to unlock."
+					featureKey="hasCustomDomains"
+					title="Branding & Custom Domains Locked"
+				/>
+			</div>
+		);
+	}
+
 	return (
 		<div className="space-y-6">
 			<div>
-				<h3 className="font-medium text-lg">Branding</h3>
+				<h3 className="text-lg font-medium">Branding</h3>
 				<p className="text-muted-foreground text-sm">
 					Configure how quotes and invoices are generated and numbered.
 				</p>
@@ -137,7 +258,7 @@ export default function SettingsBrandingPage() {
 						Define the template used to auto-generate Quote and Invoice numbers.
 						<br className="mb-2" />
 						<strong className="text-foreground">Available Variables:</strong>
-						<ul className="mt-2 list-inside list-disc rounded-md bg-muted p-2 font-mono text-xs">
+						<ul className="bg-muted mt-2 list-inside list-disc rounded-md p-2 font-mono text-xs">
 							<li>{`{YYYY}`} - Current 4-digit Year (e.g. 2026)</li>
 							<li>{`{YY}`} - Current 2-digit Year (e.g. 26)</li>
 							<li>{`{MM}`} - Current 2-digit Month (e.g. 07)</li>
@@ -162,7 +283,7 @@ export default function SettingsBrandingPage() {
 											</FormControl>
 											<FormDescription>
 												Preview:{" "}
-												<span className="ml-1 font-bold font-mono text-primary">
+												<span className="text-primary ml-1 font-mono font-bold">
 													{previewPattern(field.value)}
 												</span>
 											</FormDescription>
@@ -182,7 +303,7 @@ export default function SettingsBrandingPage() {
 											</FormControl>
 											<FormDescription>
 												Preview:{" "}
-												<span className="ml-1 font-bold font-mono text-primary">
+												<span className="text-primary ml-1 font-mono font-bold">
 													{previewPattern(field.value)}
 												</span>
 											</FormDescription>

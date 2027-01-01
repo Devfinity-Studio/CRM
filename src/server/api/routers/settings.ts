@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { getTenantEntitlements } from "~/server/api/services/entitlements";
 import { createTRPCRouter, protectedProcedure } from "~/server/api/trpc";
 import {
 	companies,
@@ -13,7 +15,9 @@ import {
 	products,
 	userSettings,
 	users,
+	verificationTokens,
 } from "~/server/db/schema";
+import { sendTransactionalEmail } from "~/server/notifications/mailer";
 
 export const settingsRouter = createTRPCRouter({
 	getProfile: protectedProcedure.query(async ({ ctx }) => {
@@ -151,6 +155,80 @@ export const settingsRouter = createTRPCRouter({
 			return { success: true };
 		}),
 
+	requestPasswordReset: protectedProcedure.mutation(async ({ ctx }) => {
+		const user = await ctx.db.query.users.findFirst({
+			where: eq(users.id, ctx.session.user.id),
+		});
+		if (!user?.email) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "No email address associated with this account.",
+			});
+		}
+
+		const code = String(crypto.randomInt(100000, 999999));
+		const identifier = `pw-reset:${user.id}`;
+		const expires = new Date(Date.now() + 15 * 60 * 1000);
+
+		await ctx.db
+			.delete(verificationTokens)
+			.where(eq(verificationTokens.identifier, identifier));
+
+		await ctx.db.insert(verificationTokens).values({
+			identifier,
+			token: code,
+			expires,
+		});
+
+		await sendTransactionalEmail(ctx.db, {
+			organizationId: ctx.session.user.organizationId || "platform",
+			to: user.email,
+			subject: "Your DevCRM Password Reset Code",
+			body: `Hello ${user.name ?? "there"},\n\nUse this 6-digit verification code to reset your password in Settings -> Security:\n\n${code}\n\nThis code expires in 15 minutes.`,
+		}).catch(() => null);
+
+		return {
+			sent: true,
+			email: user.email,
+		};
+	}),
+
+	confirmPasswordReset: protectedProcedure
+		.input(
+			z.object({
+				code: z.string().trim().min(6).max(6),
+				newPassword: z.string().min(6),
+			}),
+		)
+		.mutation(async ({ ctx, input }) => {
+			const identifier = `pw-reset:${ctx.session.user.id}`;
+			const record = await ctx.db.query.verificationTokens.findFirst({
+				where: and(
+					eq(verificationTokens.identifier, identifier),
+					eq(verificationTokens.token, input.code),
+				),
+			});
+
+			if (!record || record.expires < new Date()) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Invalid or expired verification code.",
+				});
+			}
+
+			const passwordHash = await bcrypt.hash(input.newPassword, 10);
+			await ctx.db
+				.update(users)
+				.set({ passwordHash })
+				.where(eq(users.id, ctx.session.user.id));
+
+			await ctx.db
+				.delete(verificationTokens)
+				.where(eq(verificationTokens.identifier, identifier));
+
+			return { success: true };
+		}),
+
 	getOrganizationSettings: protectedProcedure.query(async ({ ctx }) => {
 		const orgId = ctx.session.user.organizationId;
 		if (!orgId)
@@ -212,6 +290,26 @@ export const settingsRouter = createTRPCRouter({
 
 			if (!member || (member.role !== "OWNER" && member.role !== "ADMIN")) {
 				throw new TRPCError({ code: "FORBIDDEN", message: "Not authorized" });
+			}
+
+			const currentOrg = await ctx.db.query.organizations.findFirst({
+				where: eq(organizations.id, orgId),
+			});
+
+			if (
+				input.logoUrl &&
+				input.logoUrl.trim() !== "" &&
+				input.logoUrl !== currentOrg?.logoUrl &&
+				ctx.session.user.systemRole !== "SUPER_ADMIN"
+			) {
+				const entitlements = await getTenantEntitlements(ctx.db, orgId);
+				if (!entitlements.features.hasCustomDomains) {
+					throw new TRPCError({
+						code: "FORBIDDEN",
+						message:
+							"Custom Brand Mark & Custom Domains are not included in your current plan. Please upgrade to customize branding.",
+					});
+				}
 			}
 
 			const resolvedCurrency = (
@@ -380,6 +478,47 @@ export const settingsRouter = createTRPCRouter({
 				});
 			}
 
+			// Enforce seat bifurcation quotas (Admin seats vs Employee/Member seats)
+			const [entitlements, currentMembers] = await Promise.all([
+				getTenantEntitlements(ctx.db, orgId),
+				ctx.db.query.organizationMembers.findMany({
+					where: eq(organizationMembers.organizationId, orgId),
+				}),
+			]);
+			const maxTotal = entitlements.quotas.maxUsers;
+			const maxAdmins = entitlements.quotas.maxAdminSeats;
+			const maxEmployees = entitlements.quotas.maxMemberSeats;
+			const currentAdmins = currentMembers.filter(
+				(m) => m.role === "OWNER" || m.role === "ADMIN",
+			).length;
+			const currentEmployees = currentMembers.filter(
+				(m) => m.role !== "OWNER" && m.role !== "ADMIN",
+			).length;
+
+			if (maxTotal >= 0 && currentMembers.length >= maxTotal) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: `Team seat limit reached (${currentMembers.length}/${maxTotal}). Upgrade your plan to add more members.`,
+				});
+			}
+			const isInvitingAdmin = input.role === "OWNER" || input.role === "ADMIN";
+			if (isInvitingAdmin && maxAdmins >= 0 && currentAdmins >= maxAdmins) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: `Admin seat limit reached (${currentAdmins}/${maxAdmins}). Upgrade your plan or invite as Employee.`,
+				});
+			}
+			if (
+				!isInvitingAdmin &&
+				maxEmployees >= 0 &&
+				currentEmployees >= maxEmployees
+			) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: `Employee seat limit reached (${currentEmployees}/${maxEmployees}). Upgrade your plan to add more employees.`,
+				});
+			}
+
 			const [newMember] = await ctx.db
 				.insert(organizationMembers)
 				.values({
@@ -446,6 +585,44 @@ export const settingsRouter = createTRPCRouter({
 					throw new TRPCError({
 						code: "BAD_REQUEST",
 						message: "Organization must have at least one OWNER",
+					});
+				}
+			}
+
+			const wasAdmin =
+				targetMember.role === "OWNER" || targetMember.role === "ADMIN";
+			const willBeAdmin = input.role === "OWNER" || input.role === "ADMIN";
+			if (wasAdmin !== willBeAdmin) {
+				const [entitlements, currentMembers] = await Promise.all([
+					getTenantEntitlements(ctx.db, orgId),
+					ctx.db.query.organizationMembers.findMany({
+						where: eq(organizationMembers.organizationId, orgId),
+					}),
+				]);
+				const currentAdmins = currentMembers.filter(
+					(m) => m.role === "OWNER" || m.role === "ADMIN",
+				).length;
+				const currentEmployees = currentMembers.filter(
+					(m) => m.role !== "OWNER" && m.role !== "ADMIN",
+				).length;
+				if (
+					willBeAdmin &&
+					entitlements.quotas.maxAdminSeats >= 0 &&
+					currentAdmins >= entitlements.quotas.maxAdminSeats
+				) {
+					throw new TRPCError({
+						code: "FORBIDDEN",
+						message: `Admin seat limit reached (${currentAdmins}/${entitlements.quotas.maxAdminSeats}). Upgrade your plan to promote more admins.`,
+					});
+				}
+				if (
+					!willBeAdmin &&
+					entitlements.quotas.maxMemberSeats >= 0 &&
+					currentEmployees >= entitlements.quotas.maxMemberSeats
+				) {
+					throw new TRPCError({
+						code: "FORBIDDEN",
+						message: `Employee seat limit reached (${currentEmployees}/${entitlements.quotas.maxMemberSeats}). Upgrade your plan to add more employees.`,
 					});
 				}
 			}
@@ -535,6 +712,15 @@ export const settingsRouter = createTRPCRouter({
 				throw new TRPCError({
 					code: "FORBIDDEN",
 					message: "Only Workspace Owners can export full tenant data.",
+				});
+			}
+
+			const entitlements = await getTenantEntitlements(ctx.db, orgId);
+			if (!entitlements.features.hasDataExport) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message:
+						"Data Export & Portability is not included in your current plan. Please upgrade to export workspace data.",
 				});
 			}
 		}

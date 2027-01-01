@@ -49,11 +49,19 @@ export default function TenantAdminMembersPage() {
 		"MEMBER",
 	);
 
+	const utils = api.useUtils();
+	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
 	const {
 		data: members,
 		isLoading,
 		refetch,
 	} = api.settings.getMembers.useQuery();
+
+	const invalidateSeatCaches = () => {
+		void refetch();
+		void utils.dashboard.getLayoutData.invalidate();
+		void utils.billing.getPlatformSubscription.invalidate();
+	};
 
 	const inviteMutation = api.settings.inviteMember.useMutation({
 		onSuccess: () => {
@@ -61,7 +69,7 @@ export default function TenantAdminMembersPage() {
 			setIsInviteOpen(false);
 			setInviteEmail("");
 			setInviteRole("MEMBER");
-			refetch();
+			invalidateSeatCaches();
 		},
 		onError: (err) => {
 			toast.error(err.message || "Failed to add member");
@@ -71,7 +79,7 @@ export default function TenantAdminMembersPage() {
 	const updateRoleMutation = api.settings.updateMemberRole.useMutation({
 		onSuccess: () => {
 			toast.success("Member role updated");
-			refetch();
+			invalidateSeatCaches();
 		},
 		onError: (err) => {
 			toast.error(err.message || "Failed to update role");
@@ -81,7 +89,7 @@ export default function TenantAdminMembersPage() {
 	const removeMemberMutation = api.settings.removeMember.useMutation({
 		onSuccess: () => {
 			toast.success("Member removed from workspace");
-			refetch();
+			invalidateSeatCaches();
 		},
 		onError: (err) => {
 			toast.error(err.message || "Failed to remove member");
@@ -101,12 +109,24 @@ export default function TenantAdminMembersPage() {
 		<div className="space-y-6">
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<div>
-					<h3 className="font-bold text-foreground text-xl tracking-tight">
+					<h3 className="text-foreground text-xl font-bold tracking-tight">
 						Team Members
 					</h3>
 					<p className="text-muted-foreground text-sm">
 						Manage member access roles, workspace seats, and member invitations.
 					</p>
+					{layoutData?.entitlements?.quotas && (
+						<div className="mt-2 flex flex-wrap gap-2 text-xs">
+							<Badge variant="outline">
+								Admin Seats: {layoutData.usage?.adminSeats ?? 1} /{" "}
+								{layoutData.entitlements.quotas.maxAdminSeats ?? 1}
+							</Badge>
+							<Badge variant="outline">
+								Employee Seats: {layoutData.usage?.memberSeats ?? 0} /{" "}
+								{layoutData.entitlements.quotas.maxMemberSeats ?? 4}
+							</Badge>
+						</div>
+					)}
 				</div>
 
 				<Dialog onOpenChange={setIsInviteOpen} open={isInviteOpen}>
@@ -182,11 +202,11 @@ export default function TenantAdminMembersPage() {
 				</Dialog>
 			</div>
 
-			<Card className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+			<Card className="border-border bg-card overflow-hidden rounded-2xl border shadow-sm">
 				<CardHeader className="border-border/60 border-b pb-4">
 					<div className="flex items-center gap-2">
-						<Users className="h-4 w-4 text-primary" />
-						<CardTitle className="font-bold text-base text-foreground sm:text-lg">
+						<Users className="text-primary h-4 w-4" />
+						<CardTitle className="text-foreground text-base font-bold sm:text-lg">
 							Workspace Seats ({members?.length || 0})
 						</CardTitle>
 					</div>
@@ -209,11 +229,11 @@ export default function TenantAdminMembersPage() {
 							{isLoading ? (
 								<TableRow>
 									<TableCell
-										className="h-28 text-center text-muted-foreground"
+										className="text-muted-foreground h-28 text-center"
 										colSpan={4}
 									>
 										<div className="flex items-center justify-center gap-2">
-											<Loader2 className="h-4 w-4 animate-spin text-primary" />
+											<Loader2 className="text-primary h-4 w-4 animate-spin" />
 											<span>Loading workspace team...</span>
 										</div>
 									</TableCell>
@@ -221,7 +241,7 @@ export default function TenantAdminMembersPage() {
 							) : members?.length === 0 ? (
 								<TableRow>
 									<TableCell
-										className="h-28 text-center text-muted-foreground"
+										className="text-muted-foreground h-28 text-center"
 										colSpan={4}
 									>
 										No team members found.
@@ -232,14 +252,14 @@ export default function TenantAdminMembersPage() {
 									<TableRow key={member.id}>
 										<TableCell>
 											<div className="flex items-center gap-3">
-												<div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 font-bold text-primary text-xs border border-border">
+												<div className="bg-primary/15 text-primary border-border flex h-9 w-9 items-center justify-center rounded-full border text-xs font-bold">
 													{member.userName?.slice(0, 2).toUpperCase() || "U"}
 												</div>
 												<div>
-													<p className="font-semibold text-foreground text-sm">
+													<p className="text-foreground text-sm font-semibold">
 														{member.userName || "Unnamed User"}
 													</p>
-													<p className="flex items-center gap-1 text-muted-foreground text-xs">
+													<p className="text-muted-foreground flex items-center gap-1 text-xs">
 														<Mail className="h-3 w-3" />
 														{member.userEmail}
 													</p>
@@ -249,7 +269,7 @@ export default function TenantAdminMembersPage() {
 										<TableCell>
 											{member.role === "OWNER" ? (
 												<Badge
-													className="font-bold text-xs uppercase tracking-wider"
+													className="text-xs font-bold tracking-wider uppercase"
 													variant="default"
 												>
 													OWNER
@@ -268,7 +288,7 @@ export default function TenantAdminMembersPage() {
 													}}
 													value={member.role}
 												>
-													<SelectTrigger className="h-8 w-[120px] font-semibold text-xs">
+													<SelectTrigger className="h-8 w-[120px] text-xs font-semibold">
 														<SelectValue />
 													</SelectTrigger>
 													<SelectContent>

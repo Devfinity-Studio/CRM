@@ -5,6 +5,7 @@ import { Copy, Plus, Trash2 } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { PlanFeatureLock } from "~/components/features/plan-feature-lock";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -39,6 +40,11 @@ const AVAILABLE_SCOPES = [
 type ApiKeyScope = (typeof AVAILABLE_SCOPES)[number]["id"];
 
 export function ApiKeysManager() {
+	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
+	const isSuperAdmin = layoutData?.user?.systemRole === "SUPER_ADMIN";
+	const isLocked =
+		!isSuperAdmin && layoutData?.entitlements?.features?.hasApiKeys === false;
+
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 	const [keyName, setKeyName] = useState("");
 	const [selectedScopes, setSelectedScopes] = useState<ApiKeyScope[]>([
@@ -99,6 +105,16 @@ export function ApiKeysManager() {
 		setIsCreateOpen(false);
 		setTimeout(() => setNewKey(null), 300);
 	};
+
+	if (isLocked) {
+		return (
+			<PlanFeatureLock
+				description="Developer API Keys are not included in your current plan. Upgrade your workspace to generate and manage programmatic API keys."
+				featureKey="hasApiKeys"
+				title="API Keys Locked"
+			/>
+		);
+	}
 
 	return (
 		<div className="space-y-6">

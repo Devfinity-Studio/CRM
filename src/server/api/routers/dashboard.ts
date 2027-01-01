@@ -126,15 +126,21 @@ export const dashboardRouter = createTRPCRouter({
 				)
 			: 3;
 
-		let usage = { users: 1, contacts: 0, invoicesThisMonth: 0 };
+		let usage = {
+			users: 1,
+			adminSeats: 1,
+			memberSeats: 0,
+			contacts: 0,
+			invoicesThisMonth: 0,
+		};
 		if (activeOrganization.id && ctx.db?.select) {
 			try {
 				const monthStart = new Date();
 				monthStart.setDate(1);
 				monthStart.setHours(0, 0, 0, 0);
-				const [membersRes, contactsRes, invoicesRes] = await Promise.all([
+				const [membersRows, contactsRes, invoicesRes] = await Promise.all([
 					ctx.db
-						.select({ val: count() })
+						.select({ role: organizationMembers.role })
 						.from(organizationMembers)
 						.where(
 							eq(organizationMembers.organizationId, activeOrganization.id),
@@ -153,8 +159,14 @@ export const dashboardRouter = createTRPCRouter({
 							),
 						),
 				]);
+				const totalUsers = membersRows.length || 1;
+				const adminSeats = membersRows.filter(
+					(m) => m.role === "OWNER" || m.role === "ADMIN",
+				).length;
 				usage = {
-					users: Number(membersRes[0]?.val ?? 1),
+					users: totalUsers,
+					adminSeats,
+					memberSeats: Math.max(0, totalUsers - adminSeats),
 					contacts: Number(contactsRes[0]?.val ?? 0),
 					invoicesThisMonth: Number(invoicesRes[0]?.val ?? 0),
 				};

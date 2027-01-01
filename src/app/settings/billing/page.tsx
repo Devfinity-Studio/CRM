@@ -369,7 +369,7 @@ export default function SettingsBillingPage() {
 								</div>
 							</div>
 
-							{/* Team Seats Meter */}
+							{/* Team Seats Meter (Admins + Employees) */}
 							<div className="border-border/60 bg-background/50 space-y-2 rounded-2xl border p-4">
 								<div className="flex justify-between text-xs font-medium">
 									<span className="text-muted-foreground">Team Seats</span>
@@ -384,12 +384,15 @@ export default function SettingsBillingPage() {
 										usage?.teamSeats.max ?? 3,
 									)}
 								/>
-								<div className="text-muted-foreground text-[11px]">
-									{calculatePercentage(
-										usage?.teamSeats.used ?? 1,
-										usage?.teamSeats.max ?? 3,
-									)}
-									% capacity
+								<div className="text-muted-foreground flex justify-between text-[11px]">
+									<span>
+										Admins: {usage?.adminSeats?.used ?? 1}/
+										{usage?.adminSeats?.max ?? 1}
+									</span>
+									<span>
+										Employees: {usage?.memberSeats?.used ?? 0}/
+										{usage?.memberSeats?.max ?? 2}
+									</span>
 								</div>
 							</div>
 

@@ -60,21 +60,29 @@ async function savePlanExtendedConfig(
 	db: any,
 	planId: string,
 	input: {
+		maxAdminSeats?: number;
+		maxMemberSeats?: number;
 		maxInvoicesPerMonth?: number;
 		maxAutomationsPerMonth?: number;
 		maxStorageMb?: number;
+		hasDeals?: boolean;
+		hasTasks?: boolean;
 		hasInventory?: boolean;
 		hasSubscriptions?: boolean;
 		hasAutomations?: boolean;
 		hasCustomDomains?: boolean;
+		hasDataExport?: boolean;
 		hasWebhooks?: boolean;
 		hasApiKeys?: boolean;
+		online_invoice_payments?: boolean;
 	},
 ) {
 	try {
 		if (!db?.query?.systemConfig?.findFirst) return;
 
 		const hasQuotas =
+			input.maxAdminSeats !== undefined ||
+			input.maxMemberSeats !== undefined ||
 			input.maxInvoicesPerMonth !== undefined ||
 			input.maxAutomationsPerMonth !== undefined ||
 			input.maxStorageMb !== undefined;
@@ -89,6 +97,12 @@ async function savePlanExtendedConfig(
 					: {}
 			) as Record<string, Record<string, number>>;
 			const cur = { ...(quotaMap[planId] ?? {}) };
+			if (input.maxAdminSeats !== undefined) {
+				cur.maxAdminSeats = input.maxAdminSeats;
+			}
+			if (input.maxMemberSeats !== undefined) {
+				cur.maxMemberSeats = input.maxMemberSeats;
+			}
 			if (input.maxInvoicesPerMonth !== undefined) {
 				cur.maxInvoicesPerMonth = input.maxInvoicesPerMonth;
 			}
@@ -117,12 +131,16 @@ async function savePlanExtendedConfig(
 		}
 
 		const featureKeys = [
+			"hasDeals",
+			"hasTasks",
 			"hasInventory",
 			"hasSubscriptions",
 			"hasAutomations",
 			"hasCustomDomains",
+			"hasDataExport",
 			"hasWebhooks",
 			"hasApiKeys",
+			"online_invoice_payments",
 		] as const;
 		const hasFeatures = featureKeys.some((k) => input[k] !== undefined);
 		if (hasFeatures) {
@@ -352,17 +370,26 @@ export const superadminRouter = createTRPCRouter({
 			}
 			const savedQuotas = quotaMap[plan.id] ?? {};
 			const savedFeatures = featureMap[plan.id] ?? {};
+			const maxAdminSeats = savedQuotas.maxAdminSeats ?? 1;
+			const maxMemberSeats =
+				savedQuotas.maxMemberSeats ?? Math.max(0, (plan.maxUsers ?? 5) - 1);
 			return {
 				...plan,
+				maxAdminSeats,
+				maxMemberSeats,
 				maxInvoicesPerMonth: savedQuotas.maxInvoicesPerMonth ?? 100,
 				maxAutomationsPerMonth: savedQuotas.maxAutomationsPerMonth ?? 500,
 				maxStorageMb: savedQuotas.maxStorageMb ?? 1024,
+				hasDeals: savedFeatures.hasDeals ?? true,
+				hasTasks: savedFeatures.hasTasks ?? true,
 				hasInventory: savedFeatures.hasInventory ?? true,
 				hasSubscriptions: savedFeatures.hasSubscriptions ?? true,
 				hasAutomations: savedFeatures.hasAutomations ?? true,
 				hasCustomDomains: savedFeatures.hasCustomDomains ?? false,
+				hasDataExport: savedFeatures.hasDataExport ?? false,
 				hasWebhooks: savedFeatures.hasWebhooks ?? false,
 				hasApiKeys: savedFeatures.hasApiKeys ?? true,
+				online_invoice_payments: savedFeatures.online_invoice_payments ?? true,
 				activeTenantsCount,
 				activeUsersCount,
 			};
@@ -378,19 +405,27 @@ export const superadminRouter = createTRPCRouter({
 				priceMonthly: z.number().min(0),
 				priceYearly: z.number().min(0),
 				maxUsers: z.number().min(1).default(5),
+				maxAdminSeats: z.number().min(1).default(1),
+				maxMemberSeats: z.number().min(0).default(4),
 				maxContacts: z.number().min(1).default(1000),
 				maxInvoicesPerMonth: z.number().min(1).default(100),
 				maxAutomationsPerMonth: z.number().min(1).default(500),
 				maxStorageMb: z.number().min(1).default(1024),
+				hasDeals: z.boolean().default(true),
+				hasTasks: z.boolean().default(true),
 				hasInventory: z.boolean().default(true),
 				hasSubscriptions: z.boolean().default(true),
 				hasAutomations: z.boolean().default(true),
 				hasCustomDomains: z.boolean().default(false),
+				hasDataExport: z.boolean().default(false),
 				hasWebhooks: z.boolean().default(false),
 				hasApiKeys: z.boolean().default(true),
+				online_invoice_payments: z.boolean().default(true),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
+			const totalSeats =
+				input.maxAdminSeats + input.maxMemberSeats || input.maxUsers;
 			const [plan] = await ctx.db
 				.insert(subscriptionPlans)
 				.values({
@@ -399,7 +434,7 @@ export const superadminRouter = createTRPCRouter({
 					description: input.description,
 					priceMonthly: Math.round(input.priceMonthly),
 					priceYearly: Math.round(input.priceYearly),
-					maxUsers: input.maxUsers,
+					maxUsers: totalSeats,
 					maxContacts: input.maxContacts,
 					maxInvoicesPerMonth: input.maxInvoicesPerMonth,
 					maxAutomationsPerMonth: input.maxAutomationsPerMonth,
@@ -438,16 +473,22 @@ export const superadminRouter = createTRPCRouter({
 				priceMonthly: z.number().min(0).optional(),
 				priceYearly: z.number().min(0).optional(),
 				maxUsers: z.number().min(1).optional(),
+				maxAdminSeats: z.number().min(1).optional(),
+				maxMemberSeats: z.number().min(0).optional(),
 				maxContacts: z.number().min(1).optional(),
 				maxInvoicesPerMonth: z.number().min(1).optional(),
 				maxAutomationsPerMonth: z.number().min(1).optional(),
 				maxStorageMb: z.number().min(1).optional(),
+				hasDeals: z.boolean().optional(),
+				hasTasks: z.boolean().optional(),
 				hasInventory: z.boolean().optional(),
 				hasSubscriptions: z.boolean().optional(),
 				hasAutomations: z.boolean().optional(),
 				hasCustomDomains: z.boolean().optional(),
+				hasDataExport: z.boolean().optional(),
 				hasWebhooks: z.boolean().optional(),
 				hasApiKeys: z.boolean().optional(),
+				online_invoice_payments: z.boolean().optional(),
 				isActive: z.boolean().optional(),
 			}),
 		)
@@ -461,8 +502,14 @@ export const superadminRouter = createTRPCRouter({
 				coreUpdates.priceMonthly = Math.round(updates.priceMonthly);
 			if (updates.priceYearly !== undefined)
 				coreUpdates.priceYearly = Math.round(updates.priceYearly);
-			if (updates.maxUsers !== undefined)
+			if (
+				updates.maxAdminSeats !== undefined &&
+				updates.maxMemberSeats !== undefined
+			) {
+				coreUpdates.maxUsers = updates.maxAdminSeats + updates.maxMemberSeats;
+			} else if (updates.maxUsers !== undefined) {
 				coreUpdates.maxUsers = updates.maxUsers;
+			}
 			if (updates.maxContacts !== undefined)
 				coreUpdates.maxContacts = updates.maxContacts;
 			if (updates.isActive !== undefined)

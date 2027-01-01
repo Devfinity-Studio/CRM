@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import React from "react";
+import React, { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -40,6 +40,10 @@ const securitySchema = z
 type SecurityFormValues = z.infer<typeof securitySchema>;
 
 export default function SettingsSecurityPage() {
+	const [forgotMode, setForgotMode] = useState(false);
+	const [resetCode, setResetCode] = useState("");
+	const [resetPassword, setResetPassword] = useState("");
+
 	const changePasswordMutation = api.settings.changePassword.useMutation({
 		onSuccess: () => {
 			toast.success("Password changed successfully");
@@ -47,6 +51,28 @@ export default function SettingsSecurityPage() {
 		},
 		onError: (err) => {
 			toast.error(`Failed to change password: ${err.message}`);
+		},
+	});
+
+	const requestResetMutation = api.settings.requestPasswordReset.useMutation({
+		onSuccess: (res) => {
+			toast.success(`Verification code sent to ${res.email}`);
+			setForgotMode(true);
+		},
+		onError: (err) => {
+			toast.error(err.message || "Failed to send reset code");
+		},
+	});
+
+	const confirmResetMutation = api.settings.confirmPasswordReset.useMutation({
+		onSuccess: () => {
+			toast.success("Password reset successfully");
+			setForgotMode(false);
+			setResetCode("");
+			setResetPassword("");
+		},
+		onError: (err) => {
+			toast.error(err.message || "Invalid or expired reset code");
 		},
 	});
 
@@ -69,7 +95,7 @@ export default function SettingsSecurityPage() {
 	return (
 		<div className="space-y-6">
 			<div>
-				<h3 className="font-medium text-lg">Security</h3>
+				<h3 className="text-lg font-medium">Security</h3>
 				<p className="text-muted-foreground text-sm">
 					Manage your password and security preferences.
 				</p>
@@ -131,7 +157,7 @@ export default function SettingsSecurityPage() {
 								)}
 							/>
 
-							<div className="pt-2">
+							<div className="flex flex-wrap items-center gap-3 pt-2">
 								<Button
 									disabled={
 										changePasswordMutation.isPending || !form.formState.isDirty
@@ -142,9 +168,74 @@ export default function SettingsSecurityPage() {
 										? "Updating..."
 										: "Update Password"}
 								</Button>
+								<Button
+									disabled={requestResetMutation.isPending}
+									onClick={() => requestResetMutation.mutate()}
+									type="button"
+									variant="link"
+								>
+									{requestResetMutation.isPending
+										? "Sending reset code..."
+										: "Forgot password?"}
+								</Button>
 							</div>
 						</form>
 					</Form>
+
+					{forgotMode && (
+						<div className="border-border/70 bg-muted/20 mt-6 space-y-3 rounded-xl border p-4 sm:max-w-md">
+							<h4 className="text-sm font-semibold">
+								Reset via Email Verification Code
+							</h4>
+							<p className="text-muted-foreground text-xs">
+								Enter the 6-digit code sent to your account email and choose a
+								new password.
+							</p>
+							<div className="space-y-2">
+								<Input
+									maxLength={6}
+									onChange={(e) => setResetCode(e.target.value)}
+									placeholder="6-digit code"
+									value={resetCode}
+								/>
+								<Input
+									onChange={(e) => setResetPassword(e.target.value)}
+									placeholder="New password (min 6 characters)"
+									type="password"
+									value={resetPassword}
+								/>
+							</div>
+							<div className="flex gap-2">
+								<Button
+									disabled={
+										confirmResetMutation.isPending ||
+										resetCode.trim().length !== 6 ||
+										resetPassword.length < 6
+									}
+									onClick={() =>
+										confirmResetMutation.mutate({
+											code: resetCode.trim(),
+											newPassword: resetPassword,
+										})
+									}
+									size="sm"
+									type="button"
+								>
+									{confirmResetMutation.isPending
+										? "Resetting..."
+										: "Confirm Password Reset"}
+								</Button>
+								<Button
+									onClick={() => setForgotMode(false)}
+									size="sm"
+									type="button"
+									variant="ghost"
+								>
+									Cancel
+								</Button>
+							</div>
+						</div>
+					)}
 				</CardContent>
 			</Card>
 		</div>
