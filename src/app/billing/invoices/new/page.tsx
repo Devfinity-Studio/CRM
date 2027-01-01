@@ -104,6 +104,7 @@ export default function NewInvoicePage() {
 	const createInvoice = api.billing.createInvoice.useMutation({
 		onSuccess: () => {
 			void utils.billing.getInvoices.invalidate();
+			void utils.billing.getProducts.invalidate();
 			void utils.dashboard.getLayoutData.invalidate();
 		},
 		onError: (err) => {

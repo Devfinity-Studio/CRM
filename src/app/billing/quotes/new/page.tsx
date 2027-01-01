@@ -51,6 +51,7 @@ export default function NewQuotePage() {
 	const [isClient, setIsClient] = useState(false);
 	useEffect(() => setIsClient(true), []);
 	const router = useRouter();
+	const utils = api.useUtils();
 
 	const [date, setDate] = useState<Date | undefined>(new Date());
 	const [dueDate, setDueDate] = useState<Date | undefined>();
@@ -152,6 +153,7 @@ export default function NewQuotePage() {
 			},
 			{
 				onSuccess: () => {
+					void utils.billing.getProducts.invalidate();
 					if (action === "draft" || action === "continue") {
 						router.push("/billing/quotes");
 					} else if (action === "new") {
