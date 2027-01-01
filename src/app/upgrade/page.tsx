@@ -33,9 +33,6 @@ function UpgradeWorkspace() {
 		"yearly",
 	);
 	const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-	const [selectedProvider, setSelectedProvider] = useState<
-		"DODO" | "RAZORPAY" | null
-	>(null);
 
 	const utils = api.useUtils();
 	const { data: layoutData } = api.dashboard.getLayoutData.useQuery();
@@ -48,9 +45,6 @@ function UpgradeWorkspace() {
 		api.billing.getAvailablePlans.useQuery();
 	const { data: gatewayConfig } =
 		api.billing.getAvailablePlatformGateways.useQuery();
-
-	const effectiveProvider: "DODO" | "RAZORPAY" =
-		selectedProvider ?? gatewayConfig?.defaultGateway ?? "DODO";
 
 	const verifyRazorpay = api.billing.verifyRazorpayPlatformPayment.useMutation({
 		onSuccess: (res) => {
@@ -150,7 +144,6 @@ function UpgradeWorkspace() {
 		checkoutMutation.mutate({
 			planId,
 			billingCycle,
-			provider: effectiveProvider,
 			returnUrl: `${window.location.origin}/settings/billing?plan_id=${encodeURIComponent(planId)}`,
 		});
 	};
@@ -228,37 +221,6 @@ function UpgradeWorkspace() {
 					</div>
 				)}
 			</section>
-
-			{/* Payment Gateway Selector */}
-			{gatewayConfig && gatewayConfig.gateways.length > 0 && (
-				<div className="border-border/70 bg-card/70 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
-					<div>
-						<p className="text-foreground text-sm font-semibold">
-							Select Checkout Gateway
-						</p>
-						<p className="text-muted-foreground text-xs">
-							Dodo Payments for global cards, or Razorpay for INR / UPI /
-							NetBanking.
-						</p>
-					</div>
-					<div className="flex flex-wrap gap-2">
-						{gatewayConfig.gateways.map((gw) => (
-							<Button
-								disabled={!gatewayConfig.allowGatewaySwitching}
-								key={gw.id}
-								onClick={() => setSelectedProvider(gw.id)}
-								size="sm"
-								variant={effectiveProvider === gw.id ? "default" : "outline"}
-							>
-								{gw.name}
-								<Badge className="ml-2 text-[10px]" variant="secondary">
-									{gw.badge}
-								</Badge>
-							</Button>
-						))}
-					</div>
-				</div>
-			)}
 
 			{/* Plans Grid */}
 			{subLoading || plansLoading ? (
@@ -365,10 +327,7 @@ function UpgradeWorkspace() {
 											"Free Starter Tier"
 										) : (
 											<>
-												Upgrade via{" "}
-												{effectiveProvider === "RAZORPAY"
-													? "Razorpay"
-													: "Dodo Payments"}
+												Upgrade Now
 												<ArrowRight className="h-4 w-4" />
 											</>
 										)}

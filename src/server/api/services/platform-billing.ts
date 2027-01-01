@@ -87,37 +87,46 @@ export async function getAvailablePlatformGateways(
 	db: PostgresJsDatabase<typeof schema>,
 	organizationId: string,
 ) {
-	const [dodoFlag, razorpayFlag, defaultGateway, defaultCurrency, allowSwitch] =
-		await Promise.all([
-			resolveFeatureFlag(db, "dodo_payments", { organizationId }),
-			resolveFeatureFlag(db, "razorpay_payments", { organizationId }),
-			getSystemConfig<PlatformGatewayProvider>(
-				db,
-				PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_GATEWAY,
-				"DODO",
-			),
-			getSystemConfig<string>(
-				db,
-				PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_CURRENCY,
-				"INR",
-			),
-			getSystemConfig<boolean>(
-				db,
-				PAYMENT_CONFIG_KEYS.ALLOW_GATEWAY_SWITCHING,
-				true,
-			),
-		]);
+	const [
+		dodoFlag,
+		razorpayFlag,
+		dodoConfigEnabled,
+		razorpayConfigEnabled,
+		defaultGateway,
+		defaultCurrency,
+		allowSwitch,
+	] = await Promise.all([
+		resolveFeatureFlag(db, "dodo_payments", { organizationId }),
+		resolveFeatureFlag(db, "razorpay_payments", { organizationId }),
+		getSystemConfig<boolean>(db, "billing.dodo_enabled", true),
+		getSystemConfig<boolean>(db, "billing.razorpay_enabled", true),
+		getSystemConfig<PlatformGatewayProvider>(
+			db,
+			PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_GATEWAY,
+			"DODO",
+		),
+		getSystemConfig<string>(
+			db,
+			PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_CURRENCY,
+			"INR",
+		),
+		getSystemConfig<boolean>(
+			db,
+			PAYMENT_CONFIG_KEYS.ALLOW_GATEWAY_SWITCHING,
+			false,
+		),
+	]);
 
 	const gateways = [
 		{
 			...PLATFORM_GATEWAYS.DODO,
-			enabled: dodoFlag.enabled,
+			enabled: dodoFlag.enabled && dodoConfigEnabled,
 			configured: isDodoConfigured(),
 			resolutionLayer: dodoFlag.layer,
 		},
 		{
 			...PLATFORM_GATEWAYS.RAZORPAY,
-			enabled: razorpayFlag.enabled,
+			enabled: razorpayFlag.enabled && razorpayConfigEnabled,
 			configured: isRazorpayConfigured(),
 			resolutionLayer: razorpayFlag.layer,
 		},
@@ -146,21 +155,37 @@ export async function createPlatformCheckoutSession(
 		throw new Error("Target subscription plan not found.");
 	}
 
-	const selectedProvider: PlatformGatewayProvider =
-		input.provider ??
-		(await getSystemConfig<PlatformGatewayProvider>(
+	const [
+		defaultGateway,
+		dodoFlag,
+		rzpFlag,
+		dodoConfigEnabled,
+		razorpayConfigEnabled,
+	] = await Promise.all([
+		getSystemConfig<PlatformGatewayProvider>(
 			db,
 			PAYMENT_CONFIG_KEYS.DEFAULT_PLATFORM_GATEWAY,
 			"DODO",
-		));
+		),
+		resolveFeatureFlag(db, "dodo_payments", {
+			organizationId: input.organizationId,
+		}),
+		resolveFeatureFlag(db, "razorpay_payments", {
+			organizationId: input.organizationId,
+		}),
+		getSystemConfig<boolean>(db, "billing.dodo_enabled", true),
+		getSystemConfig<boolean>(db, "billing.razorpay_enabled", true),
+	]);
+
+	const dodoEnabled = dodoFlag.enabled && dodoConfigEnabled;
+	const razorpayEnabled = rzpFlag.enabled && razorpayConfigEnabled;
+	const selectedProvider: PlatformGatewayProvider =
+		input.provider ?? defaultGateway;
 
 	const sessionId = `pl_sess_${input.organizationId.slice(0, 8)}_${Date.now()}`;
 
-	if (selectedProvider === "RAZORPAY") {
-		const rzpFlag = await resolveFeatureFlag(db, "razorpay_payments", {
-			organizationId: input.organizationId,
-		});
-		if (!rzpFlag.enabled) {
+	const tryRazorpay = async (): Promise<PlatformCheckoutSessionResult> => {
+		if (!razorpayEnabled) {
 			throw new Error("Razorpay checkout is currently disabled by admin.");
 		}
 
@@ -213,17 +238,12 @@ export async function createPlatformCheckoutSession(
 			sessionId,
 			checkoutUrl: `${input.returnUrl}?session_id=${sessionId}&provider=RAZORPAY&status=success&plan_id=${input.planId}`,
 		};
-	}
+	};
 
-	const dodoFlag = await resolveFeatureFlag(db, "dodo_payments", {
-		organizationId: input.organizationId,
-	});
-	if (!dodoFlag.enabled) {
-		throw new Error("Dodo Payments checkout is currently disabled by admin.");
-	}
-
-	// If Dodo is configured, create live or test checkout session via official SDK
-	if (isDodoConfigured()) {
+	const tryDodo = async (): Promise<PlatformCheckoutSessionResult | null> => {
+		if (!dodoEnabled || !isDodoConfigured()) {
+			return null;
+		}
 		try {
 			const client = getDodoClient();
 			const planMetadata =
@@ -244,35 +264,75 @@ export async function createPlatformCheckoutSession(
 				(planMetadata.dodoProductId as string) ||
 				process.env.DODO_DEFAULT_PRODUCT_ID;
 
-			if (productId) {
-				const session = await client.checkoutSessions.create({
-					product_cart: [{ product_id: productId, quantity: 1 }],
-					customer: {
-						email: input.customerEmail,
-						name: input.customerName,
-					},
-					metadata: {
-						organizationId: input.organizationId,
-						planId: input.planId,
-						billingCycle: input.billingCycle,
-					},
-					return_url: input.returnUrl,
-				});
-
-				if (session?.checkout_url) {
-					return {
-						provider: "DODO",
-						checkoutUrl: session.checkout_url,
-						sessionId: session.session_id || sessionId,
-					};
-				}
+			if (!productId) {
+				return null;
 			}
+
+			const session = await client.checkoutSessions.create({
+				product_cart: [{ product_id: productId, quantity: 1 }],
+				customer: {
+					email: input.customerEmail,
+					name: input.customerName,
+				},
+				metadata: {
+					organizationId: input.organizationId,
+					planId: input.planId,
+					billingCycle: input.billingCycle,
+				},
+				return_url: input.returnUrl,
+			});
+
+			if (session?.checkout_url) {
+				return {
+					provider: "DODO",
+					checkoutUrl: session.checkout_url,
+					sessionId: session.session_id || sessionId,
+				};
+			}
+			return null;
 		} catch (e) {
-			console.error("[PlatformBilling] Dodo SDK checkoutSession error:", e);
+			console.error(
+				"[PlatformBilling] Dodo SDK checkoutSession error (failing over):",
+				e,
+			);
+			return null;
+		}
+	};
+
+	if (!dodoEnabled && !razorpayEnabled) {
+		throw new Error(
+			"All platform payment gateways are currently disabled by admin.",
+		);
+	}
+
+	if (selectedProvider === "RAZORPAY") {
+		if (razorpayEnabled) {
+			try {
+				return await tryRazorpay();
+			} catch (e) {
+				if (dodoEnabled) {
+					const dodoRes = await tryDodo();
+					if (dodoRes) return dodoRes;
+				}
+				throw e;
+			}
+		}
+		if (dodoEnabled) {
+			const dodoRes = await tryDodo();
+			if (dodoRes) return dodoRes;
+		}
+	} else {
+		// Default: try Dodo first, auto-failover to Razorpay if Dodo is disabled or down
+		if (dodoEnabled) {
+			const dodoRes = await tryDodo();
+			if (dodoRes) return dodoRes;
+		}
+		if (razorpayEnabled) {
+			return await tryRazorpay();
 		}
 	}
 
-	// Compliant fallback hosted URL for development & offline environments
+	// Compliant fallback hosted URL for development & offline environments when neither SDK is configured
 	const checkoutUrl = `${input.returnUrl}?session_id=${sessionId}&provider=DODO&status=success&plan_id=${input.planId}`;
 	return { provider: "DODO", checkoutUrl, sessionId };
 }

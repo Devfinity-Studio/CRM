@@ -298,11 +298,11 @@ export default function GlobalSettingsPage() {
 							Payment Gateway Controls (Dodo &amp; Razorpay)
 						</CardTitle>
 						<CardDescription>
-							Admin-controlled default checkout gateway, platform currency, and
-							tenant gateway switching.
+							Dodo Payments is the default checkout gateway with automatic
+							failover to Razorpay if Dodo is disabled or unavailable.
 						</CardDescription>
 					</CardHeader>
-					<CardContent className="grid gap-4 sm:grid-cols-3">
+					<CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						<div className="space-y-2">
 							<Label className="text-xs">Default Platform Gateway</Label>
 							<div className="flex gap-2">
@@ -368,20 +368,37 @@ export default function GlobalSettingsPage() {
 						<div className="flex items-center justify-between rounded-xl border p-3">
 							<div>
 								<Label className="text-xs font-semibold">
-									Allow Gateway Switching
+									Enable Dodo Payments
 								</Label>
 								<p className="text-muted-foreground text-[11px]">
-									Let tenants pick Dodo vs Razorpay
+									Disable to auto-route to Razorpay
 								</p>
 							</div>
 							<Switch
-								checked={getVal<boolean>(
-									"billing.allow_gateway_switching",
-									true,
-								)}
+								checked={getVal<boolean>("billing.dodo_enabled", true)}
 								onCheckedChange={(checked) =>
 									upsertConfig.mutate({
-										key: "billing.allow_gateway_switching",
+										key: "billing.dodo_enabled",
+										value: checked,
+										valueType: "boolean",
+										category: "billing",
+									})
+								}
+							/>
+						</div>
+
+						<div className="flex items-center justify-between rounded-xl border p-3">
+							<div>
+								<Label className="text-xs font-semibold">Enable Razorpay</Label>
+								<p className="text-muted-foreground text-[11px]">
+									Backup &amp; INR/UPI gateway
+								</p>
+							</div>
+							<Switch
+								checked={getVal<boolean>("billing.razorpay_enabled", true)}
+								onCheckedChange={(checked) =>
+									upsertConfig.mutate({
+										key: "billing.razorpay_enabled",
 										value: checked,
 										valueType: "boolean",
 										category: "billing",

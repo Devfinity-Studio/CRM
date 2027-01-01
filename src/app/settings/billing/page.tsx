@@ -40,9 +40,6 @@ export default function SettingsBillingPage() {
 		"yearly",
 	);
 	const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-	const [selectedProvider, setSelectedProvider] = useState<
-		"DODO" | "RAZORPAY" | null
-	>(null);
 
 	const {
 		data: subData,
@@ -55,9 +52,6 @@ export default function SettingsBillingPage() {
 
 	const { data: gatewayConfig } =
 		api.billing.getAvailablePlatformGateways.useQuery();
-
-	const effectiveProvider: "DODO" | "RAZORPAY" =
-		selectedProvider ?? gatewayConfig?.defaultGateway ?? "DODO";
 
 	const verifyRazorpayMutation =
 		api.billing.verifyRazorpayPlatformPayment.useMutation({
@@ -206,8 +200,7 @@ export default function SettingsBillingPage() {
 		checkoutMutation.mutate({
 			planId,
 			billingCycle,
-			provider: effectiveProvider,
-			returnUrl: `${window.location.origin}/settings/billing`,
+			returnUrl: `${window.location.origin}/settings/billing?plan_id=${encodeURIComponent(planId)}`,
 		});
 	};
 
@@ -474,38 +467,6 @@ export default function SettingsBillingPage() {
 				</div>
 
 				<div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-					{/* Gateway Selector Strip */}
-					{gatewayConfig && gatewayConfig.gateways.length > 0 && (
-						<div className="border-border/70 bg-card/70 col-span-full flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
-							<div>
-								<p className="text-foreground text-sm font-semibold">
-									Checkout Payment Gateway
-								</p>
-								<p className="text-muted-foreground text-xs">
-									Choose Dodo Payments for global cards or Razorpay for INR /
-									UPI / NetBanking.
-								</p>
-							</div>
-							<div className="flex flex-wrap items-center gap-2">
-								{gatewayConfig.gateways.map((gw) => (
-									<Button
-										disabled={!gatewayConfig.allowGatewaySwitching}
-										key={gw.id}
-										onClick={() => setSelectedProvider(gw.id)}
-										size="sm"
-										variant={
-											effectiveProvider === gw.id ? "default" : "outline"
-										}
-									>
-										<span>{gw.name}</span>
-										<Badge className="ml-2 text-[10px]" variant="secondary">
-											{gw.badge}
-										</Badge>
-									</Button>
-								))}
-							</div>
-						</div>
-					)}
 					{availablePlans?.map((plan) => {
 						const planAny = plan as Record<string, any>;
 						const isCurrent =
