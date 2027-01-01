@@ -1660,3 +1660,42 @@ export const reminders = createTable(
 	}),
 	(t) => [index("reminder_org_due_idx").on(t.organizationId, t.dueAt)],
 );
+
+// ============================================================================
+// PHASE 79: QUOTATION & INVOICE FORMAT BUILDER
+// ============================================================================
+
+export const documentFormats = createTable(
+	"document_format",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		name: d.varchar({ length: 255 }).notNull(),
+		documentType: d.varchar({ length: 20 }).default("INVOICE").notNull(), // QUOTE | INVOICE
+		builderMode: d.varchar({ length: 30 }).default("TEMPLATE").notNull(), // TEMPLATE | DRAG_DROP | HEADER_FOOTER | HTML | MAPPED_PAGE
+		templateKey: d.varchar({ length: 100 }).default("classic_indigo"),
+		isDefault: d.boolean().default(false).notNull(),
+		htmlContent: d.text(),
+		headerImageUrl: d.text(),
+		footerImageUrl: d.text(),
+		backgroundImageUrl: d.text(),
+		blocksConfig: d.jsonb(), // Array<{ id: string; label: string; enabled: boolean }>
+		fieldMappings: d.jsonb(), // Array<{ id: string; fieldKey: string; label: string; xPercent: number; yPercent: number; fontSize: number }>
+		styleConfig: d.jsonb(), // { accentColor?: string; fontFamily?: string; showBorder?: boolean }
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+		updatedAt: d.timestamp({ withTimezone: true }).$onUpdate(() => new Date()),
+	}),
+	(t) => [
+		index("document_format_org_type_idx").on(t.organizationId, t.documentType),
+	],
+);

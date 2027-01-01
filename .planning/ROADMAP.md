@@ -46,6 +46,12 @@
   - **Requirements**: REQ-78-01 (Proforma & Challan Schema + Conversion), REQ-78-02 (Accounts Ledger, Party Ledger & Receipts Register), REQ-78-03 (Product Catalogues, Ads Nav & Reminders Hub), REQ-78-04 (Tests, DB Migration & Deploy)
   - **Plans**: 1 plan (completed)
     - [x] 78-01: Commercial & Accounting Suite Expansion
+- [x] **Phase 79: Quotation & Invoice Format Builder (5-Mode Studio)**
+  - **Goal**: Build a multi-mode Quotation and Invoice Format Builder supporting Templates, Drag & Drop Blocks, Header/Footer Image Uploads, Custom HTML Editor, and Whole-Page Upload with Visual Field Mapping.
+  - **Depends on**: Phase 78
+  - **Requirements**: REQ-79-01 (Schema & formatsRouter CRUD), REQ-79-02 (5-Mode Format Builder Studio UI), REQ-79-03 (Preset Engine & HTML Renderer), REQ-79-04 (Tests & Verification)
+  - **Plans**: 1 plan (completed)
+    - [x] 79-01: Quotation & Invoice Format Builder
 
 ### Milestone 24: Monetization, Portal & Customer Experience (Completed)
 

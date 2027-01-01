@@ -28,6 +28,10 @@ const sidebarNavItems = [
 		href: "/settings/branding",
 	},
 	{
+		title: "Format Builder",
+		href: "/billing/formats",
+	},
+	{
 		title: "API Keys",
 		href: "/settings/api-keys",
 	},

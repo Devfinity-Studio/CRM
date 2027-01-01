@@ -9,6 +9,7 @@ import { configRouter } from "~/server/api/routers/config";
 import { crmRouter } from "~/server/api/routers/crm";
 import { dashboardRouter } from "~/server/api/routers/dashboard";
 import { dealsRouter } from "~/server/api/routers/deals";
+import { formatsRouter } from "~/server/api/routers/formats";
 import { inventoryRouter } from "~/server/api/routers/inventory";
 import { marketingRouter } from "~/server/api/routers/marketing";
 import { notificationsRouter } from "~/server/api/routers/notifications";
@@ -29,6 +30,7 @@ export const appRouter = createTRPCRouter({
 	deals: dealsRouter,
 	billing: billingRouter,
 	commercial: commercialRouter,
+	formats: formatsRouter,
 	marketing: marketingRouter,
 	auth: authRouter,
 	dashboard: dashboardRouter,
