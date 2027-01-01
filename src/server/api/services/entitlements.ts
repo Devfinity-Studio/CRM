@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { getSystemConfig } from "~/server/config/runtime-config";
 import type * as schema from "~/server/db/schema";
 import {
 	globalSettings,
@@ -153,14 +154,34 @@ export async function getTenantEntitlements(
 
 		if (plan) {
 			const planAny = plan as Record<string, any>;
+			const [quotaMap, featureMap] = await Promise.all([
+				getSystemConfig<Record<string, Record<string, number>>>(
+					db,
+					"billing.plan_quota_limits",
+					{},
+				).catch(() => ({}) as Record<string, Record<string, number>>),
+				getSystemConfig<Record<string, Record<string, boolean>>>(
+					db,
+					"billing.plan_feature_flags",
+					{},
+				).catch(() => ({}) as Record<string, Record<string, boolean>>),
+			]);
+			const savedQuotas = quotaMap[plan.id] ?? {};
+			const savedFeatures = featureMap[plan.id] ?? {};
+
 			baseEntitlements = {
 				features: {
-					hasInventory: planAny.hasInventory ?? true,
-					hasSubscriptions: planAny.hasSubscriptions ?? true,
-					hasAutomations: planAny.hasAutomations ?? true,
-					hasCustomDomains: planAny.hasCustomDomains ?? false,
-					hasWebhooks: planAny.hasWebhooks ?? false,
-					hasApiKeys: planAny.hasApiKeys ?? true,
+					hasInventory:
+						savedFeatures.hasInventory ?? planAny.hasInventory ?? true,
+					hasSubscriptions:
+						savedFeatures.hasSubscriptions ?? planAny.hasSubscriptions ?? true,
+					hasAutomations:
+						savedFeatures.hasAutomations ?? planAny.hasAutomations ?? true,
+					hasCustomDomains:
+						savedFeatures.hasCustomDomains ?? planAny.hasCustomDomains ?? false,
+					hasWebhooks:
+						savedFeatures.hasWebhooks ?? planAny.hasWebhooks ?? false,
+					hasApiKeys: savedFeatures.hasApiKeys ?? planAny.hasApiKeys ?? true,
 					hasQuotes: true,
 					hasInvoicing: true,
 					hasAiInsights: false,
@@ -170,9 +191,16 @@ export async function getTenantEntitlements(
 				quotas: {
 					maxUsers: plan.maxUsers,
 					maxContacts: plan.maxContacts,
-					maxInvoicesPerMonth: planAny.maxInvoicesPerMonth ?? 100,
-					maxAutomationsPerMonth: planAny.maxAutomationsPerMonth ?? 500,
-					maxStorageMb: planAny.maxStorageMb ?? 1024,
+					maxInvoicesPerMonth:
+						savedQuotas.maxInvoicesPerMonth ??
+						planAny.maxInvoicesPerMonth ??
+						100,
+					maxAutomationsPerMonth:
+						savedQuotas.maxAutomationsPerMonth ??
+						planAny.maxAutomationsPerMonth ??
+						500,
+					maxStorageMb:
+						savedQuotas.maxStorageMb ?? planAny.maxStorageMb ?? 1024,
 				},
 				planName: plan.name,
 				planCode: plan.code,

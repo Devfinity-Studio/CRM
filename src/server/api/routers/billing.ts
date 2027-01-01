@@ -1385,12 +1385,42 @@ export const billingRouter = createTRPCRouter({
 		const { autoSyncPlansFromDodo } = await import(
 			"~/server/payments/dodo-plan-sync"
 		);
+		const { getSystemConfig } = await import("~/server/config/runtime-config");
 		await autoSyncPlansFromDodo(ctx.db);
-		const plans = await ctx.db.query.subscriptionPlans.findMany({
-			where: eq(subscriptionPlans.isActive, true),
-			orderBy: [subscriptionPlans.createdAt],
+		const [plans, quotaMap, featureMap] = await Promise.all([
+			ctx.db.query.subscriptionPlans.findMany({
+				where: eq(subscriptionPlans.isActive, true),
+				orderBy: [subscriptionPlans.createdAt],
+			}),
+			getSystemConfig<Record<string, Record<string, number>>>(
+				ctx.db,
+				"billing.plan_quota_limits",
+				{},
+			).catch(() => ({}) as Record<string, Record<string, number>>),
+			getSystemConfig<Record<string, Record<string, boolean>>>(
+				ctx.db,
+				"billing.plan_feature_flags",
+				{},
+			).catch(() => ({}) as Record<string, Record<string, boolean>>),
+		]);
+		return plans.map((plan) => {
+			const q = quotaMap[plan.id] ?? {};
+			const f = featureMap[plan.id] ?? {};
+			return {
+				...plan,
+				maxInvoices: q.maxInvoicesPerMonth ?? 100,
+				maxInvoicesPerMonth: q.maxInvoicesPerMonth ?? 100,
+				maxAutomationsMonthly: q.maxAutomationsPerMonth ?? 500,
+				maxAutomationsPerMonth: q.maxAutomationsPerMonth ?? 500,
+				maxStorageMb: q.maxStorageMb ?? 1024,
+				hasInventory: f.hasInventory ?? true,
+				hasSubscriptions: f.hasSubscriptions ?? true,
+				hasAutomations: f.hasAutomations ?? true,
+				hasCustomDomains: f.hasCustomDomains ?? false,
+				hasWebhooks: f.hasWebhooks ?? false,
+				hasApiKeys: f.hasApiKeys ?? true,
+			};
 		});
-		return plans;
 	}),
 
 	getAvailablePlatformGateways: protectedProcedure.query(async ({ ctx }) => {

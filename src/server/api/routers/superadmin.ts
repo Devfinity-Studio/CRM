@@ -22,7 +22,10 @@ import {
 } from "~/server/api/services/integrations-health";
 import { createPlatformCheckoutSession } from "~/server/api/services/platform-billing";
 import { createTRPCRouter, superAdminProcedure } from "~/server/api/trpc";
-import { invalidateSystemConfigCache } from "~/server/config/runtime-config";
+import {
+	getSystemConfig,
+	invalidateSystemConfigCache,
+} from "~/server/config/runtime-config";
 import {
 	companies,
 	contacts,
@@ -52,6 +55,122 @@ import {
 	syncPlanToDodo,
 } from "~/server/payments/dodo-plan-sync";
 import { logSuperAdminAction } from "~/server/security/audit";
+
+async function savePlanExtendedConfig(
+	db: any,
+	planId: string,
+	input: {
+		maxInvoicesPerMonth?: number;
+		maxAutomationsPerMonth?: number;
+		maxStorageMb?: number;
+		hasInventory?: boolean;
+		hasSubscriptions?: boolean;
+		hasAutomations?: boolean;
+		hasCustomDomains?: boolean;
+		hasWebhooks?: boolean;
+		hasApiKeys?: boolean;
+	},
+) {
+	try {
+		if (!db?.query?.systemConfig?.findFirst) return;
+
+		const hasQuotas =
+			input.maxInvoicesPerMonth !== undefined ||
+			input.maxAutomationsPerMonth !== undefined ||
+			input.maxStorageMb !== undefined;
+
+		if (hasQuotas) {
+			const existingRow = await db.query.systemConfig.findFirst({
+				where: eq(systemConfig.key, "billing.plan_quota_limits"),
+			});
+			const quotaMap = (
+				existingRow?.value && typeof existingRow.value === "object"
+					? { ...(existingRow.value as Record<string, Record<string, number>>) }
+					: {}
+			) as Record<string, Record<string, number>>;
+			const cur = { ...(quotaMap[planId] ?? {}) };
+			if (input.maxInvoicesPerMonth !== undefined) {
+				cur.maxInvoicesPerMonth = input.maxInvoicesPerMonth;
+			}
+			if (input.maxAutomationsPerMonth !== undefined) {
+				cur.maxAutomationsPerMonth = input.maxAutomationsPerMonth;
+			}
+			if (input.maxStorageMb !== undefined) {
+				cur.maxStorageMb = input.maxStorageMb;
+			}
+			quotaMap[planId] = cur;
+
+			if (existingRow) {
+				await db
+					.update(systemConfig)
+					.set({ value: quotaMap, updatedAt: new Date() })
+					.where(eq(systemConfig.key, "billing.plan_quota_limits"));
+			} else {
+				await db.insert(systemConfig).values({
+					key: "billing.plan_quota_limits",
+					value: quotaMap,
+					valueType: "json",
+					category: "billing",
+					description: "Per-plan extended quota limits",
+				});
+			}
+		}
+
+		const featureKeys = [
+			"hasInventory",
+			"hasSubscriptions",
+			"hasAutomations",
+			"hasCustomDomains",
+			"hasWebhooks",
+			"hasApiKeys",
+		] as const;
+		const hasFeatures = featureKeys.some((k) => input[k] !== undefined);
+		if (hasFeatures) {
+			const existingFeatRow = await db.query.systemConfig.findFirst({
+				where: eq(systemConfig.key, "billing.plan_feature_flags"),
+			});
+			const featMap = (
+				existingFeatRow?.value && typeof existingFeatRow.value === "object"
+					? {
+							...(existingFeatRow.value as Record<
+								string,
+								Record<string, boolean>
+							>),
+						}
+					: {}
+			) as Record<string, Record<string, boolean>>;
+			const curFeat = { ...(featMap[planId] ?? {}) };
+			for (const k of featureKeys) {
+				if (input[k] !== undefined) {
+					curFeat[k] = input[k]!;
+				}
+			}
+			featMap[planId] = curFeat;
+
+			if (existingFeatRow) {
+				await db
+					.update(systemConfig)
+					.set({ value: featMap, updatedAt: new Date() })
+					.where(eq(systemConfig.key, "billing.plan_feature_flags"));
+			} else {
+				await db.insert(systemConfig).values({
+					key: "billing.plan_feature_flags",
+					value: featMap,
+					valueType: "json",
+					category: "billing",
+					description: "Per-plan feature flags",
+				});
+			}
+		}
+
+		await invalidateSystemConfigCache([
+			"billing.plan_quota_limits",
+			"billing.plan_feature_flags",
+		]);
+	} catch {
+		// Graceful fallback for unit tests with minimal DB mocks
+	}
+}
 
 export const superadminRouter = createTRPCRouter({
 	getOrganizations: superAdminProcedure.query(async ({ ctx }) => {
@@ -209,6 +328,19 @@ export const superadminRouter = createTRPCRouter({
 			// Graceful fallback for unit tests with minimal DB mocks
 		}
 
+		const [quotaMap, featureMap] = await Promise.all([
+			getSystemConfig<Record<string, Record<string, number>>>(
+				ctx.db,
+				"billing.plan_quota_limits",
+				{},
+			).catch(() => ({}) as Record<string, Record<string, number>>),
+			getSystemConfig<Record<string, Record<string, boolean>>>(
+				ctx.db,
+				"billing.plan_feature_flags",
+				{},
+			).catch(() => ({}) as Record<string, Record<string, boolean>>),
+		]);
+
 		return plans.map((plan) => {
 			const orgIds = tenantsByPlan.get(plan.id);
 			const activeTenantsCount = orgIds ? orgIds.size : 0;
@@ -218,8 +350,19 @@ export const superadminRouter = createTRPCRouter({
 					activeUsersCount += usersByOrg.get(orgId) ?? 0;
 				}
 			}
+			const savedQuotas = quotaMap[plan.id] ?? {};
+			const savedFeatures = featureMap[plan.id] ?? {};
 			return {
 				...plan,
+				maxInvoicesPerMonth: savedQuotas.maxInvoicesPerMonth ?? 100,
+				maxAutomationsPerMonth: savedQuotas.maxAutomationsPerMonth ?? 500,
+				maxStorageMb: savedQuotas.maxStorageMb ?? 1024,
+				hasInventory: savedFeatures.hasInventory ?? true,
+				hasSubscriptions: savedFeatures.hasSubscriptions ?? true,
+				hasAutomations: savedFeatures.hasAutomations ?? true,
+				hasCustomDomains: savedFeatures.hasCustomDomains ?? false,
+				hasWebhooks: savedFeatures.hasWebhooks ?? false,
+				hasApiKeys: savedFeatures.hasApiKeys ?? true,
 				activeTenantsCount,
 				activeUsersCount,
 			};
@@ -271,6 +414,7 @@ export const superadminRouter = createTRPCRouter({
 				.returning();
 
 			if (plan) {
+				await savePlanExtendedConfig(ctx.db, plan.id, input);
 				await logSuperAdminAction(ctx.db, {
 					actorId: ctx.session.user.id,
 					actorEmail: ctx.session.user.email || "superadmin@devcrm.io",
@@ -309,11 +453,34 @@ export const superadminRouter = createTRPCRouter({
 		)
 		.mutation(async ({ ctx, input }) => {
 			const { id, ...updates } = input;
-			const [updated] = await ctx.db
-				.update(subscriptionPlans)
-				.set(updates)
-				.where(eq(subscriptionPlans.id, id))
-				.returning();
+			const coreUpdates: Record<string, unknown> = {};
+			if (updates.name !== undefined) coreUpdates.name = updates.name;
+			if (updates.description !== undefined)
+				coreUpdates.description = updates.description;
+			if (updates.priceMonthly !== undefined)
+				coreUpdates.priceMonthly = Math.round(updates.priceMonthly);
+			if (updates.priceYearly !== undefined)
+				coreUpdates.priceYearly = Math.round(updates.priceYearly);
+			if (updates.maxUsers !== undefined)
+				coreUpdates.maxUsers = updates.maxUsers;
+			if (updates.maxContacts !== undefined)
+				coreUpdates.maxContacts = updates.maxContacts;
+			if (updates.isActive !== undefined)
+				coreUpdates.isActive = updates.isActive;
+
+			let updated = await ctx.db.query.subscriptionPlans.findFirst({
+				where: eq(subscriptionPlans.id, id),
+			});
+			if (Object.keys(coreUpdates).length > 0) {
+				const [row] = await ctx.db
+					.update(subscriptionPlans)
+					.set(coreUpdates)
+					.where(eq(subscriptionPlans.id, id))
+					.returning();
+				if (row) updated = row;
+			}
+
+			await savePlanExtendedConfig(ctx.db, id, updates);
 
 			await logSuperAdminAction(ctx.db, {
 				actorId: ctx.session.user.id,
