@@ -15,7 +15,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 
 	return (
 		<Sonner
-			className="toaster group"
+			className="toaster group pointer-events-auto !z-[99999]"
 			icons={{
 				success: <CircleCheckIcon className="size-4" />,
 				info: <InfoIcon className="size-4" />,
@@ -25,6 +25,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			}}
 			style={
 				{
+					zIndex: 99999,
 					"--normal-bg": "var(--popover)",
 					"--normal-text": "var(--popover-foreground)",
 					"--normal-border": "var(--border)",
@@ -32,6 +33,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
 				} as React.CSSProperties
 			}
 			theme={theme as ToasterProps["theme"]}
+			toastOptions={{
+				className: "pointer-events-auto",
+			}}
 			{...props}
 		/>
 	);
