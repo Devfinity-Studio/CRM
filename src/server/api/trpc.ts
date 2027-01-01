@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import type { Session } from "next-auth";
 import superjson from "superjson";
 import { ZodError } from "zod";
+import { getFeatureDisplayName } from "~/config/features";
 import { getMaintenanceMode } from "~/lib/redis";
 import {
 	checkFeatureAccess,
@@ -337,7 +338,7 @@ export const entitlementProcedure = (featureKey: FeatureKey) =>
 		if (!hasAccess) {
 			throw new TRPCError({
 				code: "FORBIDDEN",
-				message: `Your active plan does not include the ${featureKey} feature module.`,
+				message: `Your active plan does not include ${getFeatureDisplayName(featureKey)}.`,
 			});
 		}
 		return next();

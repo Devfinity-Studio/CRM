@@ -195,3 +195,9 @@ export const CANONICAL_FEATURES: Record<
 		targetPlans: [],
 	},
 };
+
+export function getFeatureDisplayName(key?: string | null): string {
+	if (!key) return "This feature";
+	const def = CANONICAL_FEATURES[key as RuntimeFeatureKey];
+	return def?.name ?? "This feature";
+}

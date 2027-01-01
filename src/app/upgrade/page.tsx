@@ -22,6 +22,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
+import { getFeatureDisplayName } from "~/config/features";
 import { formatPlanPrice, resolveDefaultCurrency } from "~/lib/geo-currency";
 import { api } from "~/trpc/react";
 
@@ -214,9 +215,9 @@ function UpgradeWorkspace() {
 					<div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-700 dark:text-amber-300">
 						<Lock className="h-4 w-4 shrink-0" />
 						<span>
-							Feature <strong className="font-mono">{lockedFeature}</strong> is
-							locked on your current tier. Choose a Pro or Enterprise plan below
-							to unlock it immediately.
+							<strong>{getFeatureDisplayName(lockedFeature)}</strong> is locked
+							on your current tier. Choose a Pro or Enterprise plan below to
+							unlock it immediately.
 						</span>
 					</div>
 				)}
