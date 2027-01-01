@@ -13,6 +13,7 @@ import {
 	organizationMembers,
 	organizations,
 	payments,
+	productCatalogues,
 	products,
 	quotes,
 	statements,
@@ -735,6 +736,55 @@ export const publicRouter = createTRPCRouter({
 							addressCity: org.addressCity,
 							addressState: org.addressState,
 							addressCountry: org.addressCountry,
+						}
+					: null,
+			};
+		}),
+
+	getPublicCatalogue: publicProcedure
+		.input(z.object({ id: z.string() }))
+		.query(async ({ ctx, input }) => {
+			const catalogue = await ctx.db.query.productCatalogues.findFirst({
+				where: eq(productCatalogues.id, input.id),
+			});
+			if (!catalogue || !catalogue.isPublic) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Catalogue not found or private",
+				});
+			}
+
+			const ids = Array.isArray(catalogue.productIds)
+				? (catalogue.productIds as string[])
+				: [];
+			const [org, items] = await Promise.all([
+				ctx.db.query.organizations.findFirst({
+					where: eq(organizations.id, catalogue.organizationId),
+				}),
+				ids.length > 0
+					? ctx.db
+							.select()
+							.from(products)
+							.where(
+								and(
+									eq(products.organizationId, catalogue.organizationId),
+									inArray(products.id, ids),
+								),
+							)
+					: Promise.resolve([]),
+			]);
+
+			return {
+				catalogue,
+				products: items,
+				organization: org
+					? {
+							id: org.id,
+							name: org.name,
+							logoUrl: org.logoUrl,
+							website: org.website,
+							phone: org.phone,
+							baseCurrency: org.baseCurrency,
 						}
 					: null,
 			};

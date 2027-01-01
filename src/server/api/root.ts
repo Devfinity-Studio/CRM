@@ -4,6 +4,7 @@ import { authRouter } from "~/server/api/routers/auth";
 import { automationsRouter } from "~/server/api/routers/automations";
 import { billingRouter } from "~/server/api/routers/billing";
 import { clientSubscriptionsRouter } from "~/server/api/routers/client-subscriptions";
+import { commercialRouter } from "~/server/api/routers/commercial";
 import { configRouter } from "~/server/api/routers/config";
 import { crmRouter } from "~/server/api/routers/crm";
 import { dashboardRouter } from "~/server/api/routers/dashboard";
@@ -27,6 +28,7 @@ export const appRouter = createTRPCRouter({
 	crm: crmRouter,
 	deals: dealsRouter,
 	billing: billingRouter,
+	commercial: commercialRouter,
 	marketing: marketingRouter,
 	auth: authRouter,
 	dashboard: dashboardRouter,

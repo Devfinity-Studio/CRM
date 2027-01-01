@@ -1536,3 +1536,127 @@ export const exchangeRates = createTable(
 		),
 	],
 );
+
+// ============================================================================
+// PHASE 78: COMMERCIAL & ACCOUNTING SUITE EXPANSION
+// ============================================================================
+
+export const proformaInvoices = createTable(
+	"proforma_invoice",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		companyId: d.varchar({ length: 255 }).references(() => companies.id),
+		proformaNumber: d.varchar({ length: 100 }).notNull(),
+		title: d.varchar({ length: 255 }).notNull(),
+		lineItems: d.jsonb().notNull(),
+		subtotal: d.integer().default(0).notNull(),
+		taxPercent: d.integer().default(0).notNull(),
+		taxAmount: d.integer().default(0).notNull(),
+		totalAmount: d.integer().default(0).notNull(),
+		currency: d.varchar({ length: 3 }).default("INR").notNull(),
+		notes: d.text(),
+		validUntil: d.timestamp({ withTimezone: true }),
+		status: d.varchar({ length: 40 }).default("DRAFT").notNull(), // DRAFT | SENT | ACCEPTED | CONVERTED | EXPIRED
+		convertedInvoiceId: d.varchar({ length: 255 }),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+	}),
+	(t) => [index("proforma_org_created_idx").on(t.organizationId, t.createdAt)],
+);
+
+export const deliveryChallans = createTable(
+	"delivery_challan",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		companyId: d.varchar({ length: 255 }).references(() => companies.id),
+		invoiceId: d.varchar({ length: 255 }).references(() => invoices.id),
+		challanNumber: d.varchar({ length: 100 }).notNull(),
+		vehicleNumber: d.varchar({ length: 100 }),
+		transporterName: d.varchar({ length: 255 }),
+		dispatchAddress: d.text(),
+		lineItems: d.jsonb().notNull(),
+		notes: d.text(),
+		status: d.varchar({ length: 40 }).default("DRAFT").notNull(), // DRAFT | DISPATCHED | DELIVERED | CONVERTED
+		dispatchedAt: d.timestamp({ withTimezone: true }),
+		deliveredAt: d.timestamp({ withTimezone: true }),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+	}),
+	(t) => [index("challan_org_created_idx").on(t.organizationId, t.createdAt)],
+);
+
+export const productCatalogues = createTable(
+	"product_catalogue",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		title: d.varchar({ length: 255 }).notNull(),
+		slug: d.varchar({ length: 150 }).notNull(),
+		description: d.text(),
+		productIds: d.jsonb().notNull(), // string[]
+		isPublic: d.boolean().default(true).notNull(),
+		themeColor: d.varchar({ length: 30 }).default("#0A84FF").notNull(),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+	}),
+	(t) => [index("catalogue_org_idx").on(t.organizationId)],
+);
+
+export const reminders = createTable(
+	"reminder",
+	(d) => ({
+		id: d
+			.varchar({ length: 255 })
+			.notNull()
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		organizationId: d
+			.varchar({ length: 255 })
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		companyId: d.varchar({ length: 255 }).references(() => companies.id),
+		invoiceId: d.varchar({ length: 255 }).references(() => invoices.id),
+		title: d.varchar({ length: 255 }).notNull(),
+		reminderType: d.varchar({ length: 40 }).default("PAYMENT").notNull(), // PAYMENT | FOLLOW_UP | QUOTE_EXPIRY | RENEWAL
+		dueAt: d.timestamp({ withTimezone: true }).notNull(),
+		channel: d.varchar({ length: 30 }).default("EMAIL").notNull(), // EMAIL | IN_APP | BOTH
+		status: d.varchar({ length: 30 }).default("PENDING").notNull(), // PENDING | SENT | COMPLETED | DISMISSED
+		recipientEmail: d.varchar({ length: 255 }),
+		notes: d.text(),
+		sentAt: d.timestamp({ withTimezone: true }),
+		createdAt: d
+			.timestamp({ withTimezone: true })
+			.$defaultFn(() => new Date())
+			.notNull(),
+	}),
+	(t) => [index("reminder_org_due_idx").on(t.organizationId, t.dueAt)],
+);

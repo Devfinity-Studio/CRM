@@ -40,6 +40,12 @@
   - **Requirements**: REQ-77-01 (Razorpay & Dodo Bidirectional Plan/Price/Name Sync), REQ-77-02 (Webhook Lifecycle & Cache Invalidation Parity), REQ-77-03 (SuperAdmin 3-Way Sync Status UI), REQ-77-04 (End-to-End 3-Way Sync Verification)
   - **Plans**: 1 plan (completed)
     - [x] 77-01: Harden 3-way sync, webhook lifecycle parity, and SuperAdmin sync status UI
+- [x] **Phase 78: Commercial & Accounting Suite Expansion (Proforma, Challans, Ledgers, Receipts, Catalogues & Reminders)**
+  - **Goal**: Add Proforma Invoices, Delivery Challans, Accounts & Party Ledgers, Receipts/Payments Register, Shareable Product Catalogues (+ Ads navigation), and Payment/Follow-up Reminders with tenant isolation and live email dispatch.
+  - **Depends on**: Phase 77
+  - **Requirements**: REQ-78-01 (Proforma & Challan Schema + Conversion), REQ-78-02 (Accounts Ledger, Party Ledger & Receipts Register), REQ-78-03 (Product Catalogues, Ads Nav & Reminders Hub), REQ-78-04 (Tests, DB Migration & Deploy)
+  - **Plans**: 1 plan (completed)
+    - [x] 78-01: Commercial & Accounting Suite Expansion
 
 ### Milestone 24: Monetization, Portal & Customer Experience (Completed)
 

@@ -22,6 +22,7 @@ export const PROTECTED_ROUTES = [
 	"/automations",
 	"/marketing",
 	"/tasks",
+	"/reminders",
 	"/settings",
 	"/onboarding",
 	"/upgrade",

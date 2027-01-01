@@ -1,6 +1,9 @@
 "use client";
 
 import {
+	BellRing,
+	BookImage,
+	BookOpen,
 	Building2,
 	Check,
 	CheckCircle2,
@@ -8,19 +11,23 @@ import {
 	ChevronRight,
 	ChevronsUpDown,
 	CreditCard,
+	FileCheck2,
 	FileText,
 	LayoutDashboard,
 	Lock,
 	LogOut,
+	Megaphone,
 	Menu,
 	MoreHorizontal,
 	Package,
 	Plus,
+	Receipt,
 	Repeat,
 	Search,
 	Settings,
 	ShieldAlert,
 	Sparkles,
+	Truck,
 	Users,
 	Zap,
 } from "lucide-react";
@@ -206,6 +213,34 @@ export function DashboardLayout({
 						locked: isPlanLocked("hasInvoicing"),
 						featureKey: "hasInvoicing",
 					},
+					{
+						label: "Proforma Invoices",
+						href: "/billing/proforma",
+						icon: FileCheck2,
+						locked: isPlanLocked("hasInvoicing"),
+						featureKey: "hasInvoicing",
+					},
+					{
+						label: "Delivery Challans",
+						href: "/billing/challans",
+						icon: Truck,
+						locked: isPlanLocked("hasInvoicing"),
+						featureKey: "hasInvoicing",
+					},
+					{
+						label: "Receipts & Payments",
+						href: "/billing/payments",
+						icon: Receipt,
+						locked: isPlanLocked("hasInvoicing"),
+						featureKey: "hasInvoicing",
+					},
+					{
+						label: "Accounts & Party Ledger",
+						href: "/billing/ledger",
+						icon: BookOpen,
+						locked: isPlanLocked("hasInvoicing"),
+						featureKey: "hasInvoicing",
+					},
 				]
 			: []),
 		...(isAdminEnabled("hasInventory")
@@ -217,8 +252,32 @@ export function DashboardLayout({
 						locked: isPlanLocked("hasInventory"),
 						featureKey: "hasInventory",
 					},
+					{
+						label: "Catalogues",
+						href: "/inventory/catalogues",
+						icon: BookImage,
+						locked: isPlanLocked("hasInventory"),
+						featureKey: "hasInventory",
+					},
 				]
 			: []),
+		...(isAdminEnabled("hasMarketing")
+			? [
+					{
+						label: "Ads & Campaigns",
+						href: "/marketing/ads",
+						icon: Megaphone,
+						locked: isPlanLocked("hasMarketing"),
+						featureKey: "hasMarketing",
+					},
+				]
+			: []),
+		{
+			label: "Reminders",
+			href: "/reminders",
+			icon: BellRing,
+			locked: false,
+		},
 		...(isAdminEnabled("hasSubscriptions")
 			? [
 					{
